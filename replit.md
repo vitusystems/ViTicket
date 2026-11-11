@@ -1,10 +1,11 @@
 # viticket
 
-A native-feeling event-ticketing website for Uganda, with discovery, reservations, organizer tools and door check-in.
+A native-feeling event and travel ticketing website for Uganda, with discovery, reservations, organizer tools and check-in.
 
 ## Product direction
 
 - The user named the product **viticket** and requested a website that feels native.
+- The user also requested travel and tour bookings, including buses and taxis, alongside event tickets.
 - Use forest green, glowing green accents and dark hues. Match typography and styling from **https://movies.vitusystems.com**: Inter typography, green-black surfaces and restrained green glow.
 - The supplied system map is the long-term scope: buyer app, organizer portal, door staff, payments, notifications and operations.
 - The user explicitly selected **MarzPay Uganda**, https://wallet.wearemarz.com, for payments. Do not substitute Stripe or Whop.
@@ -17,6 +18,7 @@ This is an explicitly labelled **demo**, not a production ticket seller.
 - Seeded example events are globally visible. User-created events and all booking inventory, tickets and organizer activity are isolated per demo workspace.
 - Ticket holds last ten minutes. Seat and capacity checks run inside transactions protected with advisory locks. Check-in updates are locked and reject duplicate scans.
 - Demo booking completion never takes money. Ticket recipient updates do not send email; refund requests do not move funds.
+- Travel listings use fictional operators, fares and scheduled departures. Taxi bookings are per-seat shared scheduled taxis, not private vehicle hire or on-demand dispatch. No booking reserves a real carrier or tour.
 - MarzPay integration is **sandbox-only**. It performs a read-only account-mode check before a collection and fails closed unless the provider explicitly reports sandbox mode. API credentials are server-only and requested through Secrets.
 - Live money movement, shared production inventory, authenticated role separation, signed payment callbacks, reconciliation, real refunds, wallet passes, notification delivery, offline synchronization, team permissions and settlements require further work before launch.
 - Do not remove MarzPay sandbox checks or enable live charges on this browser-isolated demo.

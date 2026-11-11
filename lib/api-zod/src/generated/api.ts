@@ -8,6 +8,73 @@
 import * as zod from 'zod';
 
 
+export const listTravelQueryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListTravelQueryParams = zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']).optional(),
+  "origin": zod.coerce.string().optional(),
+  "destination": zod.coerce.string().optional(),
+  "date": zod.coerce.string().regex(listTravelQueryDateRegExp).optional()
+})
+
+export const listTravelResponseOneTitleMin = 3;
+export const listTravelResponseOneTitleMax = 160;
+
+export const listTravelResponseOneDescriptionMin = 10;
+export const listTravelResponseOneDescriptionMax = 4000;
+
+export const listTravelResponseOneCityMin = 2;
+
+export const listTravelResponseOneVenueMin = 2;
+
+export const listTravelResponseOnePriceMin = 0;
+export const listTravelResponseOnePriceMax = 10000000;
+
+export const listTravelResponseOneVipPriceMin = 0;
+export const listTravelResponseOneVipPriceMax = 10000000;
+
+export const listTravelResponseOneCapacityMin = 10;
+export const listTravelResponseOneCapacityMax = 10000;
+
+
+
+
+export const ListTravelResponseItem = zod.object({
+  "title": zod.string().min(listTravelResponseOneTitleMin).max(listTravelResponseOneTitleMax),
+  "description": zod.string().min(listTravelResponseOneDescriptionMin).max(listTravelResponseOneDescriptionMax),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
+  "city": zod.string().min(listTravelResponseOneCityMin),
+  "venue": zod.string().min(listTravelResponseOneVenueMin),
+  "startsAt": zod.coerce.date(),
+  "price": zod.number().int().min(listTravelResponseOnePriceMin).max(listTravelResponseOnePriceMax),
+  "vipPrice": zod.number().int().min(listTravelResponseOneVipPriceMin).max(listTravelResponseOneVipPriceMax),
+  "capacity": zod.number().int().min(listTravelResponseOneCapacityMin).max(listTravelResponseOneCapacityMax),
+  "seated": zod.boolean(),
+  "image": zod.string()
+}).and(zod.object({
+  "id": zod.string(),
+  "image": zod.string(),
+  "featured": zod.boolean(),
+  "organizer": zod.string(),
+  "remaining": zod.number().int(),
+  "reservedSeats": zod.array(zod.string()),
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+}))
+export const ListTravelResponse = zod.array(ListTravelResponseItem)
+
+
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })
@@ -40,10 +107,11 @@ export const listEventsResponseOneCapacityMax = 10000;
 
 
 
+
 export const ListEventsResponseItem = zod.object({
   "title": zod.string().min(listEventsResponseOneTitleMin).max(listEventsResponseOneTitleMax),
   "description": zod.string().min(listEventsResponseOneDescriptionMin).max(listEventsResponseOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(listEventsResponseOneCityMin),
   "venue": zod.string().min(listEventsResponseOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -59,7 +127,18 @@ export const ListEventsResponseItem = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))
 export const ListEventsResponse = zod.array(ListEventsResponseItem)
 
@@ -88,7 +167,7 @@ export const createEventBodyCapacityMax = 10000;
 export const CreateEventBody = zod.object({
   "title": zod.string().min(createEventBodyTitleMin).max(createEventBodyTitleMax),
   "description": zod.string().min(createEventBodyDescriptionMin).max(createEventBodyDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(createEventBodyCityMin),
   "venue": zod.string().min(createEventBodyVenueMin),
   "startsAt": zod.coerce.date(),
@@ -120,10 +199,11 @@ export const createEventResponseOneCapacityMax = 10000;
 
 
 
+
 export const CreateEventResponse = zod.object({
   "title": zod.string().min(createEventResponseOneTitleMin).max(createEventResponseOneTitleMax),
   "description": zod.string().min(createEventResponseOneDescriptionMin).max(createEventResponseOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(createEventResponseOneCityMin),
   "venue": zod.string().min(createEventResponseOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -139,7 +219,18 @@ export const CreateEventResponse = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))
 
 
@@ -168,10 +259,11 @@ export const getEventResponseOneCapacityMax = 10000;
 
 
 
+
 export const GetEventResponse = zod.object({
   "title": zod.string().min(getEventResponseOneTitleMin).max(getEventResponseOneTitleMax),
   "description": zod.string().min(getEventResponseOneDescriptionMin).max(getEventResponseOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(getEventResponseOneCityMin),
   "venue": zod.string().min(getEventResponseOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -187,7 +279,18 @@ export const GetEventResponse = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))
 
 
@@ -219,7 +322,7 @@ export const updateEventBodyCapacityMax = 10000;
 export const UpdateEventBody = zod.object({
   "title": zod.string().min(updateEventBodyTitleMin).max(updateEventBodyTitleMax),
   "description": zod.string().min(updateEventBodyDescriptionMin).max(updateEventBodyDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(updateEventBodyCityMin),
   "venue": zod.string().min(updateEventBodyVenueMin),
   "startsAt": zod.coerce.date(),
@@ -251,10 +354,11 @@ export const updateEventResponseOneCapacityMax = 10000;
 
 
 
+
 export const UpdateEventResponse = zod.object({
   "title": zod.string().min(updateEventResponseOneTitleMin).max(updateEventResponseOneTitleMax),
   "description": zod.string().min(updateEventResponseOneDescriptionMin).max(updateEventResponseOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(updateEventResponseOneCityMin),
   "venue": zod.string().min(updateEventResponseOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -270,7 +374,18 @@ export const UpdateEventResponse = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))
 
 
@@ -295,6 +410,7 @@ export const getDiscoveryResponseFeaturedItemOneCapacityMax = 10000;
 
 
 
+
 export const GetDiscoveryResponse = zod.object({
   "eventCount": zod.number().int(),
   "cities": zod.array(zod.string()),
@@ -302,7 +418,7 @@ export const GetDiscoveryResponse = zod.object({
   "featured": zod.array(zod.object({
   "title": zod.string().min(getDiscoveryResponseFeaturedItemOneTitleMin).max(getDiscoveryResponseFeaturedItemOneTitleMax),
   "description": zod.string().min(getDiscoveryResponseFeaturedItemOneDescriptionMin).max(getDiscoveryResponseFeaturedItemOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(getDiscoveryResponseFeaturedItemOneCityMin),
   "venue": zod.string().min(getDiscoveryResponseFeaturedItemOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -318,9 +434,24 @@ export const GetDiscoveryResponse = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })))
 })
+
+
+
+
 
 
 export const ListOrdersResponseItem = zod.object({
@@ -354,8 +485,30 @@ export const ListOrdersResponseItem = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 
@@ -373,6 +526,10 @@ export const ReserveTicketsBody = zod.object({
   "seats": zod.array(zod.string()).max(reserveTicketsBodySeatsMax).optional(),
   "promoCode": zod.string().optional()
 })
+
+
+
+
 
 export const ReserveTicketsResponse = zod.object({
   "id": zod.string(),
@@ -405,8 +562,30 @@ export const ReserveTicketsResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 
@@ -427,6 +606,10 @@ export const CompleteDemoOrderBody = zod.object({
   "email": zod.string().email(),
   "phone": zod.string().min(completeDemoOrderBodyPhoneMin).max(completeDemoOrderBodyPhoneMax)
 })
+
+
+
+
 
 export const CompleteDemoOrderResponse = zod.object({
   "id": zod.string(),
@@ -459,8 +642,30 @@ export const CompleteDemoOrderResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 
@@ -478,6 +683,9 @@ export const TransferTicketBody = zod.object({
   "email": zod.string().email()
 })
 
+
+
+
 export const TransferTicketResponse = zod.object({
   "id": zod.string(),
   "orderId": zod.string(),
@@ -491,7 +699,18 @@ export const TransferTicketResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 
@@ -507,6 +726,10 @@ export const requestRefundBodyReasonMax = 1000;
 export const RequestRefundBody = zod.object({
   "reason": zod.string().min(requestRefundBodyReasonMin).max(requestRefundBodyReasonMax)
 })
+
+
+
+
 
 export const RequestRefundResponse = zod.object({
   "id": zod.string(),
@@ -539,8 +762,30 @@ export const RequestRefundResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 
@@ -565,6 +810,9 @@ export const getOrganizerSummaryResponseEventsItemOneCapacityMax = 10000;
 
 
 
+
+
+
 export const GetOrganizerSummaryResponse = zod.object({
   "revenue": zod.number().int(),
   "ticketCount": zod.number().int(),
@@ -574,7 +822,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "events": zod.array(zod.object({
   "title": zod.string().min(getOrganizerSummaryResponseEventsItemOneTitleMin).max(getOrganizerSummaryResponseEventsItemOneTitleMax),
   "description": zod.string().min(getOrganizerSummaryResponseEventsItemOneDescriptionMin).max(getOrganizerSummaryResponseEventsItemOneDescriptionMax),
-  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business']),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
   "city": zod.string().min(getOrganizerSummaryResponseEventsItemOneCityMin),
   "venue": zod.string().min(getOrganizerSummaryResponseEventsItemOneVenueMin),
   "startsAt": zod.coerce.date(),
@@ -590,7 +838,18 @@ export const GetOrganizerSummaryResponse = zod.object({
   "organizer": zod.string(),
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
-  "isOwned": zod.boolean()
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))),
   "recentOrders": zod.array(zod.object({
   "id": zod.string(),
@@ -623,8 +882,30 @@ export const GetOrganizerSummaryResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 }))
 })
 
@@ -633,6 +914,9 @@ export const ListAttendeesQueryParams = zod.object({
   "eventId": zod.coerce.string().optional(),
   "search": zod.coerce.string().optional()
 })
+
+
+
 
 export const ListAttendeesResponseItem = zod.object({
   "id": zod.string(),
@@ -647,7 +931,18 @@ export const ListAttendeesResponseItem = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 export const ListAttendeesResponse = zod.array(ListAttendeesResponseItem)
 
@@ -658,6 +953,9 @@ export const ListAttendeesResponse = zod.array(ListAttendeesResponseItem)
 export const CheckInTicketBody = zod.object({
   "code": zod.string().min(1)
 })
+
+
+
 
 export const CheckInTicketResponse = zod.object({
   "id": zod.string(),
@@ -672,7 +970,18 @@ export const CheckInTicketResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 
@@ -701,6 +1010,10 @@ export const PayWithMarzpayBody = zod.object({
   "email": zod.string().email(),
   "phone": zod.string().min(payWithMarzpayBodyPhoneMin).max(payWithMarzpayBodyPhoneMax)
 })
+
+
+
+
 
 export const PayWithMarzpayResponse = zod.object({
   "id": zod.string(),
@@ -733,8 +1046,30 @@ export const PayWithMarzpayResponse = zod.object({
   "attendeeName": zod.string(),
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
-  "status": zod.string()
-}))
+  "status": zod.string(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
 })
 
 

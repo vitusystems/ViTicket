@@ -7,6 +7,7 @@
  */
 import type { OrderStatus } from './orderStatus';
 import type { Ticket } from './ticket';
+import type { TravelDetails } from './travelDetails';
 
 export interface Order {
   id: string;
@@ -27,4 +28,5 @@ export interface Order {
   expiresAt: string;
   createdAt: string;
   tickets: Ticket[];
+  travel?: TravelDetails;
 }

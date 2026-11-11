@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import type { EventInput, ListOrdersResponse, ListAttendeesResponse } from "@workspace/api-zod";
+import type { TravelDetails } from "@workspace/api-zod";
+import { seedTravel } from "./travel";
 type Order = ReturnType<typeof ListOrdersResponse.parse>[number];
 type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number];
 type StoredEventInput = Omit<EventInput, "startsAt"> & { startsAt: string };
@@ -10,7 +12,7 @@ export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
-export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string };
+export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; travel?: TravelDetails };
 type EventRow = { id: string; owner: string | null; data: EventData };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date };
 
@@ -36,6 +38,7 @@ export async function getEvents(owner: string) {
 }
 
 export async function saveEvent(owner: string, data: StoredEventInput, id?: string) {
+  if (!categories.includes(data.category)) fail(400, "Travel departures are managed separately from event listings.");
   if (!Number.isFinite(Date.parse(data.startsAt)) || Date.parse(data.startsAt) <= Date.now()) fail(400, "Choose an event date in the future.");
   if (data.seated && data.capacity > 80) fail(400, "The demo seat map supports up to 80 seats. Set capacity to 80 or fewer.");
   if (data.vipPrice < data.price) fail(400, "VIP price must be at least the regular price.");
@@ -73,6 +76,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND (owner IS NULL OR owner=$2)", [input.eventId, owner]);
     const event = rows[0]?.data;
     if (!event) fail(404, "Event not found.");
+    if (event.travel && input.tier !== "Regular") fail(400, "Travel fares are per passenger. Select the standard fare.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
     const holds = await client.query<OrderRow>("SELECT id,data,status,expires_at FROM viticket_orders WHERE owner=$1 AND event_id=$2 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [owner, input.eventId]);
     const active = holds.rows.map(orderView);
@@ -100,6 +104,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
       eventDate: event.startsAt, venue: event.venue, tier: input.tier, quantity: input.quantity, seats,
       subtotal, discount, fee, total: subtotal - discount + fee, currency: "UGX", status: "held",
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 600000).toISOString(), tickets: [],
+      ...(event.travel ? { travel: event.travel } : {}),
     };
     await client.query("INSERT INTO viticket_orders(id,owner,event_id,status,data,expires_at) VALUES($1,$2,$3,$4,$5,$6)", [order.id, owner, event.id, order.status, JSON.stringify(order), order.expiresAt]);
     await client.query("COMMIT");
@@ -131,6 +136,7 @@ export async function complete(owner: string, id: string, buyer: { name: string;
       eventDate: order.eventDate, venue: order.venue, tier: order.tier, seat: order.seats[index] ?? "General admission",
       code: `VT-${randomUUID()}`, attendeeName: buyer.name.trim(), attendeeEmail: buyer.email.toLowerCase(),
       checkedIn: false, status: "valid",
+      ...(order.travel ? { travel: order.travel } : {}),
     }));
   });
 }
@@ -155,4 +161,5 @@ export async function seedEvents() {
   for (const event of seeds) {
     await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,NULL,$2) ON CONFLICT(id) DO NOTHING", [event.id, JSON.stringify(event)]);
   }
+  await seedTravel();
 }

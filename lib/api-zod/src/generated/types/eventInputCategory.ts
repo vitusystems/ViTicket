@@ -16,4 +16,7 @@ export const EventInputCategory = {
   Sports: 'Sports',
   Experiences: 'Experiences',
   Business: 'Business',
+  Bus: 'Bus',
+  Taxi: 'Taxi',
+  Tour: 'Tour',
 } as const;

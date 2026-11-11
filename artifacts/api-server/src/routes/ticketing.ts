@@ -7,13 +7,28 @@ import {
   RequestRefundBody, RequestRefundResponse, GetOrganizerSummaryResponse,
   ListAttendeesQueryParams, ListAttendeesResponse, CheckInTicketBody, CheckInTicketResponse,
   GetPaymentConfigResponse, PayWithMarzpayBody, PayWithMarzpayResponse,
+  ListTravelQueryParams, ListTravelResponse,
 } from "@workspace/api-zod";
 import { demoWorkspace } from "../middlewares/demo-workspace";
 import { getEvents, getOrders, categories, saveEvent, reserve, complete, mutateOrder, findTicket, fail } from "../lib/ticketing";
 import { paymentConfig, sandboxCollection } from "../lib/marzpay";
+import { ugandaDay } from "../lib/travel";
 
 const router: IRouter = Router();
 router.use(demoWorkspace);
+router.get("/travel", async (req, res): Promise<void> => {
+  const query = ListTravelQueryParams.parse(req.query);
+  if (query.date && (Number.isNaN(Date.parse(`${query.date}T00:00:00Z`)) ||
+    new Date(`${query.date}T00:00:00Z`).toISOString().slice(0, 10) !== query.date)) {
+    fail(400, "Choose a valid travel date.");
+  }
+  let trips = (await getEvents(res.locals.owner)).filter(e => e.travel && Date.parse(e.startsAt) > Date.now());
+  if (query.kind) trips = trips.filter(e => e.travel?.kind === query.kind);
+  if (query.origin) trips = trips.filter(e => e.travel?.origin.toLowerCase() === query.origin!.trim().toLowerCase());
+  if (query.destination) trips = trips.filter(e => e.travel?.destination.toLowerCase() === query.destination!.trim().toLowerCase());
+  if (query.date) trips = trips.filter(e => ugandaDay(e.startsAt) === query.date);
+  res.json(ListTravelResponse.parse(trips));
+});
 router.get("/payments/config", (_req, res): void => {
   res.json(GetPaymentConfigResponse.parse(paymentConfig()));
 });
@@ -25,7 +40,7 @@ router.post("/orders/:id/marzpay", async (req, res): Promise<void> => {
 
 router.get("/events", async (req, res): Promise<void> => {
   const query = ListEventsQueryParams.parse(req.query);
-  let events = await getEvents(res.locals.owner);
+  let events = (await getEvents(res.locals.owner)).filter(e => !e.travel);
   if (query.search) {
     const search = query.search.toLowerCase();
     events = events.filter(e => `${e.title} ${e.venue} ${e.city} ${e.description}`.toLowerCase().includes(search));
@@ -52,7 +67,7 @@ router.put("/events/:id", async (req, res): Promise<void> => {
   res.json(UpdateEventResponse.parse(event));
 });
 router.get("/discovery", async (_req, res): Promise<void> => {
-  const events = await getEvents(res.locals.owner);
+  const events = (await getEvents(res.locals.owner)).filter(e => !e.travel);
   res.json(GetDiscoveryResponse.parse({
     eventCount: events.length, cities: [...new Set(events.map(e => e.city))],
     categories, featured: events.filter(e => e.featured),

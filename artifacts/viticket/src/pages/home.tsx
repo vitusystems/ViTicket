@@ -77,7 +77,7 @@ export default function Home() {
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0">
             {discovery.isLoading
               ? Array.from({ length: 5 }).map((_, i) => <Sk key={i} className="h-12 w-36 shrink-0 rounded-full" />)
-              : (discovery.data?.categories ?? []).map((c) => {
+              : (discovery.data?.categories ?? []).filter((c) => !['Bus', 'Taxi', 'Tour'].includes(c)).map((c) => {
                   const Icon = CAT_ICON[c] ?? Sparkles;
                   return (
                     <Link key={c} href={`/events?category=${encodeURIComponent(c)}`} data-testid={`link-category-${c}`} className="group shrink-0 flex items-center gap-2.5 h-12 pl-2 pr-5 rounded-full bg-[#111D17] border border-[#1a2b21] hover:border-[#22C35D]/60 transition-all active:scale-95">
@@ -87,6 +87,29 @@ export default function Home() {
                   );
                 })}
           </div>
+        </section>
+
+        {/* TRAVEL */}
+        <section className="mt-12 md:mt-16" data-testid="section-travel">
+          <Link href="/travel" className="group relative block overflow-hidden rounded-2xl border border-[#1f3328] bg-[#0f1a14] hover:border-[#22C35D]/50 transition-colors" data-testid="link-home-travel">
+            <div className="grid md:grid-cols-[1.1fr_1fr]">
+              <div className="relative z-10 p-6 md:p-10 flex flex-col justify-center">
+                <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="glow-dot" />New in viticket</div>
+                <h2 className="text-3xl md:text-[2.6rem] font-extrabold tracking-[-0.035em] leading-[1.02]">Going somewhere after?<br /><span className="text-[#7E9A88]">Book the ride too.</span></h2>
+                <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Scheduled coaches, per-seat shared taxis and guided tours, with a boarding QR in the same wallet as your tickets. Demo operators only.</p>
+                <span className="mt-6 vt-btn vt-primary self-start">Search departures <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" /></span>
+              </div>
+              <div className="grid grid-cols-3 h-40 md:h-auto">
+                {([['Bus', '/images/travel-bus.webp'], ['Taxi', '/images/travel-taxi.webp'], ['Tour', '/images/travel-tour.webp']] as const).map(([k, src], i) => (
+                  <div key={k} className="relative overflow-hidden">
+                    <img src={src} alt={`${k} travel`} loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" style={{ transitionDelay: `${i * 60}ms` }} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1410]/90 to-transparent" />
+                    <span className="absolute bottom-3 left-3 text-xs font-bold uppercase tracking-[.14em]">{k}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Link>
         </section>
 
         {/* FEATURED STRIP */}

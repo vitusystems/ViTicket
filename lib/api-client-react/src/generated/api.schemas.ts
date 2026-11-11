@@ -5,6 +5,28 @@
  * Viticket demo ticketing API. No real payments are taken.
  * OpenAPI spec version: 0.1.0
  */
+export type TravelDetailsKind = typeof TravelDetailsKind[keyof typeof TravelDetailsKind];
+
+
+export const TravelDetailsKind = {
+  Bus: 'Bus',
+  Taxi: 'Taxi',
+  Tour: 'Tour',
+} as const;
+
+export interface TravelDetails {
+  kind: TravelDetailsKind;
+  origin: string;
+  destination: string;
+  pickup: string;
+  dropoff: string;
+  /** @minimum 1 */
+  durationMinutes: number;
+  operator: string;
+  amenities: string[];
+  itinerary: string[];
+}
+
 export type PaymentConfigMode = typeof PaymentConfigMode[keyof typeof PaymentConfigMode];
 
 
@@ -33,6 +55,9 @@ export const EventInputCategory = {
   Sports: 'Sports',
   Experiences: 'Experiences',
   Business: 'Business',
+  Bus: 'Bus',
+  Taxi: 'Taxi',
+  Tour: 'Tour',
 } as const;
 
 export interface EventInput {
@@ -79,6 +104,7 @@ export type Event = EventInput & {
   remaining: number;
   reservedSeats: string[];
   isOwned: boolean;
+  travel?: TravelDetails;
 };
 
 export interface Discovery {
@@ -159,6 +185,7 @@ export interface Ticket {
   attendeeEmail: string;
   checkedIn: boolean;
   status: string;
+  travel?: TravelDetails;
 }
 
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
@@ -190,6 +217,7 @@ export interface Order {
   expiresAt: string;
   createdAt: string;
   tickets: Ticket[];
+  travel?: TravelDetails;
 }
 
 export interface OrganizerSummary {
@@ -201,6 +229,25 @@ export interface OrganizerSummary {
   events: Event[];
   recentOrders: Order[];
 }
+
+export type ListTravelParams = {
+kind?: ListTravelKind;
+origin?: string;
+destination?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date?: string;
+};
+
+export type ListTravelKind = typeof ListTravelKind[keyof typeof ListTravelKind];
+
+
+export const ListTravelKind = {
+  Bus: 'Bus',
+  Taxi: 'Taxi',
+  Tour: 'Tour',
+} as const;
 
 export type ListEventsParams = {
 search?: string;

@@ -5,6 +5,7 @@
  * Viticket demo ticketing API. No real payments are taken.
  * OpenAPI spec version: 0.1.0
  */
+import type { TravelDetails } from './travelDetails';
 
 export interface Ticket {
   id: string;
@@ -20,4 +21,5 @@ export interface Ticket {
   attendeeEmail: string;
   checkedIn: boolean;
   status: string;
+  travel?: TravelDetails;
 }

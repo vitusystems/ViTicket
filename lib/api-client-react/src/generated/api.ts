@@ -33,6 +33,7 @@ import type {
   HealthStatus,
   ListAttendeesParams,
   ListEventsParams,
+  ListTravelParams,
   Order,
   OrganizerSummary,
   PaymentConfig,
@@ -68,6 +69,108 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListTravelUrl = (params?: ListTravelParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/travel?${stringifiedParams}` : `/api/travel`
+}
+
+export const listTravel = async (params?: ListTravelParams, options?: Parameters<typeof customFetch>[1]): Promise<Event[]> => {
+
+  return customFetch<Event[]>(getListTravelUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTravelQueryKey = (params?: ListTravelParams,) => {
+    return [
+    `/api/travel`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTravelQueryOptions = <TData = Awaited<ReturnType<typeof listTravel>>, TError = ErrorType<unknown>>(params?: ListTravelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTravelQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTravel>>> = ({ signal }) => listTravel(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTravelQueryResult = NonNullable<Awaited<ReturnType<typeof listTravel>>>
+export type ListTravelQueryError = ErrorType<unknown>
+
+
+export function useListTravel<TData = Awaited<ReturnType<typeof listTravel>>, TError = ErrorType<unknown>>(
+ params: undefined |  ListTravelParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTravel>>,
+          TError,
+          Awaited<ReturnType<typeof listTravel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTravel<TData = Awaited<ReturnType<typeof listTravel>>, TError = ErrorType<unknown>>(
+ params?: ListTravelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTravel>>,
+          TError,
+          Awaited<ReturnType<typeof listTravel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTravel<TData = Awaited<ReturnType<typeof listTravel>>, TError = ErrorType<unknown>>(
+ params?: ListTravelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListTravel<TData = Awaited<ReturnType<typeof listTravel>>, TError = ErrorType<unknown>>(
+ params?: ListTravelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTravel>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTravelQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getHealthCheckUrl = () => {
 

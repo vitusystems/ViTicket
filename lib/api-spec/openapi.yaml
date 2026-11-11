@@ -6,6 +6,20 @@ info:
 servers:
   - url: /api
 paths:
+  /travel:
+    get:
+      operationId: listTravel
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [Bus, Taxi, Tour] } }
+        - { name: origin, in: query, schema: { type: string } }
+        - { name: destination, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Scheduled demo departures and tours
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
   /healthz:
     get:
       operationId: healthCheck
@@ -206,6 +220,19 @@ paths:
               schema: { $ref: "#/components/schemas/Order" }
 components:
   schemas:
+    TravelDetails:
+      type: object
+      required: [kind, origin, destination, pickup, dropoff, durationMinutes, operator, amenities, itinerary]
+      properties:
+        kind: { type: string, enum: [Bus, Taxi, Tour] }
+        origin: { type: string }
+        destination: { type: string }
+        pickup: { type: string }
+        dropoff: { type: string }
+        durationMinutes: { type: integer, minimum: 1 }
+        operator: { type: string }
+        amenities: { type: array, items: { type: string } }
+        itinerary: { type: array, items: { type: string } }
     PaymentConfig:
       type: object
       required: [provider, configured, mode, message]
@@ -224,7 +251,7 @@ components:
       properties:
         title: { type: string, minLength: 3, maxLength: 160 }
         description: { type: string, minLength: 10, maxLength: 4000 }
-        category: { type: string, enum: [Music, Arts & Theatre, Nightlife, Sports, Experiences, Business] }
+        category: { type: string, enum: [Music, Arts & Theatre, Nightlife, Sports, Experiences, Business, Bus, Taxi, Tour] }
         city: { type: string, minLength: 2 }
         venue: { type: string, minLength: 2 }
         startsAt: { type: string, format: date-time }
@@ -246,6 +273,7 @@ components:
             remaining: { type: integer }
             reservedSeats: { type: array, items: { type: string } }
             isOwned: { type: boolean }
+            travel: { $ref: "#/components/schemas/TravelDetails" }
     Discovery:
       type: object
       required: [eventCount, cities, categories, featured]
@@ -303,6 +331,7 @@ components:
         attendeeEmail: { type: string }
         checkedIn: { type: boolean }
         status: { type: string }
+        travel: { $ref: "#/components/schemas/TravelDetails" }
     Order:
       type: object
       required: [id, eventId, eventTitle, eventImage, eventDate, venue, tier, quantity, seats, subtotal, discount, fee, total, currency, status, expiresAt, createdAt, tickets]
@@ -325,6 +354,7 @@ components:
         expiresAt: { type: string }
         createdAt: { type: string }
         tickets: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+        travel: { $ref: "#/components/schemas/TravelDetails" }
     OrganizerSummary:
       type: object
       required: [revenue, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]

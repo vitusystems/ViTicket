@@ -47,7 +47,7 @@ export function refreshAll(qc: QueryClient) {
   return qc.invalidateQueries();
 }
 
-export function usePageMeta(title: string, description?: string) {
+export function usePageMeta(title: string, description?: string, image?: string) {
   useEffect(() => {
     document.title = title ? `${title} · viticket` : 'viticket';
     if (description) {
@@ -59,7 +59,18 @@ export function usePageMeta(title: string, description?: string) {
       }
       m.setAttribute('content', description);
     }
-  }, [title, description]);
+    const full = title ? `${title} · viticket` : 'viticket';
+    const set = (attr: string, key: string, val: string) => {
+      let t = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!t) { t = document.createElement('meta'); t.setAttribute(attr, key); document.head.appendChild(t); }
+      t.setAttribute('content', val);
+    };
+    set('property', 'og:title', full);
+    set('name', 'twitter:title', full);
+    set('property', 'og:url', window.location.href);
+    if (description) { set('property', 'og:description', description); set('name', 'twitter:description', description); }
+    if (image) { const abs = new URL(image, window.location.origin).href; set('property', 'og:image', abs); set('name', 'twitter:image', abs); }
+  }, [title, description, image]);
 }
 
 const SAVED_KEY = 'viticket:saved';

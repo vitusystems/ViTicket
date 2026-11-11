@@ -5,6 +5,8 @@ import { ShieldCheck, Timer, AlertTriangle, ArrowLeft, Info, Smartphone, FlaskCo
 import { useListOrders, getListOrdersQueryKey, useCompleteDemoOrder, useGetPaymentConfig, usePayWithMarzpay } from '@workspace/api-client-react';
 import { EventImage } from '@/components/event-card';
 import { EmptyState, ErrorState, Sk } from '@/components/layout';
+import { TravelSummary } from '@/components/travel-bits';
+import { duration, travelImage, ugDate, ugTime } from '@/lib/travel';
 import { errMsg, eventDate, eventTime, refreshAll, ugx, useNow, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 
@@ -49,6 +51,8 @@ export default function Checkout() {
     );
   }
 
+  const tr = order.travel;
+  const backHref = tr ? `/travel/${order.eventId}` : `/events/${order.eventId}`;
   const left = Math.max(0, new Date(order.expiresAt).getTime() - now);
   const expired = order.status === 'expired' || left <= 0;
   const mm = String(Math.floor(left / 60000)).padStart(2, '0');
@@ -96,7 +100,7 @@ export default function Checkout() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-12">
-      <Link href={`/events/${order.eventId}`} className="inline-flex items-center gap-1.5 text-sm text-[#7E9A88] hover:text-[#E7EFE9]" data-testid="link-back-event"><ArrowLeft className="w-4 h-4" />Back to event</Link>
+      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-[#7E9A88] hover:text-[#E7EFE9]" data-testid="link-back-event"><ArrowLeft className="w-4 h-4" />{tr ? 'Back to trip' : 'Back to event'}</Link>
 
       <div className={`mt-5 relative overflow-hidden rounded-xl border p-4 flex items-center gap-4 ${expired ? 'border-[#4a2420] bg-[#1d1210]' : 'border-[#2a4d33] bg-[#132a1a]'}`} data-testid="status-hold">
         <Timer className={`w-5 h-5 shrink-0 ${expired ? 'text-[#f0857a]' : 'text-[#22C35D]'}`} />
@@ -110,7 +114,7 @@ export default function Checkout() {
       <div className="grid md:grid-cols-[1fr_380px] gap-8 mt-8">
         <form onSubmit={submit} className="space-y-5" noValidate>
           <div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-[-0.03em]">Who's going?</h1>
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-[-0.03em]">{tr ? "Who's travelling?" : "Who's going?"}</h1>
             <p className="text-sm text-[#7E9A88] mt-2">Tickets will carry this name. Details stay in this demo workspace; nothing is emailed or texted.</p>
           </div>
           {field('name', 'Full name', 'text', 'Nakato Sarah', 'name')}
@@ -152,12 +156,12 @@ export default function Checkout() {
           <div className="rounded-lg border border-amber-400/25 bg-amber-400/[.06] p-4 flex gap-3 text-sm" data-testid="notice-demo">
             <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
             <div className="text-[#e8dcb8] leading-relaxed">
-              <strong className="text-amber-200">Demo booking.</strong> No money will be charged. MarzPay runs in sandbox (test) mode only; live payments are not enabled. The tickets you get are for trying the app only and are <strong>not valid for admission</strong> at any real event.
+              <strong className="text-amber-200">Demo booking.</strong> No money will be charged. MarzPay runs in sandbox (test) mode only; live payments are not enabled. The tickets you get are for trying the app only and are <strong>not valid for admission</strong> at any real event{tr ? ', and boarding passes are not valid for any real journey. Travel operators shown are fictional' : ''}.
             </div>
           </div>
 
           {expired ? (
-            <Link href={`/events/${order.eventId}`} className="vt-btn vt-primary w-full h-12" data-testid="button-start-over">Start a new hold</Link>
+            <Link href={backHref} className="vt-btn vt-primary w-full h-12" data-testid="button-start-over">Start a new hold</Link>
           ) : (
             method === 'marzpay' ? (
               <button type="submit" className="vt-btn vt-primary w-full h-12 text-[15px]" disabled={!marzReady || pending} data-testid="button-marzpay-pay">
@@ -173,14 +177,23 @@ export default function Checkout() {
 
         <aside className="vt-surface overflow-hidden self-start">
           <div className="h-36 relative">
-            <EventImage src={order.eventImage} alt={order.eventTitle} />
+            <EventImage src={tr ? travelImage(tr, order.eventImage) : order.eventImage} alt={order.eventTitle} />
             <div className="absolute inset-0 bg-gradient-to-t from-[#111D17] to-transparent" />
           </div>
           <div className="p-5 -mt-8 relative">
             <h2 className="text-lg font-bold leading-snug">{order.eventTitle}</h2>
-            <p className="text-sm text-[#7E9A88] mt-1">{eventDate(order.eventDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {eventTime(order.eventDate)}</p>
-            <p className="text-sm text-[#7E9A88]">{order.venue}</p>
-            {order.seats.length > 0 && <p className="mt-3 text-sm">Seats <span className="font-mono text-[#9bd8ad]">{order.seats.join(', ')}</span></p>}
+            {tr ? (
+              <>
+                <p className="text-sm text-[#7E9A88] mt-1" data-testid="text-departure">Departs {ugDate(order.eventDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {ugTime(order.eventDate)} Uganda time · {duration(tr.durationMinutes)}</p>
+                <div className="mt-4"><TravelSummary travel={tr} seats={order.seats} quantity={order.quantity} compact /></div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-[#7E9A88] mt-1">{eventDate(order.eventDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {eventTime(order.eventDate)}</p>
+                <p className="text-sm text-[#7E9A88]">{order.venue}</p>
+                {order.seats.length > 0 && <p className="mt-3 text-sm">Seats <span className="font-mono text-[#9bd8ad]">{order.seats.join(', ')}</span></p>}
+              </>
+            )}
             <div className="mt-4 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm text-[#B9CCBF]">
               <div className="flex justify-between"><span>{order.quantity} x {order.tier}</span><span>{ugx(order.subtotal)}</span></div>
               {order.discount > 0 && <div className="flex justify-between text-[#22C35D]"><span>Promo</span><span>- {ugx(order.discount)}</span></div>}

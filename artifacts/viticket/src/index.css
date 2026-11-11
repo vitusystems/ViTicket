@@ -454,3 +454,7 @@ select.vt-input { appearance:none; background-image: linear-gradient(45deg,trans
 .vt-scanline { animation: vt-scan 1.8s ease-in-out infinite alternate; }
 .ticket-notch { -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left/51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right/51% 100% no-repeat; mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left/51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right/51% 100% no-repeat; }
 @media print { header, nav, footer, .no-print { display:none !important; } body::before{display:none} body, html { background:#fff !important; color:#000 !important; } .print-ticket { break-inside: avoid; border:1px solid #000 !important; background:#fff !important; color:#000 !important; } }
+
+@keyframes vt-travel-run { from { transform: translateX(-100%);} to { transform: translateX(300%);} }
+.vt-travel-run { animation: vt-travel-run 2.4s cubic-bezier(.5,0,.5,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .vt-travel-run, .vt-kenburns { animation: none; } }

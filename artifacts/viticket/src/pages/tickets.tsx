@@ -7,6 +7,8 @@ import type { Order, Ticket } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
 import { EventImage } from '@/components/event-card';
 import { QR } from '@/components/qr';
+import { TravelSummary } from '@/components/travel-bits';
+import { duration, travelImage, ugDate, ugTime } from '@/lib/travel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { errMsg, eventDate, eventTime, refreshAll, ugx, useNow, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
@@ -19,7 +21,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 export default function Tickets() {
-  usePageMeta('My tickets', 'Your demo bookings and QR tickets.');
+  usePageMeta('My tickets', 'Your demo event tickets and boarding passes.');
   const orders = useListOrders({ query: { queryKey: getListOrdersQueryKey(), refetchInterval: 20000 } });
   const [transfer, setTransfer] = useState<Ticket | null>(null);
   const [refund, setRefund] = useState<Order | null>(null);
@@ -72,22 +74,34 @@ export default function Tickets() {
                   {active.map((o) => (
                     <div key={o.id} className="vt-surface overflow-hidden print-ticket" data-testid={`order-${o.id}`}>
                       <div className="flex gap-4 p-4 md:p-5 items-center border-b border-[#1a2b21]">
-                        <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0 no-print"><EventImage src={o.eventImage} alt={o.eventTitle} /></div>
+                        <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0 no-print"><EventImage src={o.travel ? travelImage(o.travel, o.eventImage) : o.eventImage} alt={o.eventTitle} /></div>
                         <div className="flex-1 min-w-0">
-                          <Link href={`/events/${o.eventId}`} className="font-bold text-lg leading-snug hover:text-[#22C35D]">{o.eventTitle}</Link>
-                          <div className="text-sm text-[#7E9A88]">{eventDate(o.eventDate, { weekday: 'short', day: 'numeric', month: 'long' })} · {eventTime(o.eventDate)} · {o.venue}</div>
+                          <Link href={o.travel ? `/travel/${o.eventId}` : `/events/${o.eventId}`} className="font-bold text-lg leading-snug hover:text-[#22C35D]">{o.eventTitle}</Link>
+                          {o.travel ? (
+                            <div className="text-sm text-[#7E9A88]" data-testid={`text-departure-${o.id}`}>Departs {ugDate(o.eventDate, { weekday: 'short', day: 'numeric', month: 'long' })} · {ugTime(o.eventDate)} Uganda time · {duration(o.travel.durationMinutes)}</div>
+                          ) : (
+                            <div className="text-sm text-[#7E9A88]">{eventDate(o.eventDate, { weekday: 'short', day: 'numeric', month: 'long' })} · {eventTime(o.eventDate)} · {o.venue}</div>
+                          )}
                         </div>
                         <span className={`text-[11px] font-semibold rounded-full border px-2.5 py-1 ${STATUS[o.status]?.cls}`} data-testid={`status-order-${o.id}`}>{STATUS[o.status]?.label}</span>
                       </div>
+                      {o.travel && (
+                        <div className="px-4 md:px-5 py-4 border-b border-[#1a2b21] bg-[#0f1a14]" data-testid={`travel-summary-${o.id}`}>
+                          <TravelSummary travel={o.travel} seats={o.seats} quantity={o.quantity} />
+                        </div>
+                      )}
                       <div className="divide-y divide-dashed divide-[#213528]">
                         {o.tickets.map((t) => (
                           <div key={t.id} className="flex flex-col sm:flex-row gap-5 p-4 md:p-5 items-start sm:items-center print-ticket" data-testid={`ticket-${t.id}`}>
-                            <QR value={t.code} size={120} />
+                            <div className="flex flex-col items-center gap-1.5">
+                              <QR value={t.code} size={120} />
+                              {(t.travel || o.travel) && <span className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-300" data-testid={`label-demo-boarding-${t.id}`}>Demo boarding QR</span>}
+                            </div>
                             <div className="flex-1 min-w-0 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                               <div><div className="vt-label mb-0.5">Name</div><div className="font-semibold truncate" data-testid={`text-attendee-${t.id}`}>{t.attendeeName}</div></div>
                               <div><div className="vt-label mb-0.5">{t.seat ? 'Seat' : 'Tier'}</div><div className="font-semibold">{t.seat ? `${t.seat} · ${t.tier}` : t.tier}</div></div>
                               <div><div className="vt-label mb-0.5">Code</div><div className="font-mono text-[#9bd8ad]" data-testid={`text-code-${t.id}`}>{t.code}</div></div>
-                              <div><div className="vt-label mb-0.5">Door</div>{t.checkedIn ? <span className="text-[#22C35D] font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />Checked in</span> : <span className="text-[#B9CCBF]">Not yet scanned</span>}</div>
+                              <div><div className="vt-label mb-0.5">{o.travel ? 'Boarding' : 'Door'}</div>{t.checkedIn ? <span className="text-[#22C35D] font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{o.travel ? 'Boarded' : 'Checked in'}</span> : <span className="text-[#B9CCBF]">Not yet scanned</span>}</div>
                             </div>
                             {o.status === 'confirmed' && !t.checkedIn && (
                               <button className="vt-btn vt-ghost h-9 text-xs no-print" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>
@@ -96,7 +110,7 @@ export default function Tickets() {
                         ))}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-5 py-3 bg-[#0e1813] text-xs text-[#7E9A88]">
-                        <span>Order {o.id.slice(0, 8)} · {ugx(o.total)} (demo, not charged) · Not valid for admission</span>
+                        <span>Order {o.id.slice(0, 8)} · {ugx(o.total)} (demo, not charged) · {o.travel ? `Not valid for travel · ${o.travel.operator} is a fictional operator` : 'Not valid for admission'}</span>
                         {o.status === 'confirmed' && (
                           <button className="text-[#f0857a] font-semibold flex items-center gap-1 hover:underline no-print" onClick={() => setRefund(o)} data-testid={`button-refund-${o.id}`}><Undo2 className="w-3.5 h-3.5" />Request refund</button>
                         )}
@@ -114,7 +128,7 @@ export default function Tickets() {
                   {past.map((o) => (
                     <div key={o.id} className="flex items-center gap-3 rounded-lg border border-[#16241c] px-4 py-3 text-sm text-[#7E9A88]">
                       <span className="flex-1 truncate">{o.eventTitle} · {o.quantity} x {o.tier}</span>
-                      <Link href={`/events/${o.eventId}`} className="text-[#22C35D] font-semibold">Try again</Link>
+                      <Link href={o.travel ? `/travel/${o.eventId}` : `/events/${o.eventId}`} className="text-[#22C35D] font-semibold">Try again</Link>
                     </div>
                   ))}
                 </div>

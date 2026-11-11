@@ -15,6 +15,8 @@ import Organizer from '@/pages/organizer';
 import Attendees from '@/pages/attendees';
 import CheckIn from '@/pages/check-in';
 import Help from '@/pages/help';
+import Travel from '@/pages/travel';
+import TravelDetail from '@/pages/travel-detail';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient({
@@ -36,6 +38,8 @@ function Router() {
           <Route path="/" component={Home} />
           <Route path="/events" component={Events} />
           <Route path="/events/:id" component={EventDetail} />
+          <Route path="/travel" component={Travel} />
+          <Route path="/travel/:id" component={TravelDetail} />
           <Route path="/checkout/:id" component={Checkout} />
           <Route path="/tickets" component={Tickets} />
           <Route path="/saved" component={Saved} />
