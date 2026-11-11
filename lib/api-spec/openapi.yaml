@@ -20,6 +20,54 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
+  /account:
+    get:
+      operationId: getAccount
+      responses:
+        "200":
+          description: Signed-in account and gate assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+  /account/organizer:
+    post:
+      operationId: becomeOrganizer
+      responses:
+        "200":
+          description: Enable organizing your own events
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+  /organizer/gates:
+    get:
+      operationId: listGateAssignments
+      responses:
+        "200":
+          description: Assignments for events you own
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GateAssignment" } }
+    post:
+      operationId: assignGate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GateInput" }
+      responses:
+        "201":
+          description: Assigned an existing verified account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GateAssignment" }
+  /organizer/gates/{id}:
+    delete:
+      operationId: revokeGate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Revoked
   /healthz:
     get:
       operationId: healthCheck
@@ -233,6 +281,32 @@ components:
         operator: { type: string }
         amenities: { type: array, items: { type: string } }
         itinerary: { type: array, items: { type: string } }
+    Account:
+      type: object
+      required: [id, role, assignments]
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [buyer, organizer] }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/GateAssignment" }
+    GateAssignment:
+      type: object
+      required: [id, eventId, eventTitle, userId, email, gate]
+      properties:
+        id: { type: string }
+        eventId: { type: string }
+        eventTitle: { type: string }
+        userId: { type: string }
+        email: { type: string }
+        gate: { type: string }
+    GateInput:
+      type: object
+      required: [eventId, email, gate]
+      properties:
+        eventId: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        gate: { type: string, minLength: 1, maxLength: 80 }
     PaymentConfig:
       type: object
       required: [provider, configured, mode, message]
@@ -274,6 +348,9 @@ components:
             reservedSeats: { type: array, items: { type: string } }
             isOwned: { type: boolean }
             travel: { $ref: "#/components/schemas/TravelDetails" }
+            demoScanGate:
+              type: [string, "null"]
+              description: Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller's own demo tickets and requires organizer enrollment.
     Discovery:
       type: object
       required: [eventCount, cities, categories, featured]
@@ -311,9 +388,11 @@ components:
         reason: { type: string, minLength: 5, maxLength: 1000 }
     CheckInInput:
       type: object
-      required: [code]
+      required: [code, eventId, gate]
       properties:
         code: { type: string, minLength: 1 }
+        eventId: { type: string, minLength: 1 }
+        gate: { type: string, minLength: 1, maxLength: 80 }
     Ticket:
       type: object
       required: [id, orderId, eventId, eventTitle, eventDate, venue, tier, seat, code, attendeeName, attendeeEmail, checkedIn, status]

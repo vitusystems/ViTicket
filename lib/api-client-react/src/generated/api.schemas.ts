@@ -27,6 +27,40 @@ export interface TravelDetails {
   itinerary: string[];
 }
 
+export type AccountRole = typeof AccountRole[keyof typeof AccountRole];
+
+
+export const AccountRole = {
+  buyer: 'buyer',
+  organizer: 'organizer',
+} as const;
+
+export interface GateAssignment {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  userId: string;
+  email: string;
+  gate: string;
+}
+
+export interface Account {
+  id: string;
+  role: AccountRole;
+  assignments: GateAssignment[];
+}
+
+export interface GateInput {
+  /** @minLength 1 */
+  eventId: string;
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  gate: string;
+}
+
 export type PaymentConfigMode = typeof PaymentConfigMode[keyof typeof PaymentConfigMode];
 
 
@@ -96,7 +130,7 @@ export interface EventInput {
   image?: string;
 }
 
-export type Event = EventInput & {
+export type Event = EventInput & ({
   id: string;
   image: string;
   featured: boolean;
@@ -105,7 +139,12 @@ export type Event = EventInput & {
   reservedSeats: string[];
   isOwned: boolean;
   travel?: TravelDetails;
-};
+  /**
+     * Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller's own demo tickets and requires organizer enrollment.
+     * @nullable
+     */
+  demoScanGate?: string | null;
+});
 
 export interface Discovery {
   eventCount: number;
@@ -169,6 +208,13 @@ export interface RefundInput {
 export interface CheckInInput {
   /** @minLength 1 */
   code: string;
+  /** @minLength 1 */
+  eventId: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  gate: string;
 }
 
 export interface Ticket {

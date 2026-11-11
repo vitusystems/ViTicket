@@ -6,12 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './account';
+export * from './accountRole';
 export * from './buyerInput';
 export * from './checkInInput';
 export * from './discovery';
 export * from './event';
 export * from './eventInput';
 export * from './eventInputCategory';
+export * from './gateAssignment';
+export * from './gateInput';
 export * from './healthStatus';
 export * from './listAttendeesParams';
 export * from './listEventsParams';

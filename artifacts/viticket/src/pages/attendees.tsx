@@ -31,7 +31,7 @@ export default function Attendees() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer" title="Guest list" sub="Everyone holding a ticket to events in this demo workspace. Refreshes every few seconds."
+      <PageHeader eyebrow="Organizer" title="Guest list" sub="Everyone holding a demo ticket to events you own. Refreshes every few seconds."
         action={<button className="vt-btn vt-ghost" onClick={exportCsv} disabled={!rows.length} data-testid="button-export-csv"><Download className="w-4 h-4" />Export CSV</button>} />
 
       <div className="flex flex-col sm:flex-row gap-3 mt-8">

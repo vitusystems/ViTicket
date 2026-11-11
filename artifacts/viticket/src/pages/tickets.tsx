@@ -34,7 +34,7 @@ export default function Tickets() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Wallet" title="My tickets" sub="Demo tickets for this browser only. They work at our demo door scanner and nowhere else." action={active.length > 0 ? <button className="vt-btn vt-ghost no-print" onClick={() => window.print()} data-testid="button-print"><Printer className="w-4 h-4" />Print</button> : undefined} />
+      <PageHeader eyebrow="Wallet" title="My tickets" sub="Demo tickets linked to your account. They work at our demo door scanner and nowhere else." action={active.length > 0 ? <button className="vt-btn vt-ghost no-print" onClick={() => window.print()} data-testid="button-print"><Printer className="w-4 h-4" />Print</button> : undefined} />
 
       <div className="mt-8 space-y-10">
         {orders.isLoading ? (

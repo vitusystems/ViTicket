@@ -6,7 +6,9 @@ import { useGetEvent, getGetEventQueryKey, useReserveTickets } from '@workspace/
 import { EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
 import { SEAT_COLS, SEAT_ROWS, errMsg, eventDate, eventTime, pricing, refreshAll, ugx, usePageMeta } from '@/lib/viticket';
+import { finitePoll } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@clerk/react';
 
 type Tier = 'Regular' | 'VIP';
 
@@ -17,7 +19,7 @@ export default function EventDetail() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data: event, isLoading, isError, error, refetch } = useGetEvent(id, {
-    query: { enabled: !!id, queryKey: getGetEventQueryKey(id), refetchInterval: 15000 },
+    query: { enabled: !!id, queryKey: getGetEventQueryKey(id), refetchInterval: finitePoll(15000) },
   });
   usePageMeta(event?.title ?? 'Event', event ? `${event.title} at ${event.venue}, ${event.city}. Tickets from ${ugx(event.price)}.` : undefined);
 
@@ -28,6 +30,7 @@ export default function EventDetail() {
   const [promoApplied, setPromoApplied] = useState('');
   const [promoErr, setPromoErr] = useState('');
   const reserve = useReserveTickets();
+  const { isSignedIn } = useAuth();
 
   const reserved = useMemo(() => new Set(event?.reservedSeats ?? []), [event?.reservedSeats]);
   useEffect(() => {
@@ -87,6 +90,7 @@ export default function EventDetail() {
   };
 
   const submit = () => {
+    if (!isSignedIn) { navigate('/sign-in'); return; }
     reserve.mutate(
       {
         data: {
@@ -282,7 +286,7 @@ export default function EventDetail() {
             <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending} onClick={submit} data-testid="button-reserve">
               {reserve.isPending ? 'Holding your tickets...' : soldOut ? 'Sold out' : event.seated && !seats.length ? 'Select seats to continue' : 'Hold tickets for 10 minutes'}
             </button>
-            <p className="text-[11px] text-[#7E9A88] text-center mt-3 leading-relaxed">Demo workspace. Holding is free. No money is charged at any step.</p>
+            <p className="text-[11px] text-[#7E9A88] text-center mt-3 leading-relaxed">Sandbox demo. Holding is free. No money is charged at any step.</p>
           </div>
         </aside>
       </div>

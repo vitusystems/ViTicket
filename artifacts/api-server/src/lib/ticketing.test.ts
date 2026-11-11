@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { pool } from "@workspace/db";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, mutateOrder, seedEvents } from "./ticketing";
+
+// Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
+const prefix = `test_${randomUUID()}`;
+const organizer = `${prefix}_organizer`;
+const otherOrganizer = `${prefix}_other`;
+const buyers = Array.from({ length: 12 }, (_, i) => `${prefix}_${i}`);
+const staff = `${prefix}_staff`;
+const users = [organizer, otherOrganizer, staff, ...buyers];
+const ids: string[] = [];
+const future = new Date(Date.now() + 7 * 86400000).toISOString();
+const input: Parameters<typeof saveEvent>[1] = { title: "Authorization test", description: "Isolated regression fixture", category: "Music", city: "Kampala", venue: "Test venue", startsAt: future, price: 1000, vipPrice: 2000, capacity: 2, seated: false };
+const rejected = async (fn: () => Promise<unknown>, status: number) => assert.rejects(fn, (e: unknown) => (e as { status: number }).status === status);
+try {
+  for (const id of users) await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,$2)", [id, [organizer, otherOrganizer].includes(id) ? "organizer" : "buyer"]);
+  await rejected(() => saveEvent(buyers[0], input), 403);
+  const event = await saveEvent(organizer, input); ids.push(event.id);
+  await rejected(() => saveEvent(otherOrganizer, input, event.id), 404);
+  const races = await Promise.allSettled(buyers.map(owner => reserve(owner, { eventId: event.id, tier: "Regular", quantity: 1 })));
+  assert.equal(races.filter(r => r.status === "fulfilled").length, 2, "Global capacity must admit only two concurrent holds.");
+  const wins = races.flatMap((r, i) => r.status === "fulfilled" ? [{ owner: buyers[i], order: r.value }] : []);
+  assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
+  await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "no@example.com", phone: "" }), 404);
+  const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" });
+  assert.equal((await getOrders(wins[0].owner))[0].tickets[0].id, confirmed.tickets[0].id, "Same account recovers its ticket without a browser cookie.");
+  assert.equal((await getOrganizerOrders(organizer)).length, 2);
+  assert.equal((await getOrganizerOrders(otherOrganizer)).length, 0);
+  await rejected(() => getOrganizerOrders(buyers[0]), 403);
+  const scan = { eventId: event.id, gate: "North", code: confirmed.tickets[0].code };
+  await rejected(() => checkIn(otherOrganizer, scan), 403);
+  await rejected(() => checkIn(staff, scan), 403);
+  const assignment = randomUUID();
+  await pool.query("INSERT INTO viticket_gate_assignments(id,event_id,user_id,email,gate) VALUES($1,$2,$3,$4,$5)", [assignment, event.id, staff, "staff@example.com", "North"]);
+  await rejected(() => checkIn(staff, { ...scan, gate: "South" }), 403);
+  const scans = await Promise.allSettled([checkIn(staff, scan), checkIn(organizer, scan)]);
+  assert.equal(scans.filter(r => r.status === "fulfilled").length, 1, "Concurrent scans admit once.");
+  await pool.query("DELETE FROM viticket_gate_assignments WHERE id=$1", [assignment]);
+  await rejected(() => checkIn(staff, scan), 403);
+  await pool.query("UPDATE viticket_orders SET expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", [wins[1].order.id]);
+  await rejected(() => complete(wins[1].owner, wins[1].order.id, { name: "Late", email: "late@example.com", phone: "" }), 409);
+  await reserve(buyers[11], { eventId: event.id, tier: "VIP", quantity: 1 });
+  await rejected(() => saveEvent(organizer, { ...input, capacity: 1 }, event.id), 409);
+  const seated = await saveEvent(organizer, { ...input, capacity: 10, seated: true }); ids.push(seated.id);
+  const seats = await Promise.allSettled(buyers.map(owner => reserve(owner, { eventId: seated.id, tier: "Regular", quantity: 1, seats: ["A10"] })));
+  assert.equal(seats.filter(r => r.status === "fulfilled").length, 1, "The same seat cannot be held by two buyers.");
+  await rejected(() => saveEvent(organizer, { ...input, capacity: 5, seated: true }, seated.id), 409);
+  const held = seats.find(r => r.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>;
+  const seatOwner = buyers[seats.indexOf(held)];
+  await rejected(() => mutateOrder(otherOrganizer, held.value.id, () => {}), 404);
+  await seedEvents();
+  const demoHold = await reserve(organizer, { eventId: "nyege-nyege", tier: "Regular", quantity: 1 });
+  const demoOrder = await complete(organizer, demoHold.id, { name: "Seeded demo buyer", email: "demo@example.com", phone: "" });
+  const demoScan = { eventId: "nyege-nyege", gate: "Demo self-check", code: demoOrder.tickets[0].code };
+  assert.equal((await getEvents(organizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, "Demo self-check");
+  assert.equal((await getEvents(otherOrganizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, null);
+  await rejected(() => checkIn(otherOrganizer, demoScan), 404);
+  await rejected(() => checkIn(buyers[0], demoScan), 403);
+  await rejected(() => checkIn(organizer, { ...demoScan, gate: "Main gate" }), 403);
+  await rejected(() => saveEvent(organizer, input, "nyege-nyege"), 404);
+  assert.equal((await checkIn(organizer, demoScan)).checkedIn, true, "A buyer can complete the seeded book-to-door demo after organizer enrollment.");
+  await rejected(() => checkIn(organizer, demoScan), 409);
+  // The exception is not extended to arbitrary public or owned events.
+  await rejected(() => checkIn(otherOrganizer, { ...scan, gate: "Demo self-check" }), 403);
+  process.stdout.write("PASS: cross-account permissions, organizer isolation, global concurrent capacity and seats, expiration, duplicate scans, gate revocation, persistent account tickets, and owner-only seeded demo self-check.\n");
+} finally {
+  await pool.query("DELETE FROM viticket_gate_assignments WHERE event_id=ANY($1::text[])", [ids]);
+  await pool.query("DELETE FROM viticket_orders WHERE owner=ANY($1::text[])", [users]);
+  await pool.query("DELETE FROM viticket_events WHERE owner=ANY($1::text[])", [users]);
+  await pool.query("DELETE FROM viticket_accounts WHERE id=ANY($1::text[])", [users]);
+  await pool.end();
+}

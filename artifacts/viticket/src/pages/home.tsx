@@ -5,6 +5,7 @@ import { useGetDiscovery, useListEvents } from '@workspace/api-client-react';
 import { EventCard, EventCardSkeleton, EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
 import { eventDate, eventTime, ugx, usePageMeta } from '@/lib/viticket';
+import { finitePoll } from '@/lib/viticket';
 
 const CAT_ICON: Record<string, typeof Music> = {
   Music,
@@ -18,7 +19,7 @@ const CAT_ICON: Record<string, typeof Music> = {
 export default function Home() {
   usePageMeta('Find your next unforgettable night', 'Festivals on the Nile, jazz in the gardens, derbies under the lights. Discover what is on across Uganda.');
   const discovery = useGetDiscovery();
-  const events = useListEvents(undefined, { query: { refetchInterval: 30000, queryKey: ['/api/events'] } });
+  const events = useListEvents(undefined, { query: { refetchInterval: finitePoll(30000), queryKey: ['/api/events'] } });
 
   const hero = discovery.data?.featured?.[0];
   const upcoming = useMemo(
@@ -217,7 +218,7 @@ export default function Home() {
             <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#22C35D]/20 blur-3xl" />
             <ScanLine className="relative w-6 h-6 text-[#22C35D]" />
             <h3 className="relative mt-5 text-2xl font-bold tracking-tight">Running the night instead?</h3>
-            <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">List an event, watch sales, export the guest list and scan people in at the door. All in the same demo workspace.</p>
+            <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">List an event, watch sales, export the guest list and scan people in at the door. All from one signed-in account, in sandbox mode.</p>
             <div className="relative mt-6 flex flex-wrap gap-2">
               <Link href="/organizer" className="vt-btn vt-primary" data-testid="link-organizer-cta">Open organizer</Link>
               <Link href="/check-in" className="vt-btn vt-ghost" data-testid="link-checkin-cta">Door check-in</Link>

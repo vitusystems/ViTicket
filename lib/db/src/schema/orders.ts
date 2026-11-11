@@ -12,7 +12,7 @@ export const ordersTable = pgTable("viticket_orders", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index("viticket_orders_owner_idx").on(table.owner),
-  index("viticket_orders_inventory_idx").on(table.owner, table.eventId, table.status),
+  index("viticket_orders_inventory_idx").on(table.eventId, table.status),
 ]);
 import { eventsTable } from "./events";
 export const insertOrderSchema = createInsertSchema(ordersTable);

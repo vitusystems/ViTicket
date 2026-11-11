@@ -1,0 +1,1 @@
+- [Account and inventory boundaries](account-boundaries.md) — organizer enrollment is self-service but ownership-limited; anonymous demo data must not be claimed.

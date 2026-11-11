@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
+@layer theme, base, clerk, components, utilities;
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -458,3 +459,6 @@ select.vt-input { appearance:none; background-image: linear-gradient(45deg,trans
 @keyframes vt-travel-run { from { transform: translateX(-100%);} to { transform: translateX(300%);} }
 .vt-travel-run { animation: vt-travel-run 2.4s cubic-bezier(.5,0,.5,1) infinite; }
 @media (prefers-reduced-motion: reduce) { .vt-travel-run, .vt-kenburns { animation: none; } }
+.cl-formFieldInput::placeholder { color: #5b7465; opacity: 1; }
+.cl-formButtonPrimary:hover { background: #2bd96a; }
+.cl-socialButtonsBlockButton:hover { background: #16261d; }

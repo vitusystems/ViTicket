@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Compass, Heart, Ticket, LayoutDashboard, ScanLine, Search, HelpCircle, Bus } from 'lucide-react';
+import { Compass, Heart, Ticket, LayoutDashboard, ScanLine, Search, HelpCircle, Bus, UserRound } from 'lucide-react';
+import { useAccountState, allows } from '@/lib/auth';
 
 const NAV = [
   { href: '/', label: 'Discover', icon: Compass },
@@ -10,6 +11,14 @@ const NAV = [
   { href: '/tickets', label: 'Tickets', icon: Ticket },
   { href: '/organizer', label: 'Organize', icon: LayoutDashboard },
 ];
+
+function useNav() {
+  const { signedIn, account } = useAccountState();
+  const a = account.data;
+  const nav = NAV.filter((n) => (n.href === '/tickets' ? signedIn : n.href === '/organizer' ? allows(a, 'organizer') : true));
+  if (signedIn && a && !allows(a, 'organizer')) nav.push({ href: '/account', label: 'Organize', icon: LayoutDashboard });
+  return { nav, signedIn, door: allows(a, 'door'), org: allows(a, 'organizer') };
+}
 
 function active(loc: string, href: string) {
   return href === '/' ? loc === '/' : loc === href || loc.startsWith(href + '/');
@@ -34,23 +43,24 @@ export function DemoBadge() {
       href="/help"
       className="inline-flex items-center gap-1.5 rounded-full border border-[#2a4d33] bg-[#0f1a14] px-2.5 py-1 text-[11px] font-medium text-[#9bb7a5] hover:text-[#E7EFE9] transition-colors"
       data-testid="badge-demo"
-      title="This is a demo workspace. No money is charged and tickets are not valid for entry."
+      title="Sandbox demo. No money is charged and tickets are not valid for entry."
     >
       <span className="w-1.5 h-1.5 rounded-full bg-amber-400/90" />
-      Demo workspace
+      Sandbox demo
     </Link>
   );
 }
 
 export function Layout({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
+  const { nav, signedIn, door, org } = useNav();
   return (
     <div className="min-h-[100dvh] flex flex-col">
       <header className="sticky top-0 z-40 border-b border-[#16241c] bg-[#0B1410]/80 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 md:px-8 h-16 flex items-center gap-6">
           <Logo />
           <nav className="hidden md:flex items-center gap-1 ml-4">
-            {NAV.map((n) => (
+            {nav.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
@@ -61,18 +71,25 @@ export function Layout({ children }: { children: ReactNode }) {
                 {active(loc, n.href) && <span className="absolute left-3 right-3 -bottom-[13px] h-[2px] rounded-full bg-[#22C35D] shadow-[0_0_10px_#22C35D]" />}
               </Link>
             ))}
-            <Link href="/check-in" data-testid="nav-check-in" className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${active(loc, '/check-in') ? 'text-[#E7EFE9]' : 'text-[#7E9A88] hover:text-[#E7EFE9]'}`}>
+            {door && <Link href="/check-in" data-testid="nav-check-in" className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${active(loc, '/check-in') ? 'text-[#E7EFE9]' : 'text-[#7E9A88] hover:text-[#E7EFE9]'}`}>
               Door
-            </Link>
+            </Link>}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <DemoBadge />
             <Link href="/help" className="hidden md:grid place-items-center w-9 h-9 rounded-md text-[#7E9A88] hover:text-[#E7EFE9] hover:bg-[#111D17]" data-testid="link-help" aria-label="Help">
               <HelpCircle className="w-[18px] h-[18px]" />
             </Link>
-            <Link href="/check-in" className="md:hidden grid place-items-center w-9 h-9 rounded-md text-[#7E9A88] hover:text-[#E7EFE9] bg-[#111D17] border border-[#1a2b21]" data-testid="link-checkin-mobile" aria-label="Door check-in">
+            {signedIn ? (
+              <Link href="/account" className={`grid place-items-center w-9 h-9 rounded-md border border-[#1a2b21] ${active(loc, '/account') ? 'text-[#22C35D] bg-[#1E3A24]' : 'text-[#7E9A88] hover:text-[#E7EFE9] bg-[#111D17]'}`} data-testid="link-account" aria-label="Account">
+                <UserRound className="w-[18px] h-[18px]" />
+              </Link>
+            ) : (
+              <Link href="/sign-in" className="vt-btn vt-primary h-9 px-3 text-sm" data-testid="link-sign-in">Sign in</Link>
+            )}
+            {door && <Link href="/check-in" className="md:hidden grid place-items-center w-9 h-9 rounded-md text-[#7E9A88] hover:text-[#E7EFE9] bg-[#111D17] border border-[#1a2b21]" data-testid="link-checkin-mobile" aria-label="Door check-in">
               <ScanLine className="w-[18px] h-[18px]" />
-            </Link>
+            </Link>}
           </div>
         </div>
       </header>
@@ -89,15 +106,18 @@ export function Layout({ children }: { children: ReactNode }) {
             <div className="flex flex-col gap-2">
               <span className="vt-label">Fans</span>
               <Link href="/events" className="hover:text-[#E7EFE9]">Browse events</Link>
-              <Link href="/tickets" className="hover:text-[#E7EFE9]">My tickets</Link>
+              {signedIn && <Link href="/tickets" className="hover:text-[#E7EFE9]">My tickets</Link>}
               <Link href="/saved" className="hover:text-[#E7EFE9]">Saved</Link>
               <Link href="/travel" className="hover:text-[#E7EFE9]">Travel and tours</Link>
             </div>
             <div className="flex flex-col gap-2">
               <span className="vt-label">Organizers</span>
-              <Link href="/organizer" className="hover:text-[#E7EFE9]">Dashboard</Link>
-              <Link href="/organizer/attendees" className="hover:text-[#E7EFE9]">Guest list</Link>
-              <Link href="/check-in" className="hover:text-[#E7EFE9]">Door check-in</Link>
+              {org ? <>
+                <Link href="/organizer" className="hover:text-[#E7EFE9]">Dashboard</Link>
+                <Link href="/organizer/attendees" className="hover:text-[#E7EFE9]">Guest list</Link>
+                <Link href="/organizer/gates" className="hover:text-[#E7EFE9]">Door team</Link>
+              </> : signedIn ? <Link href="/account" className="hover:text-[#E7EFE9]">Start organizing</Link> : <Link href="/sign-up" className="hover:text-[#E7EFE9]">Create an account</Link>}
+              {door && <Link href="/check-in" className="hover:text-[#E7EFE9]">Door check-in</Link>}
               <Link href="/help" className="hover:text-[#E7EFE9]">Help</Link>
             </div>
           </div>
@@ -105,8 +125,8 @@ export function Layout({ children }: { children: ReactNode }) {
       </footer>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[#1a2b21] bg-[#0B1410]/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-6">
-          {NAV.map((n) => {
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+          {nav.map((n) => {
             const on = active(loc, n.href);
             const Icon = n.icon;
             return (

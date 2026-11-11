@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useAuth } from '@clerk/react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, MapPin, Flag, Check, Info, Route as RouteIcon, Building2 } from 'lucide-react';
@@ -13,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 export default function TravelDetail() {
   const { id = '' } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const { isSignedIn } = useAuth();
   const qc = useQueryClient();
   const { toast } = useToast();
   const ev = useGetEvent(id, { query: { enabled: !!id, queryKey: getGetEventQueryKey(id), refetchInterval: 15000 } });
@@ -55,6 +57,7 @@ export default function TravelDetail() {
     setSeats((cur) => cur.slice(0, v));
   };
   const submit = () => {
+    if (!isSignedIn) { navigate('/sign-in'); return; }
     if (!ready) return;
     reserve.mutate({ data: { eventId: trip.id, tier: 'Regular', quantity: q, ...(seated ? { seats: chosen } : {}) } }, {
       onSuccess: (order) => { refreshAll(qc); navigate(`/checkout/${order.id}`); },

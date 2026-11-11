@@ -8,7 +8,7 @@
 import type { EventInput } from './eventInput';
 import type { TravelDetails } from './travelDetails';
 
-export type Event = EventInput & {
+export type Event = EventInput & ({
   id: string;
   image: string;
   featured: boolean;
@@ -17,4 +17,9 @@ export type Event = EventInput & {
   reservedSeats: string[];
   isOwned: boolean;
   travel?: TravelDetails;
-};
+  /**
+     * Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller's own demo tickets and requires organizer enrollment.
+     * @nullable
+     */
+  demoScanGate?: string | null;
+});

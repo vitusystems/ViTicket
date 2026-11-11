@@ -1,5 +1,7 @@
 import express, { type Express } from "express";
-import cookieParser from "cookie-parser";
+import { clerkMiddleware } from "@clerk/express";
+import { publishableKeyFromHost } from "@clerk/shared/keys";
+import { CLERK_PROXY_PATH, clerkProxyMiddleware, getClerkProxyHost } from "./middlewares/clerkProxyMiddleware";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
@@ -27,10 +29,12 @@ app.use(
     },
   }),
 );
-if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET is required.");
-app.use(cookieParser(process.env.SESSION_SECRET));
+app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use(clerkMiddleware(req => ({
+  publishableKey: publishableKeyFromHost(getClerkProxyHost(req) ?? "", process.env.CLERK_PUBLISHABLE_KEY),
+})));
 
 app.use("/api", router);
 app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {

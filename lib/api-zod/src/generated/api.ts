@@ -70,9 +70,77 @@ export const ListTravelResponseItem = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))
 export const ListTravelResponse = zod.array(ListTravelResponseItem)
+
+
+export const GetAccountResponse = zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['buyer', 'organizer']),
+  "assignments": zod.array(zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "gate": zod.string()
+}))
+})
+
+
+export const BecomeOrganizerResponse = zod.object({
+  "id": zod.string(),
+  "role": zod.enum(['buyer', 'organizer']),
+  "assignments": zod.array(zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "gate": zod.string()
+}))
+})
+
+
+export const ListGateAssignmentsResponseItem = zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "gate": zod.string()
+})
+export const ListGateAssignmentsResponse = zod.array(ListGateAssignmentsResponseItem)
+
+
+
+export const assignGateBodyGateMax = 80;
+
+
+
+export const AssignGateBody = zod.object({
+  "eventId": zod.string().min(1),
+  "email": zod.string().email(),
+  "gate": zod.string().min(1).max(assignGateBodyGateMax)
+})
+
+export const AssignGateResponse = zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "gate": zod.string()
+})
+
+
+export const RevokeGateParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RevokeGateResponse = zod.void()
 
 
 export const HealthCheckResponse = zod.object({
@@ -138,7 +206,8 @@ export const ListEventsResponseItem = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))
 export const ListEventsResponse = zod.array(ListEventsResponseItem)
 
@@ -230,7 +299,8 @@ export const CreateEventResponse = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))
 
 
@@ -290,7 +360,8 @@ export const GetEventResponse = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))
 
 
@@ -385,7 +456,8 @@ export const UpdateEventResponse = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))
 
 
@@ -445,7 +517,8 @@ export const GetDiscoveryResponse = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 })))
 })
 
@@ -849,7 +922,8 @@ export const GetOrganizerSummaryResponse = zod.object({
   "operator": zod.string(),
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
-}).optional()
+}).optional(),
+  "demoScanGate": zod.string().nullish().describe('Present only for a seeded demo event with confirmed tickets owned by this account. This station accepts only the caller\'s own demo tickets and requires organizer enrollment.')
 }))),
   "recentOrders": zod.array(zod.object({
   "id": zod.string(),
@@ -949,9 +1023,14 @@ export const ListAttendeesResponse = zod.array(ListAttendeesResponseItem)
 
 
 
+export const checkInTicketBodyGateMax = 80;
+
+
 
 export const CheckInTicketBody = zod.object({
-  "code": zod.string().min(1)
+  "code": zod.string().min(1),
+  "eventId": zod.string().min(1),
+  "gate": zod.string().min(1).max(checkInTicketBodyGateMax)
 })
 
 

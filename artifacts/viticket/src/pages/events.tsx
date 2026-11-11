@@ -5,6 +5,7 @@ import { useGetDiscovery, useListEvents, getListEventsQueryKey } from '@workspac
 import { EventCard, EventCardSkeleton } from '@/components/event-card';
 import { EmptyState, ErrorState, PageHeader } from '@/components/layout';
 import { usePageMeta } from '@/lib/viticket';
+import { finitePoll } from '@/lib/viticket';
 
 const DATES = [
   { v: 'any', label: 'Any date' },
@@ -45,7 +46,7 @@ export default function Events() {
   }, [debounced, category, city]);
 
   const discovery = useGetDiscovery();
-  const events = useListEvents(params, { query: { queryKey: getListEventsQueryKey(params), refetchInterval: 30000, placeholderData: (prev) => prev } });
+  const events = useListEvents(params, { query: { queryKey: getListEventsQueryKey(params), refetchInterval: finitePoll(30000), placeholderData: (prev) => prev } });
 
   const filtered = useMemo(() => {
     const now = Date.now();

@@ -110,3 +110,9 @@ export function useNow(interval = 1000) {
   }, [interval]);
   return now;
 }
+
+// Keep shared inventory fresh for as long as the page is in use.
+// React Query pauses this interval in background tabs by default.
+export function finitePoll(ms: number) {
+  return ms;
+}

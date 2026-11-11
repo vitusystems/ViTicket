@@ -8,13 +8,17 @@ type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number];
 type StoredEventInput = Omit<EventInput, "startsAt"> & { startsAt: string };
 
 export const categories = ["Music", "Arts & Theatre", "Nightlife", "Sports", "Experiences", "Business"];
+// Only these built-in examples support self-scanning one's own demo tickets.
+// This is not organizer ownership or access to any other buyer's bookings.
+const seedEventIds = new Set(["nyege-nyege", "jazz-gardens", "afrobeats-dark", "art-of-being", "sundowners", "kampala-derby"]);
+const demoScanGate = "Demo self-check";
 export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
 export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; travel?: TravelDetails };
 type EventRow = { id: string; owner: string | null; data: EventData };
-type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date };
+type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 
 export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
@@ -24,13 +28,17 @@ export async function getOrders(owner: string) {
   const result = await pool.query<OrderRow>("SELECT id, data, status, expires_at FROM viticket_orders WHERE owner=$1 ORDER BY created_at DESC", [owner]);
   return result.rows.map(orderView);
 }
-export async function getEvents(owner: string) {
-  const events = await pool.query<EventRow>("SELECT id, owner, data FROM viticket_events WHERE owner IS NULL OR owner=$1 ORDER BY data->>'startsAt'", [owner]);
-  const orders = await getOrders(owner);
+export async function getEvents(owner: string | null) {
+  const events = await pool.query<EventRow>("SELECT id, owner, data FROM viticket_events WHERE owner IS NULL OR EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner) ORDER BY data->>'startsAt'");
+  const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE o.status IN ('confirmed','refund_requested') OR (o.status='held' AND o.expires_at>NOW())");
+  const orders = held.rows.map(orderView);
   return events.rows.map(row => {
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
     return {
-      ...row.data, id: row.id, isOwned: row.owner === owner,
+      ...row.data, id: row.id, isOwned: Boolean(owner && row.owner === owner),
+      demoScanGate: row.owner === null && seedEventIds.has(row.id) &&
+        held.rows.some(o => o.owner === owner && o.data.eventId === row.id && o.status === "confirmed" && o.data.tickets.length > 0)
+        ? demoScanGate : null,
       remaining: Math.max(0, row.data.capacity - active.reduce((sum, o) => sum + o.quantity, 0)),
       reservedSeats: active.flatMap(o => o.seats),
     };
@@ -39,6 +47,7 @@ export async function getEvents(owner: string) {
 
 export async function saveEvent(owner: string, data: StoredEventInput, id?: string) {
   if (!categories.includes(data.category)) fail(400, "Travel departures are managed separately from event listings.");
+  await requireOrganizer(owner);
   if (!Number.isFinite(Date.parse(data.startsAt)) || Date.parse(data.startsAt) <= Date.now()) fail(400, "Choose an event date in the future.");
   if (data.seated && data.capacity > 80) fail(400, "The demo seat map supports up to 80 seats. Set capacity to 80 or fewer.");
   if (data.vipPrice < data.price) fail(400, "VIP price must be at least the regular price.");
@@ -46,13 +55,15 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${owner}:${eventId}`]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [eventId]);
     if (id) {
       const old = await client.query<EventRow>("SELECT * FROM viticket_events WHERE id=$1 AND owner=$2 FOR UPDATE", [id, owner]);
-      if (!old.rows[0]) fail(404, "This event isn't editable in your demo workspace.");
-      const active = await client.query("SELECT COALESCE(SUM((data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders WHERE event_id=$1 AND owner=$2 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [id, owner]);
+      if (!old.rows[0]) fail(404, "This event isn't owned by your account.");
+      const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [id]);
       const count = active.rows[0].quantity as number;
       if (count > data.capacity) fail(409, "Capacity cannot be smaller than reserved tickets.");
+      const reserved = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [id]);
+      if (reserved.rows.flatMap(r => r.data.seats).some(seat => (seat.charCodeAt(0) - 65) * 10 + Number(seat.slice(1)) > data.capacity)) fail(409, "Capacity cannot exclude an already reserved seat.");
       if (count > 0 && data.seated !== old.rows[0].data.seated) fail(409, "Seating mode cannot change while reservations exist.");
       if (count > 0 && (data.startsAt !== old.rows[0].data.startsAt || data.venue !== old.rows[0].data.venue || data.title !== old.rows[0].data.title)) {
         fail(409, "Title, date and venue cannot change after reservations. Create a new event instead.");
@@ -69,18 +80,20 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
 }
 
 export async function reserve(owner: string, input: { eventId: string; tier: "Regular" | "VIP"; quantity: number; seats?: string[]; promoCode?: string }) {
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 8) fail(400, "Choose between 1 and 8 tickets.");
+  if (!["Regular", "VIP"].includes(input.tier)) fail(400, "Invalid ticket tier.");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${owner}:${input.eventId}`]);
-    const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND (owner IS NULL OR owner=$2)", [input.eventId, owner]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.eventId]);
+    const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND (owner IS NULL OR EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner))", [input.eventId]);
     const event = rows[0]?.data;
     if (!event) fail(404, "Event not found.");
     if (event.travel && input.tier !== "Regular") fail(400, "Travel fares are per passenger. Select the standard fare.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
-    const holds = await client.query<OrderRow>("SELECT id,data,status,expires_at FROM viticket_orders WHERE owner=$1 AND event_id=$2 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [owner, input.eventId]);
+    const holds = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND (status IN ('confirmed','refund_requested') OR (status='held' AND expires_at>NOW()))", [input.eventId]);
     const active = holds.rows.map(orderView);
-    if (active.filter(o => o.status === "held").length >= 5) fail(429, "Finish an existing checkout or wait for holds to expire before reserving more.");
+    if (holds.rows.filter(o => o.owner === owner && orderView(o).status === "held").length >= 5) fail(429, "Finish an existing checkout or wait for holds to expire before reserving more.");
     if (active.reduce((s, o) => s + o.quantity, 0) + input.quantity > event.capacity) fail(409, "Not enough tickets remain. Try fewer tickets.");
     const seats = input.seats ?? [];
     if (event.seated) {
@@ -116,8 +129,11 @@ export async function mutateOrder(owner: string, id: string, mutate: (order: Ord
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const existing = await client.query("SELECT event_id FROM viticket_orders WHERE id=$1 AND owner=$2", [id, owner]);
+    if (!existing.rows[0]) fail(404, "Booking not found.");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [existing.rows[0].event_id]);
     const result = await client.query<OrderRow>("SELECT id,data,status,expires_at FROM viticket_orders WHERE id=$1 AND owner=$2 FOR UPDATE", [id, owner]);
-    if (!result.rows[0]) fail(404, "Booking not found in this demo workspace.");
+    if (!result.rows[0]) fail(404, "Booking not found.");
     const order = orderView(result.rows[0]);
     mutate(order);
     await client.query("UPDATE viticket_orders SET data=$1,status=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(order), order.status, id, owner]);
@@ -146,7 +162,53 @@ export async function findTicket(owner: string, value: string) {
     const ticket = order.tickets.find(t => t.id === value || t.code === value);
     if (ticket) return ticket;
   }
-  fail(404, "Ticket not found in this demo workspace.");
+  fail(404, "Ticket not found in your account.");
+}
+
+export async function requireOrganizer(owner: string) {
+  const result = await pool.query("SELECT role FROM viticket_accounts WHERE id=$1", [owner]);
+  if (result.rows[0]?.role !== "organizer") fail(403, "An organizer account is required.");
+}
+
+export async function getOrganizerOrders(owner: string) {
+  await requireOrganizer(owner);
+  const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id JOIN viticket_accounts a ON a.id=o.owner WHERE e.owner=$1 ORDER BY o.created_at DESC", [owner]);
+  return result.rows.map(orderView);
+}
+
+export async function checkIn(owner: string, input: { code: string; eventId: string; gate: string }) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.eventId]);
+    const event = await client.query("SELECT owner FROM viticket_events WHERE id=$1", [input.eventId]);
+    const organizer = await client.query("SELECT role FROM viticket_accounts WHERE id=$1", [owner]);
+    const owns = organizer.rows[0]?.role === "organizer" && event.rows[0]?.owner === owner;
+    let ownDemoTicketsOnly = false;
+    if (!owns) {
+      const grant = await client.query("SELECT id FROM viticket_gate_assignments WHERE user_id=$1 AND event_id=$2 AND gate=$3 FOR SHARE", [owner, input.eventId, input.gate]);
+      if (!grant.rows[0]) {
+        ownDemoTicketsOnly = organizer.rows[0]?.role === "organizer" &&
+          event.rows[0]?.owner === null && seedEventIds.has(input.eventId) &&
+          input.gate === demoScanGate;
+        if (!ownDemoTicketsOnly) fail(403, "You are not assigned to this event and gate.");
+      }
+    }
+    const result = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ($3::text IS NULL OR o.owner=$3) AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.data->'tickets') t WHERE t->>'code'=$2) FOR UPDATE OF o", [input.eventId, input.code.trim(), ownDemoTicketsOnly ? owner : null]);
+    const row = result.rows[0];
+    if (!row) fail(404, "Ticket not found for this event.");
+    const order = orderView(row);
+    if (order.status !== "confirmed") fail(409, "This booking is not valid for check-in.");
+    if (Date.parse(order.eventDate) < Date.now() - 86400000) fail(409, "This event has ended.");
+    const ticket = order.tickets.find(t => t.code === input.code.trim())!;
+    if (ticket.checkedIn) fail(409, "Already checked in. This QR code cannot be used twice.");
+    ticket.checkedIn = true;
+    ticket.status = "checked_in";
+    Object.assign(ticket, { checkedInBy: owner, checkedInGate: input.gate, checkedInAt: new Date().toISOString() });
+    await client.query("UPDATE viticket_orders SET data=$1 WHERE id=$2", [JSON.stringify(order), order.id]);
+    await client.query("COMMIT");
+    return ticket;
+  } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
 }
 
 export async function seedEvents() {

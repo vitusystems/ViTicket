@@ -9,4 +9,11 @@
 export interface CheckInInput {
   /** @minLength 1 */
   code: string;
+  /** @minLength 1 */
+  eventId: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  gate: string;
 }

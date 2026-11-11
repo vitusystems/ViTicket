@@ -39,7 +39,7 @@ export default function Checkout() {
   if (!order) {
     return (
       <div className="mx-auto max-w-xl px-4 pt-16">
-        <EmptyState icon={<AlertTriangle className="w-6 h-6" />} title="We can't find that hold" body="It may belong to another browser's demo workspace, or it was never created." action={<Link href="/events" className="vt-btn vt-primary">Find an event</Link>} />
+        <EmptyState icon={<AlertTriangle className="w-6 h-6" />} title="We can't find that hold" body="It may belong to another account, or it was never created." action={<Link href="/events" className="vt-btn vt-primary">Find an event</Link>} />
       </div>
     );
   }
@@ -115,7 +115,7 @@ export default function Checkout() {
         <form onSubmit={submit} className="space-y-5" noValidate>
           <div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-[-0.03em]">{tr ? "Who's travelling?" : "Who's going?"}</h1>
-            <p className="text-sm text-[#7E9A88] mt-2">Tickets will carry this name. Details stay in this demo workspace; nothing is emailed or texted.</p>
+            <p className="text-sm text-[#7E9A88] mt-2">Tickets will carry this name. Details stay with your account in this sandbox demo; nothing is emailed or texted.</p>
           </div>
           {field('name', 'Full name', 'text', 'Nakato Sarah', 'name')}
           {field('email', 'Email', 'email', 'nakato@example.com', 'email')}

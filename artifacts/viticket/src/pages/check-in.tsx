@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, CameraOff, CheckCircle2, XCircle, KeyRound } from 'lucide-react';
-import { useCheckInTicket } from '@workspace/api-client-react';
+import { useCheckInTicket, useListEvents } from '@workspace/api-client-react';
+import { useAccountState } from '@/lib/auth';
 import type { Ticket } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { errMsg, refreshAll, usePageMeta } from '@/lib/viticket';
@@ -13,6 +14,21 @@ export default function CheckIn() {
   usePageMeta('Door check-in', 'Scan or type ticket codes at the door.');
   const qc = useQueryClient();
   const m = useCheckInTicket();
+  const { account } = useAccountState();
+  const acct = account.data;
+  const isOrg = acct?.role === 'organizer';
+  const events = useListEvents(undefined, { query: { enabled: isOrg, queryKey: ['/api/events'] } });
+  const own = (events.data ?? []).filter((e) => e.isOwned);
+  const staff = acct?.assignments ?? [];
+  const [stationKey, setStationKey] = useState('');
+  const [orgGate, setOrgGate] = useState('Main gate');
+  const stations = [
+    ...own.map((e) => ({ key: `own:${e.id}`, eventId: e.id, title: e.title, gate: null as string | null })),
+    ...(events.data ?? []).filter((e) => e.demoScanGate).map((e) => ({ key: `demo:${e.id}`, eventId: e.id, title: `${e.title} — your demo tickets only`, gate: e.demoScanGate as string | null })),
+    ...staff.map((g) => ({ key: `as:${g.id}`, eventId: g.eventId, title: g.eventTitle, gate: g.gate as string | null })),
+  ];
+  const station = stations.find((x) => x.key === stationKey) ?? stations[0];
+  const gate = station ? (station.gate ?? orgGate.trim()) : '';
   const [code, setCode] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [history, setHistory] = useState<Result[]>([]);
@@ -26,8 +42,9 @@ export default function CheckIn() {
   const run = (raw: string) => {
     const c = raw.trim();
     if (!c || busy.current) return;
+    if (!station || !gate) { setResult({ ok: false, message: 'Choose an event and gate first.', code: c }); return; }
     busy.current = true;
-    m.mutate({ data: { code: c } }, {
+    m.mutate({ data: { code: c, eventId: station.eventId, gate: gate.slice(0, 80) } }, {
       onSuccess: (ticket) => { const r: Result = { ok: true, ticket }; setResult(r); setHistory((h) => [r, ...h].slice(0, 8)); refreshAll(qc); setCode(''); },
       onError: (e) => { const r: Result = { ok: false, message: errMsg(e, 'Ticket not accepted.'), code: c }; setResult(r); setHistory((h) => [r, ...h].slice(0, 8)); },
       onSettled: () => { busy.current = false; },
@@ -76,7 +93,31 @@ export default function CheckIn() {
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-14">
       <PageHeader eyebrow="At the door" title="Check guests in" sub="Each ticket gets in once. A second scan of the same code is refused by the server." />
 
-      <div className="grid md:grid-cols-2 gap-6 mt-8">
+      <div className="vt-surface p-4 mt-8 grid sm:grid-cols-[1.5fr_1fr] gap-3" data-testid="panel-station">
+        {stations.length === 0 ? (
+          <p className="text-sm text-[#7E9A88] sm:col-span-2">{events.isLoading ? 'Loading your events...' : 'No events to scan for yet. Create an event or ask an organizer to assign you a gate.'}</p>
+        ) : (
+          <>
+            <label className="block"><span className="vt-label">Scanning for</span>
+              <select className="vt-input w-full mt-1" value={station?.key} onChange={(e) => { setStationKey(e.target.value); setResult(null); }} data-testid="select-station">
+                {stations.map((x) => <option key={x.key} value={x.key}>{x.title}{x.gate ? ` (${x.gate})` : ' (your event)'}</option>)}
+              </select>
+            </label>
+            <label className="block"><span className="vt-label">Gate</span>
+              {station?.gate ? (
+                <div className="vt-input w-full mt-1 flex items-center" data-testid="text-gate">{station.gate}</div>
+              ) : (
+                <input className="vt-input w-full mt-1" maxLength={80} value={orgGate} onChange={(e) => setOrgGate(e.target.value)} data-testid="input-gate" />
+              )}
+            </label>
+          </>
+        )}
+      </div>
+      {station?.key.startsWith('demo:') && (
+        <p className="mt-3 text-sm text-[#9bb7a5]">Example-event self-check: only demo tickets booked by your account are accepted. This does not grant access to other buyers or permission to manage this event.</p>
+      )}
+
+      <div className="grid md:grid-cols-2 gap-6 mt-6">
         <div className="space-y-4">
           <div className="vt-surface relative overflow-hidden aspect-square md:aspect-[4/3] grid place-items-center">
             {camOn ? (
@@ -141,7 +182,7 @@ export default function CheckIn() {
               ))}
             </div>
           )}
-          <p className="text-xs text-[#5b7465]">Demo scanner: needs a connection, no offline mode, no staff accounts. Identities on tickets are not verified.</p>
+          <p className="text-xs text-[#5b7465]">Demo scanner: needs a connection, no offline mode. Admits nobody to a real venue. Identities on tickets are not verified.</p>
         </div>
       </div>
     </div>

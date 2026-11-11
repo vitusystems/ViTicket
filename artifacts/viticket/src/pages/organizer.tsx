@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearch } from 'wouter';
-import { Plus, Pencil, Users, ScanLine, CalendarPlus, Lock } from 'lucide-react';
+import { Plus, Pencil, Users, ScanLine, CalendarPlus, Lock, DoorOpen } from 'lucide-react';
 import { useGetOrganizerSummary, getGetOrganizerSummaryQueryKey, useListEvents } from '@workspace/api-client-react';
 import type { Event } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
@@ -34,12 +34,13 @@ export default function Organizer() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover events created and tickets booked in this browser's demo workspace."
+      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover only the events you created with this account. Sandbox demo: nothing is charged or paid out."
         action={<button className="vt-btn vt-primary" onClick={() => { setEditing(null); setOpen(true); }} data-testid="button-new-event"><Plus className="w-4 h-4" />New event</button>} />
 
       <div className="flex gap-2 mt-6 overflow-x-auto no-scrollbar">
         <Link href="/organizer/attendees" className="vt-chip" data-testid="link-attendees"><Users className="w-4 h-4" />Guest list</Link>
         <Link href="/check-in" className="vt-chip" data-testid="link-door"><ScanLine className="w-4 h-4" />Door check-in</Link>
+        <Link href="/organizer/gates" className="vt-chip" data-testid="link-gates"><DoorOpen className="w-4 h-4" />Door team</Link>
       </div>
 
       {summary.isError ? (
@@ -81,7 +82,7 @@ export default function Organizer() {
               })}
             </div>
           )}
-          <p className="text-xs text-[#5b7465] mt-4 flex items-center gap-1.5"><Lock className="w-3 h-3" />You can only edit events created in this workspace.</p>
+          <p className="text-xs text-[#5b7465] mt-4 flex items-center gap-1.5"><Lock className="w-3 h-3" />You can only edit events you created with this account.</p>
         </section>
 
         <section>

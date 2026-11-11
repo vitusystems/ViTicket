@@ -9,13 +9,15 @@ import {
   GetPaymentConfigResponse, PayWithMarzpayBody, PayWithMarzpayResponse,
   ListTravelQueryParams, ListTravelResponse,
 } from "@workspace/api-zod";
-import { demoWorkspace } from "../middlewares/demo-workspace";
-import { getEvents, getOrders, categories, saveEvent, reserve, complete, mutateOrder, findTicket, fail } from "../lib/ticketing";
+import { accountContext } from "../middlewares/account";
+import accountsRouter from "./accounts";
+import { getEvents, getOrders, getOrganizerOrders, checkIn, categories, saveEvent, reserve, complete, mutateOrder, findTicket, fail } from "../lib/ticketing";
 import { paymentConfig, sandboxCollection } from "../lib/marzpay";
 import { ugandaDay } from "../lib/travel";
 
 const router: IRouter = Router();
-router.use(demoWorkspace);
+router.use(accountContext);
+router.use(accountsRouter);
 router.get("/travel", async (req, res): Promise<void> => {
   const query = ListTravelQueryParams.parse(req.query);
   if (query.date && (Number.isNaN(Date.parse(`${query.date}T00:00:00Z`)) ||
@@ -114,7 +116,7 @@ router.post("/orders/:id/refund", async (req, res): Promise<void> => {
 });
 router.get("/organizer/summary", async (_req, res): Promise<void> => {
   const owner = res.locals.owner;
-  const [events, orders] = await Promise.all([getEvents(owner), getOrders(owner)]);
+  const [events, orders] = await Promise.all([getEvents(owner), getOrganizerOrders(owner)]);
   const confirmed = orders.filter(o => ["confirmed", "refund_requested"].includes(o.status));
   const tickets = confirmed.flatMap(o => o.tickets);
   res.json(GetOrganizerSummaryResponse.parse({
@@ -127,7 +129,7 @@ router.get("/organizer/summary", async (_req, res): Promise<void> => {
 });
 router.get("/organizer/attendees", async (req, res): Promise<void> => {
   const query = ListAttendeesQueryParams.parse(req.query);
-  let tickets = (await getOrders(res.locals.owner)).flatMap(o => o.tickets);
+  let tickets = (await getOrganizerOrders(res.locals.owner)).flatMap(o => o.tickets);
   if (query.eventId) tickets = tickets.filter(t => t.eventId === query.eventId);
   if (query.search) {
     const search = query.search.toLowerCase();
@@ -136,17 +138,8 @@ router.get("/organizer/attendees", async (req, res): Promise<void> => {
   res.json(ListAttendeesResponse.parse(tickets));
 });
 router.post("/check-in", async (req, res): Promise<void> => {
-  const { code } = CheckInTicketBody.parse(req.body);
-  const ticket = await findTicket(res.locals.owner, code.trim());
-  const order = await mutateOrder(res.locals.owner, ticket.orderId, order => {
-    if (order.status !== "confirmed") fail(409, "This booking is not valid for demo check-in.");
-    if (Date.parse(order.eventDate) < Date.now() - 24 * 60 * 60 * 1000) fail(409, "This event has ended.");
-    const target = order.tickets.find(t => t.id === ticket.id)!;
-    if (target.checkedIn) fail(409, "Already checked in. This QR code cannot be used twice.");
-    target.checkedIn = true;
-    target.status = "checked_in";
-  });
-  res.json(CheckInTicketResponse.parse(order.tickets.find(t => t.id === ticket.id)));
+  const input = CheckInTicketBody.parse(req.body);
+  res.json(CheckInTicketResponse.parse(await checkIn(res.locals.owner, input)));
 });
 
 export default router;

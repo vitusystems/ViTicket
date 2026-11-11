@@ -1,0 +1,22 @@
+import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { eventsTable } from "./events";
+
+export const accountsTable = pgTable("viticket_accounts", {
+  id: text("id").primaryKey(),
+  role: text("role").notNull().default("buyer"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+export const insertAccountSchema = createInsertSchema(accountsTable);
+export type Account = typeof accountsTable.$inferSelect;
+
+export const gateAssignmentsTable = pgTable("viticket_gate_assignments", {
+  id: text("id").primaryKey(),
+  eventId: text("event_id").notNull().references(() => eventsTable.id),
+  userId: text("user_id").notNull(),
+  email: text("email").notNull(),
+  gate: text("gate").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [uniqueIndex("viticket_gate_user_event_gate").on(t.eventId, t.userId, t.gate)]);
+export const insertGateAssignmentSchema = createInsertSchema(gateAssignmentsTable);
+export type GateAssignment = typeof gateAssignmentsTable.$inferSelect;
