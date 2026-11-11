@@ -5,6 +5,130 @@
  * Viticket demo ticketing API. No real payments are taken.
  * OpenAPI spec version: 0.1.0
  */
+export type EventTeamRole = typeof EventTeamRole[keyof typeof EventTeamRole];
+
+
+export const EventTeamRole = {
+  event_manager: 'event_manager',
+  box_office: 'box_office',
+  finance: 'finance',
+} as const;
+
+export interface EventTeamMember {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  userId: string;
+  email: string;
+  role: EventTeamRole;
+}
+
+export interface EventTeamInput {
+  eventId: string;
+  email: string;
+  role: EventTeamRole;
+}
+
+export type PayoutRequestStatus = typeof PayoutRequestStatus[keyof typeof PayoutRequestStatus];
+
+
+export const PayoutRequestStatus = {
+  processing: 'processing',
+  paid: 'paid',
+  failed: 'failed',
+} as const;
+
+export interface PayoutRequest {
+  id: string;
+  amount: number;
+  currency: string;
+  status: PayoutRequestStatus;
+  /** @nullable */
+  reference?: string | null;
+  createdAt: string;
+}
+
+export interface PayoutSummary {
+  paidSales: number;
+  available: number;
+  currency: string;
+  requests: PayoutRequest[];
+  enabled: boolean;
+  message: string;
+}
+
+export interface PayoutRequestInput {
+  /**
+     * @minLength 7
+     * @maxLength 24
+     */
+  phone: string;
+}
+
+export interface OfflineTicket {
+  id: string;
+  code: string;
+  name: string;
+  seat: string;
+  tier: string;
+  identityVerified: boolean;
+}
+
+export interface OfflineManifest {
+  eventId: string;
+  eventTitle: string;
+  gate: string;
+  issuedAt: string;
+  expiresAt: string;
+  tickets: OfflineTicket[];
+  publicKey: string;
+  signature: string;
+}
+
+export interface OfflineScan {
+  id: string;
+  code: string;
+  scannedAt: string;
+}
+
+export interface OfflineCheckInsInput {
+  eventId: string;
+  gate: string;
+  /** @maxItems 100 */
+  scans: OfflineScan[];
+}
+
+export interface OfflineCheckInResult {
+  id: string;
+  ok: boolean;
+  code: string;
+  message: string;
+  attendeeName?: string;
+  attendeeEmail?: string;
+  identityVerified?: boolean;
+}
+
+export interface PushConfig {
+  enabled: boolean;
+  publicKey: string;
+}
+
+export type PushSubscriptionInputKeys = {
+  p256dh: string;
+  auth: string;
+};
+
+export interface PushSubscriptionInput {
+  /** @maxLength 2048 */
+  endpoint: string;
+  keys: PushSubscriptionInputKeys;
+}
+
+export interface PushSubscriptionDeleteInput {
+  /** @maxLength 2048 */
+  endpoint: string;
+}
+
 export type TravelDetailsKind = typeof TravelDetailsKind[keyof typeof TravelDetailsKind];
 
 
@@ -48,6 +172,7 @@ export interface Account {
   id: string;
   role: AccountRole;
   assignments: GateAssignment[];
+  teamAssignments: EventTeamMember[];
 }
 
 export interface GateInput {
@@ -231,6 +356,9 @@ export interface Ticket {
   attendeeEmail: string;
   checkedIn: boolean;
   status: string;
+  identityVerified?: boolean;
+  /** @nullable */
+  attendeeUserId?: string | null;
   travel?: TravelDetails;
 }
 
@@ -294,6 +422,11 @@ export const ListTravelKind = {
   Taxi: 'Taxi',
   Tour: 'Tour',
 } as const;
+
+export type GetOfflineManifestParams = {
+eventId: string;
+gate: string;
+};
 
 export type ListEventsParams = {
 search?: string;

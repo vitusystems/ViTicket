@@ -21,5 +21,8 @@ export interface Ticket {
   attendeeEmail: string;
   checkedIn: boolean;
   status: string;
+  identityVerified?: boolean;
+  /** @nullable */
+  attendeeUserId?: string | null;
   travel?: TravelDetails;
 }

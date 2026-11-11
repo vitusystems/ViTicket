@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AccountRole } from './accountRole';
+import type { EventTeamMember } from './eventTeamMember';
 import type { GateAssignment } from './gateAssignment';
 
 export interface Account {
   id: string;
   role: AccountRole;
   assignments: GateAssignment[];
+  teamAssignments: EventTeamMember[];
 }

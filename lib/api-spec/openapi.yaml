@@ -29,6 +29,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
+  /organizer/team:
+    get:
+      operationId: listEventTeam
+      responses:
+        "200":
+          description: Staff members assigned to your events
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EventTeamMember" } }
+    post:
+      operationId: assignEventTeam
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventTeamInput" }
+      responses:
+        "201":
+          description: Existing verified account assigned to an event role
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventTeamMember" }
+  /organizer/team/{id}:
+    delete:
+      operationId: removeEventTeam
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Team access revoked
   /account/organizer:
     post:
       operationId: becomeOrganizer
@@ -68,6 +98,85 @@ paths:
       responses:
         "204":
           description: Revoked
+  /organizer/payouts:
+    get:
+      operationId: getOrganizerPayouts
+      responses:
+        "200":
+          description: Paid sales, available balance and payout history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutSummary" }
+  /organizer/payouts/request:
+    post:
+      operationId: requestOrganizerPayout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayoutRequestInput" }
+      responses:
+        "201":
+          description: Payout request processed with MarzPay or rejected before transfer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutRequest" }
+  /offline/manifest:
+    get:
+      operationId: getOfflineManifest
+      parameters:
+        - { name: eventId, in: query, required: true, schema: { type: string } }
+        - { name: gate, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Time-limited, signed manifest for an assigned event gate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfflineManifest" }
+  /offline/check-ins/sync:
+    post:
+      operationId: syncOfflineCheckIns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfflineCheckInsInput" }
+      responses:
+        "200":
+          description: Per-scan synchronization results; conflicts remain for review
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OfflineCheckInResult" } }
+  /notifications/push/config:
+    get:
+      operationId: getPushConfig
+      responses:
+        "200":
+          description: Web push public configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushConfig" }
+  /notifications/push/subscriptions:
+    post:
+      operationId: savePushSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscriptionInput" }
+      responses:
+        "204":
+          description: Push destination saved with explicit user consent
+    delete:
+      operationId: removePushSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscriptionDeleteInput" }
+      responses:
+        "204":
+          description: Push destination deleted
   /healthz:
     get:
       operationId: healthCheck
@@ -268,6 +377,120 @@ paths:
               schema: { $ref: "#/components/schemas/Order" }
 components:
   schemas:
+    EventTeamRole:
+      type: string
+      enum: [event_manager, box_office, finance]
+    EventTeamMember:
+      type: object
+      required: [id, eventId, eventTitle, userId, email, role]
+      properties:
+        id: { type: string }
+        eventId: { type: string }
+        eventTitle: { type: string }
+        userId: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/EventTeamRole" }
+    EventTeamInput:
+      type: object
+      required: [eventId, email, role]
+      properties:
+        eventId: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/EventTeamRole" }
+    PayoutRequest:
+      type: object
+      required: [id, amount, currency, status, createdAt]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string }
+        status: { type: string, enum: [processing, paid, failed] }
+        reference: { type: ["string", "null"] }
+        createdAt: { type: string }
+    PayoutSummary:
+      type: object
+      required: [paidSales, available, currency, requests, enabled, message]
+      properties:
+        paidSales: { type: integer }
+        available: { type: integer }
+        currency: { type: string }
+        requests: { type: array, items: { $ref: "#/components/schemas/PayoutRequest" } }
+        enabled: { type: boolean }
+        message: { type: string }
+    PayoutRequestInput:
+      type: object
+      required: [phone]
+      properties:
+        phone: { type: string, minLength: 7, maxLength: 24 }
+    OfflineTicket:
+      type: object
+      required: [id, code, name, seat, tier, identityVerified]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        seat: { type: string }
+        tier: { type: string }
+        identityVerified: { type: boolean }
+    OfflineManifest:
+      type: object
+      required: [eventId, eventTitle, gate, issuedAt, expiresAt, tickets, publicKey, signature]
+      properties:
+        eventId: { type: string }
+        eventTitle: { type: string }
+        gate: { type: string }
+        issuedAt: { type: string }
+        expiresAt: { type: string }
+        tickets: { type: array, items: { $ref: "#/components/schemas/OfflineTicket" } }
+        publicKey: { type: string }
+        signature: { type: string }
+    OfflineScan:
+      type: object
+      required: [id, code, scannedAt]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        scannedAt: { type: string, format: date-time }
+    OfflineCheckInsInput:
+      type: object
+      required: [eventId, gate, scans]
+      properties:
+        eventId: { type: string }
+        gate: { type: string }
+        scans: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/OfflineScan" } }
+    OfflineCheckInResult:
+      type: object
+      required: [id, ok, code, message]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        code: { type: string }
+        message: { type: string }
+        attendeeName: { type: string }
+        attendeeEmail: { type: string }
+        identityVerified: { type: boolean }
+    PushConfig:
+      type: object
+      required: [enabled, publicKey]
+      properties:
+        enabled: { type: boolean }
+        publicKey: { type: string }
+    PushSubscriptionInput:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, format: uri, maxLength: 2048 }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+    PushSubscriptionDeleteInput:
+      type: object
+      required: [endpoint]
+      properties:
+        endpoint: { type: string, format: uri, maxLength: 2048 }
     TravelDetails:
       type: object
       required: [kind, origin, destination, pickup, dropoff, durationMinutes, operator, amenities, itinerary]
@@ -283,13 +506,16 @@ components:
         itinerary: { type: array, items: { type: string } }
     Account:
       type: object
-      required: [id, role, assignments]
+      required: [id, role, assignments, teamAssignments]
       properties:
         id: { type: string }
         role: { type: string, enum: [buyer, organizer] }
         assignments:
           type: array
           items: { $ref: "#/components/schemas/GateAssignment" }
+        teamAssignments:
+          type: array
+          items: { $ref: "#/components/schemas/EventTeamMember" }
     GateAssignment:
       type: object
       required: [id, eventId, eventTitle, userId, email, gate]
@@ -410,6 +636,8 @@ components:
         attendeeEmail: { type: string }
         checkedIn: { type: boolean }
         status: { type: string }
+        identityVerified: { type: boolean }
+        attendeeUserId: { type: ["string", "null"] }
         travel: { $ref: "#/components/schemas/TravelDetails" }
     Order:
       type: object

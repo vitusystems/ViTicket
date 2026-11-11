@@ -1,10 +1,17 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, createPrivateKey, createPublicKey, randomUUID, sign } from "node:crypto";
 import { pool } from "@workspace/db";
-import type { EventInput, ListOrdersResponse, ListAttendeesResponse } from "@workspace/api-zod";
+import { clerkClient } from "@clerk/express";
+import type { EventInput, ListOrdersResponse, ListAttendeesResponse, GetOfflineManifestResponse } from "@workspace/api-zod";
 import type { TravelDetails } from "@workspace/api-zod";
 import { seedTravel } from "./travel";
 type Order = ReturnType<typeof ListOrdersResponse.parse>[number];
-type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number];
+type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number] & {
+  attendeeUserId?: string | null;
+  checkedInBy?: string;
+  checkedInGate?: string;
+  offlineScanId?: string;
+};
+type StoredTicket = Ticket & { checkedInBy?: string; checkedInGate?: string; offlineScanId?: string };
 type StoredEventInput = Omit<EventInput, "startsAt"> & { startsAt: string };
 
 export const categories = ["Music", "Arts & Theatre", "Nightlife", "Sports", "Experiences", "Business"];
@@ -142,6 +149,11 @@ export async function mutateOrder(owner: string, id: string, mutate: (order: Ord
   } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
 }
 export async function complete(owner: string, id: string, buyer: { name: string; email: string; phone: string }) {
+  const user = await clerkClient.users.getUser(owner);
+  const email = user.emailAddresses.find(e => e.id === user.primaryEmailAddressId && e.verification?.status === "verified")?.emailAddress;
+  if (!email) fail(403, "Verify your account email before tickets can be issued.");
+  if (buyer.email.trim().toLowerCase() !== email.toLowerCase()) fail(400, "Use your verified account email for ticket checkout.");
+  const verifiedName = user.fullName?.trim() || user.username?.trim() || buyer.name.trim();
   return mutateOrder(owner, id, order => {
     if (order.status === "confirmed") return;
     if (order.status === "expired") fail(409, "Your 10-minute hold has expired. Please reserve again.");
@@ -150,11 +162,51 @@ export async function complete(owner: string, id: string, buyer: { name: string;
     order.tickets = Array.from({ length: order.quantity }, (_, index): Ticket => ({
       id: randomUUID(), orderId: order.id, eventId: order.eventId, eventTitle: order.eventTitle,
       eventDate: order.eventDate, venue: order.venue, tier: order.tier, seat: order.seats[index] ?? "General admission",
-      code: `VT-${randomUUID()}`, attendeeName: buyer.name.trim(), attendeeEmail: buyer.email.toLowerCase(),
+      code: `VT-${randomUUID()}`, attendeeName: verifiedName, attendeeEmail: email.toLowerCase(),
+      attendeeUserId: owner, identityVerified: true,
       checkedIn: false, status: "valid",
       ...(order.travel ? { travel: order.travel } : {}),
     }));
   });
+}
+
+function offlineSigningKey() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET is required for signed offline ticket lists.");
+  const seed = createHmac("sha256", secret).update("viticket:offline-scan-manifest:v1").digest();
+  return createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]), format: "der", type: "pkcs8" });
+}
+
+export async function getOfflineManifest(owner: string, eventId: string, gate: string) {
+  if (!gate.trim() || gate.length > 80) fail(400, "Choose a valid gate.");
+  const event = await pool.query<{ owner: string | null; data: EventData }>("SELECT owner,data FROM viticket_events WHERE id=$1", [eventId]);
+  if (!event.rows[0]) fail(404, "Event not found.");
+  const account = await pool.query<{ role: string }>("SELECT role FROM viticket_accounts WHERE id=$1", [owner]);
+  const owns = event.rows[0].owner === owner && account.rows[0]?.role === "organizer";
+  let ownDemoTicketsOnly = false;
+  if (!owns) {
+    const gateAssignment = await pool.query("SELECT 1 FROM viticket_gate_assignments WHERE user_id=$1 AND event_id=$2 AND gate=$3", [owner, eventId, gate]);
+    if (!gateAssignment.rowCount) {
+      ownDemoTicketsOnly = event.rows[0].owner === null && seedEventIds.has(eventId) && gate === demoScanGate && account.rows[0]?.role === "organizer";
+      if (!ownDemoTicketsOnly) fail(403, "You are not assigned to this event and gate.");
+    }
+  }
+  const orders = await pool.query<{ data: Order }>(
+    "SELECT data FROM viticket_orders WHERE event_id=$1 AND ($2::text IS NULL OR owner=$2) AND status='confirmed'",
+    [eventId, ownDemoTicketsOnly ? owner : null]);
+  const tickets = orders.rows.flatMap(r => r.data.tickets)
+    .filter(t => !t.checkedIn && t.status === "valid")
+    .map(t => ({
+      id: t.id, code: t.code, name: t.attendeeName, seat: t.seat, tier: t.tier,
+      identityVerified: !!t.identityVerified,
+    }));
+  const issuedAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+  const payload = { eventId, eventTitle: event.rows[0].data.title, gate, issuedAt, expiresAt, tickets };
+  const privateKey = offlineSigningKey();
+  const publicKey = createPublicKey(privateKey).export({ format: "der", type: "spki" }).subarray(-32).toString("base64url");
+  const signature = sign(null, Buffer.from(JSON.stringify(payload)), privateKey).toString("base64url");
+  return { ...payload, publicKey, signature } as ReturnType<typeof GetOfflineManifestResponse.parse>;
 }
 export async function findTicket(owner: string, value: string) {
   const orders = await getOrders(owner);
@@ -176,7 +228,7 @@ export async function getOrganizerOrders(owner: string) {
   return result.rows.map(orderView);
 }
 
-export async function checkIn(owner: string, input: { code: string; eventId: string; gate: string }) {
+export async function checkIn(owner: string, input: { code: string; eventId: string; gate: string; scanId?: string }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -200,11 +252,18 @@ export async function checkIn(owner: string, input: { code: string; eventId: str
     const order = orderView(row);
     if (order.status !== "confirmed") fail(409, "This booking is not valid for check-in.");
     if (Date.parse(order.eventDate) < Date.now() - 86400000) fail(409, "This event has ended.");
-    const ticket = order.tickets.find(t => t.code === input.code.trim())!;
-    if (ticket.checkedIn) fail(409, "Already checked in. This QR code cannot be used twice.");
+    const ticket = order.tickets.find(t => t.code === input.code.trim()) as StoredTicket | undefined;
+    if (!ticket) fail(404, "Ticket not found for this event.");
+    if (ticket.checkedIn) {
+      if (input.scanId && ticket.checkedInBy === owner && ticket.checkedInGate === input.gate && ticket.offlineScanId === input.scanId) {
+        await client.query("COMMIT");
+        return ticket;
+      }
+      fail(409, "Already checked in. This QR code cannot be used twice.");
+    }
     ticket.checkedIn = true;
     ticket.status = "checked_in";
-    Object.assign(ticket, { checkedInBy: owner, checkedInGate: input.gate, checkedInAt: new Date().toISOString() });
+    Object.assign(ticket, { checkedInBy: owner, checkedInGate: input.gate, checkedInAt: new Date().toISOString(), ...(input.scanId ? { offlineScanId: input.scanId } : {}) });
     await client.query("UPDATE viticket_orders SET data=$1 WHERE id=$2", [JSON.stringify(order), order.id]);
     await client.query("COMMIT");
     return ticket;

@@ -86,8 +86,50 @@ export const GetAccountResponse = zod.object({
   "userId": zod.string(),
   "email": zod.string(),
   "gate": zod.string()
+})),
+  "teamAssignments": zod.array(zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['event_manager', 'box_office', 'finance'])
 }))
 })
+
+
+export const ListEventTeamResponseItem = zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+})
+export const ListEventTeamResponse = zod.array(ListEventTeamResponseItem)
+
+
+export const AssignEventTeamBody = zod.object({
+  "eventId": zod.string(),
+  "email": zod.string().email(),
+  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+})
+
+export const AssignEventTeamResponse = zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+})
+
+
+export const RemoveEventTeamParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RemoveEventTeamResponse = zod.void()
 
 
 export const BecomeOrganizerResponse = zod.object({
@@ -100,6 +142,14 @@ export const BecomeOrganizerResponse = zod.object({
   "userId": zod.string(),
   "email": zod.string(),
   "gate": zod.string()
+})),
+  "teamAssignments": zod.array(zod.object({
+  "id": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "userId": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['event_manager', 'box_office', 'finance'])
 }))
 })
 
@@ -141,6 +191,124 @@ export const RevokeGateParams = zod.object({
 })
 
 export const RevokeGateResponse = zod.void()
+
+
+export const GetOrganizerPayoutsResponse = zod.object({
+  "paidSales": zod.number().int(),
+  "available": zod.number().int(),
+  "currency": zod.string(),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "amount": zod.number().int(),
+  "currency": zod.string(),
+  "status": zod.enum(['processing', 'paid', 'failed']),
+  "reference": zod.string().nullish(),
+  "createdAt": zod.string()
+})),
+  "enabled": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const requestOrganizerPayoutBodyPhoneMin = 7;
+export const requestOrganizerPayoutBodyPhoneMax = 24;
+
+
+
+export const RequestOrganizerPayoutBody = zod.object({
+  "phone": zod.string().min(requestOrganizerPayoutBodyPhoneMin).max(requestOrganizerPayoutBodyPhoneMax)
+})
+
+export const RequestOrganizerPayoutResponse = zod.object({
+  "id": zod.string(),
+  "amount": zod.number().int(),
+  "currency": zod.string(),
+  "status": zod.enum(['processing', 'paid', 'failed']),
+  "reference": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+export const GetOfflineManifestQueryParams = zod.object({
+  "eventId": zod.coerce.string(),
+  "gate": zod.coerce.string()
+})
+
+export const GetOfflineManifestResponse = zod.object({
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "gate": zod.string(),
+  "issuedAt": zod.string(),
+  "expiresAt": zod.string(),
+  "tickets": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "seat": zod.string(),
+  "tier": zod.string(),
+  "identityVerified": zod.boolean()
+})),
+  "publicKey": zod.string(),
+  "signature": zod.string()
+})
+
+
+export const syncOfflineCheckInsBodyScansMax = 100;
+
+
+
+export const SyncOfflineCheckInsBody = zod.object({
+  "eventId": zod.string(),
+  "gate": zod.string(),
+  "scans": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "scannedAt": zod.coerce.date()
+})).max(syncOfflineCheckInsBodyScansMax)
+})
+
+export const SyncOfflineCheckInsResponseItem = zod.object({
+  "id": zod.string(),
+  "ok": zod.boolean(),
+  "code": zod.string(),
+  "message": zod.string(),
+  "attendeeName": zod.string().optional(),
+  "attendeeEmail": zod.string().optional(),
+  "identityVerified": zod.boolean().optional()
+})
+export const SyncOfflineCheckInsResponse = zod.array(SyncOfflineCheckInsResponseItem)
+
+
+export const GetPushConfigResponse = zod.object({
+  "enabled": zod.boolean(),
+  "publicKey": zod.string()
+})
+
+
+export const savePushSubscriptionBodyEndpointMax = 2048;
+
+
+
+export const SavePushSubscriptionBody = zod.object({
+  "endpoint": zod.string().url().max(savePushSubscriptionBodyEndpointMax),
+  "keys": zod.object({
+  "p256dh": zod.string(),
+  "auth": zod.string()
+})
+})
+
+export const SavePushSubscriptionResponse = zod.void()
+
+
+export const removePushSubscriptionBodyEndpointMax = 2048;
+
+
+
+export const RemovePushSubscriptionBody = zod.object({
+  "endpoint": zod.string().url().max(removePushSubscriptionBodyEndpointMax)
+})
+
+export const RemovePushSubscriptionResponse = zod.void()
 
 
 export const HealthCheckResponse = zod.object({
@@ -559,6 +727,8 @@ export const ListOrdersResponseItem = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -636,6 +806,8 @@ export const ReserveTicketsResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -716,6 +888,8 @@ export const CompleteDemoOrderResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -773,6 +947,8 @@ export const TransferTicketResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -836,6 +1012,8 @@ export const RequestRefundResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -957,6 +1135,8 @@ export const GetOrganizerSummaryResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1006,6 +1186,8 @@ export const ListAttendeesResponseItem = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1050,6 +1232,8 @@ export const CheckInTicketResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1126,6 +1310,8 @@ export const PayWithMarzpayResponse = zod.object({
   "attendeeEmail": zod.string(),
   "checkedIn": zod.boolean(),
   "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
