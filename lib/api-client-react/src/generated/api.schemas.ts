@@ -21,12 +21,16 @@ export interface EventTeamMember {
   userId: string;
   email: string;
   role: EventTeamRole;
+  /** @nullable */
+  gate: string | null;
 }
 
 export interface EventTeamInput {
   eventId: string;
   email: string;
   role: EventTeamRole;
+  /** @maxLength 80 */
+  gate?: string;
 }
 
 export type PayoutRequestStatus = typeof PayoutRequestStatus[keyof typeof PayoutRequestStatus];
@@ -340,6 +344,7 @@ export interface CheckInInput {
      * @maxLength 80
      */
   gate: string;
+  scanId?: string;
 }
 
 export interface Ticket {
@@ -432,6 +437,10 @@ export type ListEventsParams = {
 search?: string;
 category?: string;
 city?: string;
+};
+
+export type GetOrganizerSummaryParams = {
+eventId?: string;
 };
 
 export type ListAttendeesParams = {

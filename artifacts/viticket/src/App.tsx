@@ -23,6 +23,9 @@ import Travel from '@/pages/travel';
 import TravelDetail from '@/pages/travel-detail';
 import AccountPage from '@/pages/account';
 import Gates from '@/pages/gates';
+import OrganizerTeam from '@/pages/organizer-team';
+import OrganizerPayouts from '@/pages/organizer-payouts';
+import OrganizerFinance from '@/pages/organizer-finance';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 // REQUIRED — copy verbatim. Resolves the key from window.location.hostname so the
@@ -146,8 +149,11 @@ const CheckoutPage = () => <Protected need="signed-in"><Checkout /></Protected>;
 const TicketsPage = () => <Protected need="signed-in"><Tickets /></Protected>;
 const AccountRoute = () => <Protected need="signed-in"><AccountPage /></Protected>;
 const OrganizerPage = () => <Protected need="organizer"><Organizer /></Protected>;
-const AttendeesPage = () => <Protected need="organizer"><Attendees /></Protected>;
 const GatesPage = () => <Protected need="organizer"><Gates /></Protected>;
+const OrganizerTeamPage = () => <Protected need="organizer"><OrganizerTeam /></Protected>;
+const OrganizerPayoutsPage = () => <Protected need="organizer"><OrganizerPayouts /></Protected>;
+const OrganizerFinancePage = () => <Protected need="finance"><OrganizerFinance /></Protected>;
+const EventGuestsPage = () => <Protected need="guest-list"><Attendees /></Protected>;
 const CheckInPage = () => <Protected need="door"><CheckIn /></Protected>;
 
 function Router() {
@@ -168,8 +174,11 @@ function Router() {
           <Route path="/saved" component={Saved} />
           <Route path="/account" component={AccountRoute} />
           <Route path="/organizer" component={OrganizerPage} />
-          <Route path="/organizer/attendees" component={AttendeesPage} />
+          <Route path="/organizer/attendees" component={EventGuestsPage} />
           <Route path="/organizer/gates" component={GatesPage} />
+          <Route path="/organizer/team" component={OrganizerTeamPage} />
+          <Route path="/organizer/payouts" component={OrganizerPayoutsPage} />
+          <Route path="/organizer/finance" component={OrganizerFinancePage} />
           <Route path="/check-in" component={CheckInPage} />
           <Route path="/help" component={Help} />
           <Route component={NotFound} />
@@ -212,7 +221,12 @@ function ClerkProviderWithRoutes() {
 }
 
 function App() {
-  useEffect(() => { document.documentElement.classList.add('dark'); }, []);
+  useEffect(() => {
+    document.documentElement.classList.add('dark');
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}service-worker.js`).catch(() => undefined);
+    }
+  }, []);
   return (
     <WouterRouter base={basePath}>
       <ClerkProviderWithRoutes />

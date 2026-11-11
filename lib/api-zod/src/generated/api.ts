@@ -93,7 +93,8 @@ export const GetAccountResponse = zod.object({
   "eventTitle": zod.string(),
   "userId": zod.string(),
   "email": zod.string(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+  "role": zod.enum(['event_manager', 'box_office', 'finance']),
+  "gate": zod.string().nullable()
 }))
 })
 
@@ -104,15 +105,21 @@ export const ListEventTeamResponseItem = zod.object({
   "eventTitle": zod.string(),
   "userId": zod.string(),
   "email": zod.string(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+  "role": zod.enum(['event_manager', 'box_office', 'finance']),
+  "gate": zod.string().nullable()
 })
 export const ListEventTeamResponse = zod.array(ListEventTeamResponseItem)
+
+
+export const assignEventTeamBodyGateMax = 80;
+
 
 
 export const AssignEventTeamBody = zod.object({
   "eventId": zod.string(),
   "email": zod.string().email(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+  "role": zod.enum(['event_manager', 'box_office', 'finance']),
+  "gate": zod.string().max(assignEventTeamBodyGateMax).optional()
 })
 
 export const AssignEventTeamResponse = zod.object({
@@ -121,7 +128,8 @@ export const AssignEventTeamResponse = zod.object({
   "eventTitle": zod.string(),
   "userId": zod.string(),
   "email": zod.string(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+  "role": zod.enum(['event_manager', 'box_office', 'finance']),
+  "gate": zod.string().nullable()
 })
 
 
@@ -149,7 +157,8 @@ export const BecomeOrganizerResponse = zod.object({
   "eventTitle": zod.string(),
   "userId": zod.string(),
   "email": zod.string(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance'])
+  "role": zod.enum(['event_manager', 'box_office', 'finance']),
+  "gate": zod.string().nullable()
 }))
 })
 
@@ -1040,6 +1049,10 @@ export const RequestRefundResponse = zod.object({
 })
 
 
+export const GetOrganizerSummaryQueryParams = zod.object({
+  "eventId": zod.coerce.string().optional()
+})
+
 export const getOrganizerSummaryResponseEventsItemOneTitleMin = 3;
 export const getOrganizerSummaryResponseEventsItemOneTitleMax = 160;
 
@@ -1212,7 +1225,8 @@ export const checkInTicketBodyGateMax = 80;
 export const CheckInTicketBody = zod.object({
   "code": zod.string().min(1),
   "eventId": zod.string().min(1),
-  "gate": zod.string().min(1).max(checkInTicketBodyGateMax)
+  "gate": zod.string().min(1).max(checkInTicketBodyGateMax),
+  "scanId": zod.string().uuid().optional()
 })
 
 

@@ -1,19 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, Download, Users, CheckCircle2 } from 'lucide-react';
-import { useListAttendees, getListAttendeesQueryKey, useGetOrganizerSummary } from '@workspace/api-client-react';
+import { useListAttendees, getListAttendeesQueryKey, useListEvents } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
 import { usePageMeta } from '@/lib/viticket';
+import { useAccountState } from '@/lib/auth';
+import { useSearch } from 'wouter';
 
 export default function Attendees() {
   usePageMeta('Guest list', 'Search and export attendees.');
+  const { account } = useAccountState();
+  const events = useListEvents();
   const [q, setQ] = useState('');
   const [deb, setDeb] = useState('');
-  const [eventId, setEventId] = useState('');
+  const search = useSearch();
+  const initialEventId = new URLSearchParams(search).get('eventId') ?? '';
+  const [eventId, setEventId] = useState(initialEventId);
+  useEffect(() => { setEventId(initialEventId); }, [initialEventId]);
   useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 300); return () => clearTimeout(t); }, [q]);
   const params = useMemo(() => ({ ...(deb ? { search: deb } : {}), ...(eventId ? { eventId } : {}) }), [deb, eventId]);
   const list = useListAttendees(params, { query: { queryKey: getListAttendeesQueryKey(params), refetchInterval: 10000, placeholderData: (p) => p } });
-  const summary = useGetOrganizerSummary();
   const rows = list.data ?? [];
+  const eventOptions = (events.data ?? []).filter(e => account.data?.role === 'organizer'
+    ? e.isOwned
+    : account.data?.teamAssignments.some(t => t.role === 'event_manager' && t.eventId === e.id));
+  useEffect(() => {
+    if (account.data && account.data.role !== 'organizer' && !eventId && eventOptions[0]) setEventId(eventOptions[0].id);
+  }, [account.data, eventId, eventOptions]);
 
   const exportCsv = () => {
     const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
@@ -31,7 +43,7 @@ export default function Attendees() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer" title="Guest list" sub="Everyone holding a demo ticket to events you own. Refreshes every few seconds."
+      <PageHeader eyebrow="Event team" title="Guest list" sub="Ticket holders for the event assigned to your role. Refreshes every few seconds."
         action={<button className="vt-btn vt-ghost" onClick={exportCsv} disabled={!rows.length} data-testid="button-export-csv"><Download className="w-4 h-4" />Export CSV</button>} />
 
       <div className="flex flex-col sm:flex-row gap-3 mt-8">
@@ -40,8 +52,8 @@ export default function Attendees() {
           <input className="vt-input pl-10" placeholder="Name, email or ticket code" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-attendee-search" />
         </div>
         <select className="vt-input sm:w-72" value={eventId} onChange={(e) => setEventId(e.target.value)} data-testid="select-attendee-event">
-          <option value="">All events</option>
-          {(summary.data?.events ?? []).map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
+          {account.data?.role === 'organizer' && <option value="">All your events</option>}
+          {eventOptions.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
         </select>
       </div>
 

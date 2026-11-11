@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout';
 import { useAccountState } from '@/lib/auth';
 import { errMsg, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
+import { PushSettings } from '@/components/push-settings';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -45,6 +46,8 @@ export default function AccountPage() {
               <div className="flex flex-wrap gap-2 mt-5">
                 <Link href="/organizer" className="vt-btn vt-primary" data-testid="link-dashboard"><CalendarPlus className="w-4 h-4" />Organizer dashboard</Link>
                 <Link href="/organizer/gates" className="vt-btn vt-ghost" data-testid="link-gates">Door team</Link>
+                <Link href="/organizer/team" className="vt-btn vt-ghost">Event team</Link>
+                <Link href="/organizer/payouts" className="vt-btn vt-ghost">Settlements</Link>
               </div>
             </>
           ) : (
@@ -71,13 +74,25 @@ export default function AccountPage() {
               ))}
             </ul>
           )}
-          {(a.assignments.length > 0 || a.role === 'organizer') && (
+          {(a.assignments.length > 0 || a.teamAssignments.some(t => t.role === 'box_office') || a.role === 'organizer') && (
             <Link href="/check-in" className="vt-btn vt-ghost mt-4" data-testid="link-check-in"><ScanLine className="w-4 h-4" />Open door check-in</Link>
           )}
         </section>
       </div>
 
+      {a.teamAssignments.length > 0 && <section className="vt-surface p-6 mt-5">
+        <div className="vt-label">Event team access</div>
+        <ul className="mt-2 divide-y divide-[#1a2b21]">
+          {a.teamAssignments.map(item => <li key={item.id} className="py-3 flex flex-wrap items-center gap-3">
+            <div className="flex-1"><div className="font-semibold text-sm">{item.eventTitle}</div><div className="text-xs text-[#7E9A88] capitalize">{item.role.replace('_', ' ')}{item.gate ? ` · ${item.gate}` : ''}</div></div>
+            {item.role === 'event_manager' && <Link className="vt-btn vt-ghost h-9 px-3" href={`/organizer/attendees?eventId=${encodeURIComponent(item.eventId)}`}>Guest list</Link>}
+            {item.role === 'finance' && <Link className="vt-btn vt-ghost h-9 px-3" href={`/organizer/finance?eventId=${encodeURIComponent(item.eventId)}`}>View finances</Link>}
+          </li>)}
+        </ul>
+      </section>}
+
       <Link href="/tickets" className="vt-chip mt-6 inline-flex" data-testid="link-tickets"><Ticket className="w-4 h-4" />My tickets</Link>
+      <PushSettings />
       <p className="text-xs text-[#7E9A88] mt-4">To try the full book-to-door demo on a seeded example event, switch on organizer tools. Its demo scanner accepts only tickets booked by your own account.</p>
       <p className="text-xs text-[#5b7465] mt-6">Sandbox demo: no payments are taken and demo tickets admit nobody to a real event.</p>
     </div>

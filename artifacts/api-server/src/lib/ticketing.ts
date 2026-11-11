@@ -1,6 +1,8 @@
 import { createHmac, createPrivateKey, createPublicKey, randomUUID, sign } from "node:crypto";
 import { pool } from "@workspace/db";
 import { clerkClient } from "@clerk/express";
+import { sendPush } from "./push";
+import { logger } from "./logger";
 import type { EventInput, ListOrdersResponse, ListAttendeesResponse, GetOfflineManifestResponse } from "@workspace/api-zod";
 import type { TravelDetails } from "@workspace/api-zod";
 import { seedTravel } from "./travel";
@@ -36,7 +38,11 @@ export async function getOrders(owner: string) {
   return result.rows.map(orderView);
 }
 export async function getEvents(owner: string | null) {
-  const events = await pool.query<EventRow>("SELECT id, owner, data FROM viticket_events WHERE owner IS NULL OR EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner) ORDER BY data->>'startsAt'");
+  const production = process.env.NODE_ENV === "production";
+  const events = await pool.query<EventRow>(
+    "SELECT id, owner, data FROM viticket_events WHERE ($1::boolean = FALSE AND owner IS NULL) OR EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=viticket_events.owner) ORDER BY data->>'startsAt'",
+    [production],
+  );
   const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE o.status IN ('confirmed','refund_requested') OR (o.status='held' AND o.expires_at>NOW())");
   const orders = held.rows.map(orderView);
   return events.rows.map(row => {
@@ -148,26 +154,44 @@ export async function mutateOrder(owner: string, id: string, mutate: (order: Ord
     return order;
   } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
 }
-export async function complete(owner: string, id: string, buyer: { name: string; email: string; phone: string }) {
+type VerifiedIdentity = { email: string; name: string };
+type IdentityResolver = (owner: string) => Promise<VerifiedIdentity>;
+async function verifiedClerkIdentity(owner: string): Promise<VerifiedIdentity> {
   const user = await clerkClient.users.getUser(owner);
   const email = user.emailAddresses.find(e => e.id === user.primaryEmailAddressId && e.verification?.status === "verified")?.emailAddress;
   if (!email) fail(403, "Verify your account email before tickets can be issued.");
-  if (buyer.email.trim().toLowerCase() !== email.toLowerCase()) fail(400, "Use your verified account email for ticket checkout.");
-  const verifiedName = user.fullName?.trim() || user.username?.trim() || buyer.name.trim();
-  return mutateOrder(owner, id, order => {
+  const verifiedName = user.fullName?.trim() || user.username?.trim() || email.split("@")[0];
+  return { email, name: verifiedName };
+}
+export async function verifyBuyerEmail(owner: string, requestedEmail: string) {
+  const identity = await verifiedClerkIdentity(owner);
+  if (requestedEmail.trim().toLowerCase() !== identity.email.toLowerCase()) fail(400, "Use your verified account email before submitting payment.");
+  return identity;
+}
+export async function complete(owner: string, id: string, buyer: { name: string; email: string; phone: string }, identityResolver: IdentityResolver = verifiedClerkIdentity) {
+  const identity = await identityResolver(owner);
+  if (buyer.email.trim().toLowerCase() !== identity.email.toLowerCase()) fail(400, "Use your verified account email for ticket checkout.");
+  let issuedNow = false;
+  const updated = await mutateOrder(owner, id, order => {
     if (order.status === "confirmed") return;
     if (order.status === "expired") fail(409, "Your 10-minute hold has expired. Please reserve again.");
     if (order.status !== "held") fail(409, "This booking cannot be confirmed.");
     order.status = "confirmed";
+    issuedNow = true;
     order.tickets = Array.from({ length: order.quantity }, (_, index): Ticket => ({
       id: randomUUID(), orderId: order.id, eventId: order.eventId, eventTitle: order.eventTitle,
       eventDate: order.eventDate, venue: order.venue, tier: order.tier, seat: order.seats[index] ?? "General admission",
-      code: `VT-${randomUUID()}`, attendeeName: verifiedName, attendeeEmail: email.toLowerCase(),
+      code: `VT-${randomUUID()}`, attendeeName: identity.name, attendeeEmail: identity.email.toLowerCase(),
       attendeeUserId: owner, identityVerified: true,
       checkedIn: false, status: "valid",
       ...(order.travel ? { travel: order.travel } : {}),
     }));
   });
+  if (issuedNow && updated.status === "confirmed" && updated.tickets.length) {
+    void sendPush(owner, { title: "Your viticket is ready", body: `${updated.eventTitle} · ${updated.quantity} ticket${updated.quantity === 1 ? "" : "s"} added to My tickets.`, url: "tickets" })
+      .catch(err => logger.warn({ err, orderId: id }, "Could not send ticket-ready push notification"));
+  }
+  return updated;
 }
 
 function offlineSigningKey() {
@@ -186,7 +210,8 @@ export async function getOfflineManifest(owner: string, eventId: string, gate: s
   let ownDemoTicketsOnly = false;
   if (!owns) {
     const gateAssignment = await pool.query("SELECT 1 FROM viticket_gate_assignments WHERE user_id=$1 AND event_id=$2 AND gate=$3", [owner, eventId, gate]);
-    if (!gateAssignment.rowCount) {
+    const teamAssignment = await pool.query("SELECT 1 FROM viticket_event_team WHERE user_id=$1 AND event_id=$2 AND gate=$3 AND role='box_office'", [owner, eventId, gate]);
+    if (!gateAssignment.rowCount && !teamAssignment.rowCount) {
       ownDemoTicketsOnly = event.rows[0].owner === null && seedEventIds.has(eventId) && gate === demoScanGate && account.rows[0]?.role === "organizer";
       if (!ownDemoTicketsOnly) fail(403, "You are not assigned to this event and gate.");
     }
@@ -227,6 +252,10 @@ export async function getOrganizerOrders(owner: string) {
   const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id JOIN viticket_accounts a ON a.id=o.owner WHERE e.owner=$1 ORDER BY o.created_at DESC", [owner]);
   return result.rows.map(orderView);
 }
+export async function getEventOrders(eventId: string) {
+  const result = await pool.query<OrderRow>("SELECT * FROM viticket_orders WHERE event_id=$1 ORDER BY created_at DESC", [eventId]);
+  return result.rows.map(orderView);
+}
 
 export async function checkIn(owner: string, input: { code: string; eventId: string; gate: string; scanId?: string }) {
   const client = await pool.connect();
@@ -240,10 +269,15 @@ export async function checkIn(owner: string, input: { code: string; eventId: str
     if (!owns) {
       const grant = await client.query("SELECT id FROM viticket_gate_assignments WHERE user_id=$1 AND event_id=$2 AND gate=$3 FOR SHARE", [owner, input.eventId, input.gate]);
       if (!grant.rows[0]) {
+        const teamGrant = await client.query("SELECT id FROM viticket_event_team WHERE user_id=$1 AND event_id=$2 AND role='box_office' AND gate=$3 FOR SHARE", [owner, input.eventId, input.gate]);
+        if (teamGrant.rows[0]) {
+          // Box-office staff are limited to this event and the exact gate.
+        } else {
         ownDemoTicketsOnly = organizer.rows[0]?.role === "organizer" &&
           event.rows[0]?.owner === null && seedEventIds.has(input.eventId) &&
           input.gate === demoScanGate;
         if (!ownDemoTicketsOnly) fail(403, "You are not assigned to this event and gate.");
+        }
       }
     }
     const result = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ($3::text IS NULL OR o.owner=$3) AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.data->'tickets') t WHERE t->>'code'=$2) FOR UPDATE OF o", [input.eventId, input.code.trim(), ownDemoTicketsOnly ? owner : null]);
@@ -271,6 +305,7 @@ export async function checkIn(owner: string, input: { code: string; eventId: str
 }
 
 export async function seedEvents() {
+  if (process.env.NODE_ENV === "production") return;
   const seeds = [
     { id: "nyege-nyege", title: "Nyege Nyege: Into the Wild", category: "Music", city: "Jinja", venue: "Nile Discovery Resort", startsAt: "2026-12-05T14:00:00+03:00", price: 150000, vipPrice: 300000, capacity: 3000, seated: false, image: "/images/hero-festival.webp", featured: true, organizer: "Nyege Nyege", description: "Four stages. One river. Endless possibilities. Escape to the banks of the Nile for a celebration of African sound, underground rhythms and unforgettable connections. Discover boundary-pushing artists, immersive installations and the energy that only Nyege Nyege can bring." },
     { id: "jazz-gardens", title: "Jazz & Soul at the Gardens", category: "Music", city: "Kampala", venue: "Botanical Gardens, Entebbe", startsAt: "2026-11-28T17:00:00+03:00", price: 80000, vipPrice: 150000, capacity: 80, seated: true, image: "/images/jazz.webp", featured: false, organizer: "Garden Sessions", description: "An intimate evening of live jazz, soulful voices and good company beneath the garden lights. Settle into your seat and discover Uganda's most exciting musicians alongside special guest performers. Doors open an hour before the performance." },

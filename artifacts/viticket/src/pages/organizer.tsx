@@ -10,7 +10,7 @@ import { eventDate, ugx, usePageMeta } from '@/lib/viticket';
 
 export default function Organizer() {
   usePageMeta('Organizer', 'Demo sales summary and event management.');
-  const summary = useGetOrganizerSummary({ query: { queryKey: getGetOrganizerSummaryQueryKey(), refetchInterval: 20000 } });
+  const summary = useGetOrganizerSummary(undefined, { query: { queryKey: getGetOrganizerSummaryQueryKey(), refetchInterval: 20000 } });
   const all = useListEvents();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Event | null>(null);
@@ -41,6 +41,8 @@ export default function Organizer() {
         <Link href="/organizer/attendees" className="vt-chip" data-testid="link-attendees"><Users className="w-4 h-4" />Guest list</Link>
         <Link href="/check-in" className="vt-chip" data-testid="link-door"><ScanLine className="w-4 h-4" />Door check-in</Link>
         <Link href="/organizer/gates" className="vt-chip" data-testid="link-gates"><DoorOpen className="w-4 h-4" />Door team</Link>
+        <Link href="/organizer/team" className="vt-chip" data-testid="link-team"><Users className="w-4 h-4" />Event team</Link>
+        <Link href="/organizer/payouts" className="vt-chip" data-testid="link-payouts">Settlements</Link>
       </div>
 
       {summary.isError ? (

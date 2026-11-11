@@ -6,7 +6,7 @@ import { useGetAccount, getGetAccountQueryKey } from '@workspace/api-client-reac
 import type { Account } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, Sk } from '@/components/layout';
 
-export type Need = 'signed-in' | 'organizer' | 'door';
+export type Need = 'signed-in' | 'organizer' | 'door' | 'guest-list' | 'finance';
 
 /** Account state, only fetched once Clerk confirms a signed-in session. */
 export function useAccountState() {
@@ -20,7 +20,9 @@ export function allows(a: Account | undefined, need: Need) {
   if (!a) return false;
   if (need === 'signed-in') return true;
   if (need === 'organizer') return a.role === 'organizer';
-  return a.role === 'organizer' || a.assignments.length > 0;
+  if (need === 'guest-list') return a.role === 'organizer' || a.teamAssignments.some(x => x.role === 'event_manager');
+  if (need === 'finance') return a.role === 'organizer' || a.teamAssignments.some(x => x.role === 'finance');
+  return a.role === 'organizer' || a.assignments.length > 0 || a.teamAssignments.some(x => x.role === 'box_office');
 }
 
 function GateSkeleton() {
@@ -50,11 +52,12 @@ export function Protected({ need, children }: { need: Need; children: ReactNode 
   if (account.isError || !account.data) return <div className="mx-auto max-w-xl px-4 pt-14"><ErrorState message="We could not load your account." onRetry={() => account.refetch()} /></div>;
   if (!allows(account.data, need)) {
     const door = need === 'door';
+    const assignedPage = need === 'guest-list' || need === 'finance';
     return (
       <div className="mx-auto max-w-xl px-4 pt-14">
         <EmptyState icon={door ? <Lock className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
-          title={door ? 'No door assignment yet' : 'Organizer tools are off'}
-          body={door ? 'Door check-in is for organizers and for staff an organizer has assigned to a gate. Ask the organizer to add your sign-in email.' : 'Switch on organizer tools from your account to create and manage your own events. It grants nothing beyond your own events.'}
+          title={door ? 'No door assignment yet' : assignedPage ? 'No matching event role' : 'Organizer tools are off'}
+          body={door ? 'Door check-in is for organizers and staff assigned to a gate. Ask the organizer to add your verified sign-in email.' : assignedPage ? 'Open the event role link from your account, or ask the organizer to assign you to this event.' : 'Switch on organizer tools from your account to create and manage your own events. It grants nothing beyond your own events.'}
           action={<Link href="/account" className="vt-btn vt-primary" data-testid="link-gate-account">Go to account</Link>} />
       </div>
     );

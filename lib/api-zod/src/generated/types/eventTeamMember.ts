@@ -14,4 +14,6 @@ export interface EventTeamMember {
   userId: string;
   email: string;
   role: EventTeamRole;
+  /** @nullable */
+  gate: string | null;
 }

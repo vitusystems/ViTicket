@@ -6,6 +6,7 @@ export const eventTeamTable = pgTable("viticket_event_team", {
   userId: text("user_id").notNull(),
   email: text("email").notNull(),
   role: text("role").notNull(),
+  gate: text("gate"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [
   uniqueIndex("viticket_event_team_unique").on(t.eventId, t.userId, t.role),

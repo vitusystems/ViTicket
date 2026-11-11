@@ -11,4 +11,6 @@ export interface EventTeamInput {
   eventId: string;
   email: string;
   role: EventTeamRole;
+  /** @maxLength 80 */
+  gate?: string;
 }

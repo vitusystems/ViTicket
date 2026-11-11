@@ -16,4 +16,5 @@ export interface CheckInInput {
      * @maxLength 80
      */
   gate: string;
+  scanId?: string;
 }

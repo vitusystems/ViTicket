@@ -33,10 +33,17 @@ export const accountContext: RequestHandler = async (req, res, next) => {
   }
   const publicRead = req.method === "GET" && (
     req.path === "/events" || /^\/events\/[^/]+$/.test(req.path) ||
-    req.path === "/discovery" || req.path === "/payments/config" || req.path === "/travel"
+    req.path === "/discovery" || req.path === "/payments/config" || req.path === "/travel" || req.path === "/notifications/push/config"
   );
   if (!owner && !publicRead) { res.status(401).json({ error: "Sign in to continue." }); return; }
   const organizerOnly = req.path.startsWith("/organizer") || (["POST", "PUT"].includes(req.method) && req.path.startsWith("/events"));
-  if (organizerOnly && res.locals.role !== "organizer") { res.status(403).json({ error: "An organizer account is required." }); return; }
+  if (organizerOnly && res.locals.role !== "organizer") {
+    const eventId = typeof req.query.eventId === "string" ? req.query.eventId : "";
+    const eventManagerGuestList = req.method === "GET" && req.path === "/organizer/attendees" && !!eventId &&
+      !!(await pool.query("SELECT 1 FROM viticket_event_team WHERE user_id=$1 AND event_id=$2 AND role='event_manager'", [owner, eventId])).rowCount;
+    const financeSummary = req.method === "GET" && req.path === "/organizer/summary" && !!eventId &&
+      !!(await pool.query("SELECT 1 FROM viticket_event_team WHERE user_id=$1 AND event_id=$2 AND role='finance'", [owner, eventId])).rowCount;
+    if (!eventManagerGuestList && !financeSummary) { res.status(403).json({ error: "An organizer account is required." }); return; }
+  }
   next();
 };

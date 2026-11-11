@@ -20,6 +20,7 @@ export * from './eventTeamRole';
 export * from './gateAssignment';
 export * from './gateInput';
 export * from './getOfflineManifestParams';
+export * from './getOrganizerSummaryParams';
 export * from './healthStatus';
 export * from './listAttendeesParams';
 export * from './listEventsParams';

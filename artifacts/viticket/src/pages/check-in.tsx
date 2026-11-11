@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CameraOff, CheckCircle2, XCircle, KeyRound } from 'lucide-react';
-import { useCheckInTicket, useListEvents } from '@workspace/api-client-react';
+import { Camera, CameraOff, CheckCircle2, XCircle, KeyRound, Download, RefreshCw, WifiOff } from 'lucide-react';
+import { getOfflineManifest, syncOfflineCheckIns, useCheckInTicket, useListEvents } from '@workspace/api-client-react';
 import { useAccountState } from '@/lib/auth';
 import type { Ticket } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { errMsg, refreshAll, usePageMeta } from '@/lib/viticket';
+import { cacheManifest, loadManifest, pendingScans, queueScan, removePending, verifyManifest, type PendingScan } from '@/lib/offline-checkin';
 
-type Result = { ok: true; ticket: Ticket } | { ok: false; message: string; code: string };
+type Result = { ok: true; ticket: Ticket; syncPending?: boolean } | { ok: false; message: string; code: string };
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+type OfflineManifest = Awaited<ReturnType<typeof getOfflineManifest>>;
 
 export default function CheckIn() {
   usePageMeta('Door check-in', 'Scan or type ticket codes at the door.');
@@ -19,7 +21,10 @@ export default function CheckIn() {
   const isOrg = acct?.role === 'organizer';
   const events = useListEvents(undefined, { query: { enabled: isOrg, queryKey: ['/api/events'] } });
   const own = (events.data ?? []).filter((e) => e.isOwned);
-  const staff = acct?.assignments ?? [];
+  const staff = [
+    ...(acct?.assignments ?? []),
+    ...(acct?.teamAssignments ?? []).filter(a => a.role === 'box_office' && a.gate).map(a => ({ ...a, gate: a.gate! })),
+  ];
   const [stationKey, setStationKey] = useState('');
   const [orgGate, setOrgGate] = useState('Main gate');
   const stations = [
@@ -34,15 +39,101 @@ export default function CheckIn() {
   const [history, setHistory] = useState<Result[]>([]);
   const [camOn, setCamOn] = useState(false);
   const [camErr, setCamErr] = useState('');
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [manifest, setManifest] = useState<OfflineManifest | null>(null);
+  const [pending, setPending] = useState<PendingScan[]>([]);
+  const [offlineBusy, setOfflineBusy] = useState(false);
+  const [offlineError, setOfflineError] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const busy = useRef(false);
   const lastCode = useRef({ c: '', t: 0 });
   const supported = typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
+  const refreshPending = async () => {
+    if (!station || !gate) { setPending([]); return; }
+    try { setPending(await pendingScans(station.eventId, gate)); } catch { setPending([]); }
+  };
+
+  useEffect(() => {
+    setManifest(null);
+    setOfflineMode(false);
+    setOfflineError('');
+    if (!station || !gate || !('indexedDB' in window)) return;
+    void loadManifest(station.eventId, gate).then(async cached => {
+      if (cached) {
+        await verifyManifest(cached);
+        setManifest(cached);
+      }
+    }).catch(error => setOfflineError(errMsg(error)));
+    void refreshPending();
+  }, [station?.eventId, gate]);
+
+  const prepareOffline = async () => {
+    if (!station || !gate || offlineBusy) return;
+    setOfflineBusy(true);
+    setOfflineError('');
+    try {
+      const fresh = await getOfflineManifest({ eventId: station.eventId, gate });
+      await verifyManifest(await cacheManifest(fresh));
+      setManifest(fresh);
+      await refreshPending();
+    } catch (error) {
+      setOfflineError(errMsg(error, 'Could not prepare the offline ticket list.'));
+    } finally { setOfflineBusy(false); }
+  };
+
+  const syncOffline = async () => {
+    if (!station || !gate || !pending.length || offlineBusy) return;
+    setOfflineBusy(true);
+    setOfflineError('');
+    try {
+      const results = await syncOfflineCheckIns({
+        eventId: station.eventId,
+        gate,
+        scans: pending.map(({ id, code, scannedAt }) => ({ id, code, scannedAt })),
+      });
+      const resolved = results.map(result => result.id);
+      await removePending(resolved);
+      await refreshPending();
+      const failed = results.filter(result => !result.ok);
+      if (failed.length) setOfflineError(`${failed.length} scan${failed.length === 1 ? '' : 's'} need review. ${failed[0].message}`);
+      else setOfflineError('All saved scans were checked by the server.');
+      refreshAll(qc);
+    } catch (error) {
+      setOfflineError(errMsg(error, 'Could not sync scans. They remain saved on this device.'));
+    } finally { setOfflineBusy(false); }
+  };
+
   const run = (raw: string) => {
     const c = raw.trim();
     if (!c || busy.current) return;
     if (!station || !gate) { setResult({ ok: false, message: 'Choose an event and gate first.', code: c }); return; }
+    if (offlineMode) {
+      busy.current = true;
+      void (async () => {
+        try {
+          if (!manifest) throw new Error('Prepare an offline ticket list before scanning.');
+          await verifyManifest(manifest);
+          const match = manifest.tickets.find(ticket => ticket.code === c);
+          if (!match) throw new Error('This ticket is not in the signed offline list for this gate.');
+          const queued = await queueScan({ id: crypto.randomUUID(), eventId: station.eventId, gate, code: c, scannedAt: new Date().toISOString() });
+          if (queued === 'duplicate') throw new Error('This ticket was already scanned on this device.');
+          const ticket = {
+            id: match.id, orderId: '', eventId: station.eventId, eventTitle: manifest.eventTitle,
+            eventDate: '', venue: '', tier: match.tier, seat: match.seat, code: match.code,
+            attendeeName: match.name, attendeeEmail: '', checkedIn: false, status: 'offline_pending',
+            identityVerified: match.identityVerified,
+          } as Ticket;
+          const r: Result = { ok: true, ticket, syncPending: true };
+          setResult(r); setHistory(h => [r, ...h].slice(0, 8)); setCode('');
+          await refreshPending();
+        } catch (error) {
+          const r: Result = { ok: false, message: errMsg(error, 'Offline scan was not accepted.'), code: c };
+          setResult(r); setHistory(h => [r, ...h].slice(0, 8));
+        } finally { busy.current = false; }
+      })();
+      return;
+    }
     busy.current = true;
     m.mutate({ data: { code: c, eventId: station.eventId, gate: gate.slice(0, 80) } }, {
       onSuccess: (ticket) => { const r: Result = { ok: true, ticket }; setResult(r); setHistory((h) => [r, ...h].slice(0, 8)); refreshAll(qc); setCode(''); },
@@ -112,6 +203,22 @@ export default function CheckIn() {
             </label>
           </>
         )}
+        {station && (
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 border-t border-[#1a2b21] pt-3">
+            <button className="vt-btn vt-ghost" onClick={prepareOffline} disabled={offlineBusy || !station} data-testid="button-prepare-offline">
+              <Download className="w-4 h-4" />{offlineBusy ? 'Preparing…' : 'Prepare offline scans'}
+            </button>
+            {manifest && <span className="text-xs text-[#7E9A88]">Signed list expires {new Date(manifest.expiresAt).toLocaleString()}</span>}
+            <button className={`vt-btn ${offlineMode ? 'vt-primary' : 'vt-ghost'}`} onClick={() => setOfflineMode(v => !v)} disabled={!manifest} data-testid="button-toggle-offline">
+              <WifiOff className="w-4 h-4" />{offlineMode ? 'Offline mode on' : 'Use offline mode'}
+            </button>
+            {pending.length > 0 && <button className="vt-btn vt-ghost" onClick={syncOffline} disabled={offlineBusy || !navigator.onLine} data-testid="button-sync-offline">
+              <RefreshCw className="w-4 h-4" />{offlineBusy ? 'Syncing…' : `Sync ${pending.length} saved`}
+            </button>}
+            {offlineError && <span className="basis-full text-xs text-[#f3c3bd]" role="status">{offlineError}</span>}
+            {offlineMode && <span className="basis-full text-xs text-amber-200">Offline scans are saved on this device and are not confirmed until synced.</span>}
+          </div>
+        )}
       </div>
       {station?.key.startsWith('demo:') && (
         <p className="mt-3 text-sm text-[#9bb7a5]">Example-event self-check: only demo tickets booked by your account are accepted. This does not grant access to other buyers or permission to manage this event.</p>
@@ -156,10 +263,12 @@ export default function CheckIn() {
             ) : result.ok ? (
               <div className="vt-rise">
                 <CheckCircle2 className="w-10 h-10 text-[#22C35D]" />
-                <div className="text-3xl font-extrabold tracking-tight mt-3">Welcome in</div>
+                <div className="text-3xl font-extrabold tracking-tight mt-3">{result.syncPending ? 'Scan saved' : 'Welcome in'}</div>
                 <div className="text-lg font-semibold mt-1">{result.ticket.attendeeName}</div>
                 <div className="text-sm text-[#B9CCBF] mt-1">{result.ticket.eventTitle}</div>
                 <div className="text-sm text-[#9bd8ad] mt-1 font-mono">{result.ticket.tier}{result.ticket.seat ? ` · Seat ${result.ticket.seat}` : ''} · {result.ticket.code}</div>
+                {result.syncPending && <div className="text-xs text-amber-200 mt-2">Check-in is pending server sync. Confirm admission after the device reconnects.</div>}
+                {result.ticket.identityVerified && <div className="text-xs text-[#7E9A88] mt-1">Verified viticket account email</div>}
               </div>
             ) : (
               <div className="vt-rise">
@@ -182,7 +291,7 @@ export default function CheckIn() {
               ))}
             </div>
           )}
-          <p className="text-xs text-[#5b7465]">Demo scanner: needs a connection, no offline mode. Admits nobody to a real venue. Identities on tickets are not verified.</p>
+          <p className="text-xs text-[#5b7465]">Offline scans require a fresh signed list. They remain pending until the server accepts them. “Verified” means the ticket is linked to an account with a verified email; it is not government ID verification.</p>
         </div>
       </div>
     </div>

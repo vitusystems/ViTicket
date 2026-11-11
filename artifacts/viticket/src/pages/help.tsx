@@ -5,25 +5,23 @@ import { usePageMeta } from '@/lib/viticket';
 
 const FAQ = [
   { q: 'Is this a real ticket shop?', a: 'No. viticket is a working demo. You can browse, hold seats, book, transfer and scan, but no money is charged and no ticket here admits anyone to a real event.' },
-  { q: 'Who can see my bookings and events?', a: 'Sign in to book. Your bookings and tickets belong to your account. Any account can switch on organizer tools from the Account page; that lets you create and manage only your own events, nothing else. Door staff see only the gates an organizer assigned to them. Everyone shares the six seeded events.' },
+  { q: 'Who can see my bookings and events?', a: 'Sign in to book. Your bookings and tickets belong to your account. Any account can switch on organizer tools from the Account page; that lets you create and manage only your own events. Organizers can assign event managers to one guest list, box-office staff to one gate, and finance users to event totals. Everyone shares the six seeded events.' },
   { q: 'How do holds work?', a: 'When you pick tickets we reserve them for ten minutes. Leave and come back from My tickets to resume. If time runs out, the seats return to sale.' },
   { q: 'Are there promo codes?', a: 'Yes, one: VITI10 takes 10% off the ticket subtotal. The 5% service fee is worked out after the discount.' },
   { q: 'How will payment work?', a: 'Our provider is MarzPay Uganda, for MTN Mobile Money and Airtel Money. In this demo it runs in sandbox mode only: "Test MarzPay payment" sends a test request and no real money moves. Live payments are not enabled, and the server refuses live accounts. If sandbox credentials are not set up yet, that button stays disabled and you can use "Confirm demo booking" instead. There are no card fields on purpose.' },
-  { q: 'Will I get an email or SMS?', a: 'No. Nothing is emailed, texted or pushed. Transferring a ticket only changes the name on it; share the QR yourself.' },
+  { q: 'Will I get notifications?', a: 'Email and SMS are not connected. You can opt in to push notifications from your account if push delivery is configured. Ticket transfers are only to existing accounts with a verified email.' },
+  { q: 'What does verified identity mean?', a: 'A ticket marked verified is linked to a viticket account with a verified email address. It is not government ID or legal identity verification.' },
   { q: 'Can I add tickets to Apple or Google Wallet?', a: 'Not yet. You can print or save the ticket page from your browser.' },
   { q: 'How do refunds work?', a: 'You can request one on a confirmed booking. It marks the order and shows up for the organizer. Since nothing was charged, nothing is paid back.' },
-  { q: 'Can the door scanner work offline?', a: 'No. Check-in needs a connection, and the server refuses a code that has already been scanned. Organizers scan their own events, and staff need an event-and-gate assignment. For seeded example events, enable organizer tools to self-check only your own demo tickets at the Demo self-check station; this gives no access to other buyers or event management. Camera scanning uses your browser\'s built-in QR detector, which some browsers lack; type the code there instead.' },
+  { q: 'Can the door scanner work offline?', a: 'Prepare a signed ticket list while online, then switch on offline mode at the assigned event and gate. Offline scans are saved on that device and are not confirmed until they sync successfully with the server. The list expires after 12 hours. For seeded example events, you can self-check only tickets booked by your account.' },
 ];
 
 const NOT_CONNECTED = [
   'Live MarzPay payments and payment webhooks (sandbox testing only)',
-  'Email, SMS and push notifications',
-  'Offline gate sync for scanners',
+  'Email and SMS notifications (push is opt-in when configured)',
+  'Automatic organizer payouts (waiting on live MarzPay disbursement access)',
   'Apple and Google Wallet passes',
   'A venue map editor beyond the A1 to H10 grid',
-  'Settlements and payouts to organizers',
-  'Additional team roles beyond event-and-gate check-in assignments',
-  'Verified identities on tickets',
 ];
 
 export default function Help() {

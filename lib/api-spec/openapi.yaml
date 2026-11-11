@@ -318,6 +318,8 @@ paths:
   /organizer/summary:
     get:
       operationId: getOrganizerSummary
+      parameters:
+        - { name: eventId, in: query, schema: { type: string } }
       responses:
         "200":
           description: This browser's demo organizer activity
@@ -382,7 +384,7 @@ components:
       enum: [event_manager, box_office, finance]
     EventTeamMember:
       type: object
-      required: [id, eventId, eventTitle, userId, email, role]
+      required: [id, eventId, eventTitle, userId, email, role, gate]
       properties:
         id: { type: string }
         eventId: { type: string }
@@ -390,6 +392,7 @@ components:
         userId: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/EventTeamRole" }
+        gate: { type: ["string", "null"] }
     EventTeamInput:
       type: object
       required: [eventId, email, role]
@@ -397,6 +400,7 @@ components:
         eventId: { type: string }
         email: { type: string, format: email }
         role: { $ref: "#/components/schemas/EventTeamRole" }
+        gate: { type: string, maxLength: 80 }
     PayoutRequest:
       type: object
       required: [id, amount, currency, status, createdAt]
@@ -619,6 +623,7 @@ components:
         code: { type: string, minLength: 1 }
         eventId: { type: string, minLength: 1 }
         gate: { type: string, minLength: 1, maxLength: 80 }
+        scanId: { type: string, format: uuid }
     Ticket:
       type: object
       required: [id, orderId, eventId, eventTitle, eventDate, venue, tier, seat, code, attendeeName, attendeeEmail, checkedIn, status]

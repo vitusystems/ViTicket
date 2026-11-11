@@ -36,6 +36,7 @@ import type {
   GateAssignment,
   GateInput,
   GetOfflineManifestParams,
+  GetOrganizerSummaryParams,
   HealthStatus,
   ListAttendeesParams,
   ListEventsParams,
@@ -2438,17 +2439,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRequestRefundMutationOptions(options), queryClient);
     }
 
-export const getGetOrganizerSummaryUrl = () => {
+export const getGetOrganizerSummaryUrl = (params?: GetOrganizerSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/organizer/summary`
+  return stringifiedParams.length > 0 ? `/api/organizer/summary?${stringifiedParams}` : `/api/organizer/summary`
 }
 
-export const getOrganizerSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrganizerSummary> => {
+export const getOrganizerSummary = async (params?: GetOrganizerSummaryParams, options?: Parameters<typeof customFetch>[1]): Promise<OrganizerSummary> => {
 
-  return customFetch<OrganizerSummary>(getGetOrganizerSummaryUrl(),
+  return customFetch<OrganizerSummary>(getGetOrganizerSummaryUrl(params),
   {
     ...options,
     method: 'GET'
@@ -2461,23 +2469,23 @@ export const getOrganizerSummary = async ( options?: Parameters<typeof customFet
 
 
 
-export const getGetOrganizerSummaryQueryKey = () => {
+export const getGetOrganizerSummaryQueryKey = (params?: GetOrganizerSummaryParams,) => {
     return [
-    `/api/organizer/summary`
+    `/api/organizer/summary`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetOrganizerSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetOrganizerSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>(params?: GetOrganizerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetOrganizerSummaryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetOrganizerSummaryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrganizerSummary>>> = ({ signal }) => getOrganizerSummary({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrganizerSummary>>> = ({ signal }) => getOrganizerSummary(params, { signal, ...requestOptions });
 
 
 
@@ -2491,7 +2499,7 @@ export type GetOrganizerSummaryQueryError = ErrorType<unknown>
 
 
 export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>> & Pick<
+ params: undefined |  GetOrganizerSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOrganizerSummary>>,
           TError,
@@ -2501,7 +2509,7 @@ export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrga
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>> & Pick<
+ params?: GetOrganizerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOrganizerSummary>>,
           TError,
@@ -2511,16 +2519,16 @@ export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrga
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetOrganizerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetOrganizerSummary<TData = Awaited<ReturnType<typeof getOrganizerSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetOrganizerSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrganizerSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetOrganizerSummaryQueryOptions(options)
+  const queryOptions = getGetOrganizerSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

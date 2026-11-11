@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, mutateOrder, seedEvents } from "./ticketing";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, seedEvents } from "./ticketing";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -14,6 +14,10 @@ const ids: string[] = [];
 const future = new Date(Date.now() + 7 * 86400000).toISOString();
 const input: Parameters<typeof saveEvent>[1] = { title: "Authorization test", description: "Isolated regression fixture", category: "Music", city: "Kampala", venue: "Test venue", startsAt: future, price: 1000, vipPrice: 2000, capacity: 2, seated: false };
 const rejected = async (fn: () => Promise<unknown>, status: number) => assert.rejects(fn, (e: unknown) => (e as { status: number }).status === status);
+// Database authorization tests use synthetic account IDs. Production requests keep
+// the default Clerk-backed verifier; this resolver isolates those storage tests.
+const testIdentity = async (_owner: string) => ({ email: "buyer@example.com", name: "Verified test buyer" });
+const namedTestIdentity = (email: string, name: string) => async (_owner: string) => ({ email, name });
 try {
   for (const id of users) await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,$2)", [id, [organizer, otherOrganizer].includes(id) ? "organizer" : "buyer"]);
   await rejected(() => saveEvent(buyers[0], input), 403);
@@ -23,9 +27,10 @@ try {
   assert.equal(races.filter(r => r.status === "fulfilled").length, 2, "Global capacity must admit only two concurrent holds.");
   const wins = races.flatMap((r, i) => r.status === "fulfilled" ? [{ owner: buyers[i], order: r.value }] : []);
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
-  await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "no@example.com", phone: "" }), 404);
-  const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" });
+  await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "buyer@example.com", phone: "" }, testIdentity), 404);
+  const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" }, testIdentity);
   assert.equal((await getOrders(wins[0].owner))[0].tickets[0].id, confirmed.tickets[0].id, "Same account recovers its ticket without a browser cookie.");
+  assert.equal(confirmed.tickets[0].identityVerified, true, "Issued tickets are linked to an account with a verified email.");
   assert.equal((await getOrganizerOrders(organizer)).length, 2);
   assert.equal((await getOrganizerOrders(otherOrganizer)).length, 0);
   await rejected(() => getOrganizerOrders(buyers[0]), 403);
@@ -34,13 +39,17 @@ try {
   await rejected(() => checkIn(staff, scan), 403);
   const assignment = randomUUID();
   await pool.query("INSERT INTO viticket_gate_assignments(id,event_id,user_id,email,gate) VALUES($1,$2,$3,$4,$5)", [assignment, event.id, staff, "staff@example.com", "North"]);
+  const manifest = await getOfflineManifest(staff, event.id, "North");
+  const manifestPublicKey = createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(manifest.publicKey, "base64url")]), format: "der", type: "spki" });
+  const manifestPayload = { eventId: manifest.eventId, eventTitle: manifest.eventTitle, gate: manifest.gate, issuedAt: manifest.issuedAt, expiresAt: manifest.expiresAt, tickets: manifest.tickets };
+  assert.equal(verify(null, Buffer.from(JSON.stringify(manifestPayload)), manifestPublicKey, Buffer.from(manifest.signature, "base64url")), true, "Offline manifests must carry a valid server signature.");
   await rejected(() => checkIn(staff, { ...scan, gate: "South" }), 403);
   const scans = await Promise.allSettled([checkIn(staff, scan), checkIn(organizer, scan)]);
   assert.equal(scans.filter(r => r.status === "fulfilled").length, 1, "Concurrent scans admit once.");
   await pool.query("DELETE FROM viticket_gate_assignments WHERE id=$1", [assignment]);
   await rejected(() => checkIn(staff, scan), 403);
   await pool.query("UPDATE viticket_orders SET expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", [wins[1].order.id]);
-  await rejected(() => complete(wins[1].owner, wins[1].order.id, { name: "Late", email: "late@example.com", phone: "" }), 409);
+  await rejected(() => complete(wins[1].owner, wins[1].order.id, { name: "Late", email: "late@example.com", phone: "" }, namedTestIdentity("late@example.com", "Late")), 409);
   await reserve(buyers[11], { eventId: event.id, tier: "VIP", quantity: 1 });
   await rejected(() => saveEvent(organizer, { ...input, capacity: 1 }, event.id), 409);
   const seated = await saveEvent(organizer, { ...input, capacity: 10, seated: true }); ids.push(seated.id);
@@ -51,8 +60,15 @@ try {
   const seatOwner = buyers[seats.indexOf(held)];
   await rejected(() => mutateOrder(otherOrganizer, held.value.id, () => {}), 404);
   await seedEvents();
+  const originalNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  const productionEvents = await getEvents(organizer);
+  assert.equal(productionEvents.some(e => e.id === "nyege-nyege"), false, "Production event listings must not show seeded demo inventory.");
+  assert.equal(productionEvents.some(e => e.id === event.id), true, "Production listings must retain real organizer-owned events.");
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
   const demoHold = await reserve(organizer, { eventId: "nyege-nyege", tier: "Regular", quantity: 1 });
-  const demoOrder = await complete(organizer, demoHold.id, { name: "Seeded demo buyer", email: "demo@example.com", phone: "" });
+  const demoOrder = await complete(organizer, demoHold.id, { name: "Seeded demo buyer", email: "demo@example.com", phone: "" }, namedTestIdentity("demo@example.com", "Demo buyer"));
   const demoScan = { eventId: "nyege-nyege", gate: "Demo self-check", code: demoOrder.tickets[0].code };
   assert.equal((await getEvents(organizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, "Demo self-check");
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, null);
@@ -64,7 +80,7 @@ try {
   await rejected(() => checkIn(organizer, demoScan), 409);
   // The exception is not extended to arbitrary public or owned events.
   await rejected(() => checkIn(otherOrganizer, { ...scan, gate: "Demo self-check" }), 403);
-  process.stdout.write("PASS: cross-account permissions, organizer isolation, global concurrent capacity and seats, expiration, duplicate scans, gate revocation, persistent account tickets, and owner-only seeded demo self-check.\n");
+  process.stdout.write("PASS: account and event isolation, production demo-inventory exclusion, signed offline lists, duplicate check-in protection, capacity/seat locks, expiry, gate revocation, and ticket identity.\n");
 } finally {
   await pool.query("DELETE FROM viticket_gate_assignments WHERE event_id=ANY($1::text[])", [ids]);
   await pool.query("DELETE FROM viticket_orders WHERE owner=ANY($1::text[])", [users]);
