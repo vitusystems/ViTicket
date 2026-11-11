@@ -1,0 +1,207 @@
+import { useMemo } from 'react';
+import { Link } from 'wouter';
+import { ArrowRight, MapPin, Music, Drama, Moon, Trophy, Sparkles, Briefcase, Ticket, ScanLine } from 'lucide-react';
+import { useGetDiscovery, useListEvents } from '@workspace/api-client-react';
+import { EventCard, EventCardSkeleton, EventImage, SaveButton } from '@/components/event-card';
+import { ErrorState, Sk } from '@/components/layout';
+import { eventDate, eventTime, ugx, usePageMeta } from '@/lib/viticket';
+
+const CAT_ICON: Record<string, typeof Music> = {
+  Music,
+  'Arts & Theatre': Drama,
+  Nightlife: Moon,
+  Sports: Trophy,
+  Experiences: Sparkles,
+  Business: Briefcase,
+};
+
+export default function Home() {
+  usePageMeta('Find your next unforgettable night', 'Festivals on the Nile, jazz in the gardens, derbies under the lights. Discover what is on across Uganda.');
+  const discovery = useGetDiscovery();
+  const events = useListEvents(undefined, { query: { refetchInterval: 30000, queryKey: ['/api/events'] } });
+
+  const hero = discovery.data?.featured?.[0];
+  const upcoming = useMemo(
+    () => [...(events.data ?? [])].sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt)),
+    [events.data],
+  );
+  const thisWeekend = upcoming.slice(0, 8);
+  const kampala = upcoming.filter((e) => e.city.toLowerCase() === 'kampala').slice(0, 4);
+
+  return (
+    <div>
+      {/* HERO */}
+      <section className="relative min-h-[88dvh] md:min-h-[86vh] flex items-end overflow-hidden">
+        {discovery.isLoading ? (
+          <div className="absolute inset-0 bg-[#0f1a14] vt-pulse" />
+        ) : (
+          <div className="absolute inset-0">
+            <EventImage src={hero?.image} alt={hero?.title ?? 'Live event'} className="vt-kenburns" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0B1410] via-[#0B1410]/55 to-[#0B1410]/20" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1410]/85 via-transparent to-transparent" />
+        <div className="relative mx-auto max-w-7xl w-full px-4 md:px-8 pb-12 md:pb-20">
+          <div className="vt-rise flex items-center gap-2.5 mb-5">
+            <span className="glow-dot" />
+            <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} nights on across Uganda` : 'Tonight in Uganda'}</span>
+          </div>
+          <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
+            Somewhere out there,<br />
+            <span className="text-[#22C35D] [text-shadow:0_0_40px_rgba(34,195,93,.35)]">your night</span> is waiting.
+          </h1>
+          {hero ? (
+            <div className="mt-8 vt-rise flex flex-col sm:flex-row sm:items-center gap-4" style={{ animationDelay: '180ms' }}>
+              <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
+                Get tickets for {hero.title.split(':')[0]} <ArrowRight className="w-4 h-4" />
+              </Link>
+              <div className="text-sm text-[#B9CCBF]">
+                <span className="font-semibold text-[#E7EFE9]">{eventDate(hero.startsAt, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                <span className="mx-2 text-[#5b7465]">/</span>
+                {hero.venue}, {hero.city}
+                <span className="mx-2 text-[#5b7465]">/</span>
+                from {ugx(hero.price)}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-8 flex gap-4">
+              <Link href="/events" className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-browse">Browse all events <ArrowRight className="w-4 h-4" /></Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 md:px-8">
+        {/* CATEGORIES */}
+        <section className="-mt-4 relative z-10">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+            {discovery.isLoading
+              ? Array.from({ length: 5 }).map((_, i) => <Sk key={i} className="h-12 w-36 shrink-0 rounded-full" />)
+              : (discovery.data?.categories ?? []).map((c) => {
+                  const Icon = CAT_ICON[c] ?? Sparkles;
+                  return (
+                    <Link key={c} href={`/events?category=${encodeURIComponent(c)}`} data-testid={`link-category-${c}`} className="group shrink-0 flex items-center gap-2.5 h-12 pl-2 pr-5 rounded-full bg-[#111D17] border border-[#1a2b21] hover:border-[#22C35D]/60 transition-all active:scale-95">
+                      <span className="grid place-items-center w-8 h-8 rounded-full bg-[#1E3A24] text-[#22C35D] group-hover:shadow-[0_0_14px_rgba(34,195,93,.5)] transition-shadow"><Icon className="w-4 h-4" /></span>
+                      <span className="text-sm font-semibold">{c}</span>
+                    </Link>
+                  );
+                })}
+          </div>
+        </section>
+
+        {/* FEATURED STRIP */}
+        <section className="mt-16 md:mt-24">
+          <div className="flex items-end justify-between mb-6">
+            <div>
+              <div className="vt-eyebrow mb-2">Don't sleep on these</div>
+              <h2 className="vt-h2">Coming up next</h2>
+            </div>
+            <Link href="/events" className="text-sm font-semibold text-[#22C35D] hover:underline underline-offset-4 flex items-center gap-1" data-testid="link-see-all">See all <ArrowRight className="w-4 h-4" /></Link>
+          </div>
+          {events.isError ? (
+            <ErrorState onRetry={() => events.refetch()} />
+          ) : (
+            <div className="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0">
+              {events.isLoading
+                ? Array.from({ length: 4 }).map((_, i) => <div key={i} className="w-[78%] sm:w-[45%] md:w-auto shrink-0"><EventCardSkeleton /></div>)
+                : thisWeekend.slice(0, 4).map((e, i) => (
+                    <div key={e.id} className="w-[78%] sm:w-[45%] md:w-auto shrink-0 snap-start vt-rise" style={{ animationDelay: `${i * 70}ms` }}>
+                      <EventCard event={e} />
+                    </div>
+                  ))}
+            </div>
+          )}
+        </section>
+
+        {/* SPOTLIGHT — editorial list */}
+        {(discovery.data?.featured?.length ?? 0) > 1 && (
+          <section className="mt-20 md:mt-28 grid md:grid-cols-[1fr_1.2fr] gap-10 items-start">
+            <div className="md:sticky md:top-28">
+              <div className="vt-eyebrow mb-3">Spotlight</div>
+              <h2 className="text-4xl md:text-[3.5rem] font-extrabold tracking-[-0.035em] leading-[1]">The ones people will talk about on Monday.</h2>
+              <p className="mt-5 text-[#7E9A88] max-w-md leading-relaxed">Handpicked nights from organisers across the country. Seats and spots move fast; hold yours for ten minutes while you decide.</p>
+            </div>
+            <div className="flex flex-col divide-y divide-[#16241c] border-y border-[#16241c]">
+              {discovery.data!.featured.map((e, i) => (
+                <Link key={e.id} href={`/events/${e.id}`} className="group flex items-center gap-4 md:gap-6 py-5" data-testid={`link-spotlight-${e.id}`}>
+                  <span className="font-mono text-xs text-[#5b7465] w-6">{String(i + 1).padStart(2, '0')}</span>
+                  <div className="w-20 h-20 md:w-28 md:h-28 rounded-lg overflow-hidden shrink-0 border border-[#1a2b21]">
+                    <EventImage src={e.image} alt={e.title} className="transition-transform duration-500 group-hover:scale-110" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#22C35D]">{eventDate(e.startsAt)} · {eventTime(e.startsAt)}</div>
+                    <h3 className="mt-1 text-lg md:text-2xl font-bold tracking-tight group-hover:text-[#22C35D] transition-colors line-clamp-2">{e.title}</h3>
+                    <div className="mt-1 text-sm text-[#7E9A88] flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{e.venue}, {e.city}</div>
+                  </div>
+                  <div className="hidden sm:flex flex-col items-end gap-2">
+                    <SaveButton id={e.id} />
+                    <span className="text-sm font-semibold">{ugx(e.price)}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* CITIES */}
+        <section className="mt-20 md:mt-28">
+          <div className="vt-eyebrow mb-2">Where to</div>
+          <h2 className="vt-h2 mb-6">Pick a city, any city</h2>
+          <div className="flex flex-wrap gap-3">
+            {discovery.isLoading
+              ? Array.from({ length: 3 }).map((_, i) => <Sk key={i} className="h-24 w-48" />)
+              : (discovery.data?.cities ?? []).map((c) => {
+                  const n = (events.data ?? []).filter((e) => e.city === c).length;
+                  return (
+                    <Link key={c} href={`/events?city=${encodeURIComponent(c)}`} data-testid={`link-city-${c}`} className="group relative overflow-hidden min-w-[10rem] flex-1 sm:flex-none sm:w-56 h-24 rounded-xl border border-[#1a2b21] bg-[#111D17] p-4 flex flex-col justify-between hover:border-[#22C35D]/50 transition-colors">
+                      <div className="absolute -right-6 -bottom-8 w-28 h-28 rounded-full bg-[#22C35D]/10 blur-2xl group-hover:bg-[#22C35D]/25 transition-colors" />
+                      <span className="text-2xl font-extrabold tracking-tight">{c}</span>
+                      <span className="text-xs text-[#7E9A88]">{n} {n === 1 ? 'event' : 'events'} <ArrowRight className="inline w-3 h-3 ml-1 transition-transform group-hover:translate-x-1" /></span>
+                    </Link>
+                  );
+                })}
+          </div>
+        </section>
+
+        {/* KAMPALA */}
+        {kampala.length > 0 && (
+          <section className="mt-20 md:mt-28">
+            <div className="flex items-end justify-between mb-6">
+              <div>
+                <div className="vt-eyebrow mb-2">After dark in the capital</div>
+                <h2 className="vt-h2">Kampala, this season</h2>
+              </div>
+              <Link href="/events?city=Kampala" className="text-sm font-semibold text-[#22C35D] flex items-center gap-1">More <ArrowRight className="w-4 h-4" /></Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {kampala.map((e) => <EventCard key={e.id} event={e} variant="wide" />)}
+            </div>
+          </section>
+        )}
+
+        {/* HOW IT WORKS + ORGANIZER */}
+        <section className="mt-20 md:mt-28 grid md:grid-cols-2 gap-4">
+          <div className="vt-surface p-7 md:p-9">
+            <Ticket className="w-6 h-6 text-[#22C35D]" />
+            <h3 className="mt-5 text-2xl font-bold tracking-tight">Pick seats. Hold them. Breathe.</h3>
+            <ol className="mt-5 space-y-3 text-sm text-[#B9CCBF]">
+              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">01</span>Choose Regular or VIP, and your exact seats for seated shows.</li>
+              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">02</span>We hold them for ten minutes while you fill in your details.</li>
+              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">03</span>Confirm the demo booking and your QR tickets appear instantly.</li>
+            </ol>
+          </div>
+          <div className="relative overflow-hidden rounded-xl border border-[#2a4d33] bg-[#1E3A24] p-7 md:p-9">
+            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#22C35D]/20 blur-3xl" />
+            <ScanLine className="relative w-6 h-6 text-[#22C35D]" />
+            <h3 className="relative mt-5 text-2xl font-bold tracking-tight">Running the night instead?</h3>
+            <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">List an event, watch sales, export the guest list and scan people in at the door. All in the same demo workspace.</p>
+            <div className="relative mt-6 flex flex-wrap gap-2">
+              <Link href="/organizer" className="vt-btn vt-primary" data-testid="link-organizer-cta">Open organizer</Link>
+              <Link href="/check-in" className="vt-btn vt-ghost" data-testid="link-checkin-cta">Door check-in</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

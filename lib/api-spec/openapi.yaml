@@ -1,36 +1,338 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Viticket demo ticketing API. No real payments are taken.
 servers:
   - url: /api
-    description: Base API path
-tags:
-  - name: health
-    description: Health operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
-      tags: [health]
-      summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/HealthStatus"
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+  /events:
+    get:
+      operationId: listEvents
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: city, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
+    post:
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+  /events/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getEvent
+      responses:
+        "200":
+          description: Event details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+    put:
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+  /discovery:
+    get:
+      operationId: getDiscovery
+      responses:
+        "200":
+          description: Discovery overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discovery" }
+  /orders:
+    get:
+      operationId: listOrders
+      responses:
+        "200":
+          description: This browser's reservations
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Order" } }
+    post:
+      operationId: reserveTickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReservationInput" }
+      responses:
+        "201":
+          description: Ten minute hold created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+  /orders/{id}/complete:
+    post:
+      operationId: completeDemoOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BuyerInput" }
+      responses:
+        "200":
+          description: Demo booking confirmed without payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+  /tickets/{id}/transfer:
+    post:
+      operationId: transferTicket
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferInput" }
+      responses:
+        "200":
+          description: Recipient updated in demo; no email is sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+  /orders/{id}/refund:
+    post:
+      operationId: requestRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundInput" }
+      responses:
+        "200":
+          description: Refund request recorded, no funds moved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+  /organizer/summary:
+    get:
+      operationId: getOrganizerSummary
+      responses:
+        "200":
+          description: This browser's demo organizer activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerSummary" }
+  /organizer/attendees:
+    get:
+      operationId: listAttendees
+      parameters:
+        - { name: eventId, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: This browser's demo guest list
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+  /check-in:
+    post:
+      operationId: checkInTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckInInput" }
+      responses:
+        "200":
+          description: Ticket checked in, repeat scans rejected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+  /payments/config:
+    get:
+      operationId: getPaymentConfig
+      responses:
+        "200":
+          description: MarzPay sandbox setup status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentConfig" }
+  /orders/{id}/marzpay:
+    post:
+      operationId: payWithMarzpay
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BuyerInput" }
+      responses:
+        "200":
+          description: Verified MarzPay sandbox collection and demo booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
 components:
   schemas:
+    PaymentConfig:
+      type: object
+      required: [provider, configured, mode, message]
+      properties:
+        provider: { type: string }
+        configured: { type: boolean }
+        mode: { type: string, enum: [sandbox] }
+        message: { type: string }
     HealthStatus:
       type: object
+      required: [status]
+      properties: { status: { type: string } }
+    EventInput:
+      type: object
+      required: [title, description, category, city, venue, startsAt, price, vipPrice, capacity, seated]
       properties:
-        status:
-          type: string
-      required:
-        - status
-
+        title: { type: string, minLength: 3, maxLength: 160 }
+        description: { type: string, minLength: 10, maxLength: 4000 }
+        category: { type: string, enum: [Music, Arts & Theatre, Nightlife, Sports, Experiences, Business] }
+        city: { type: string, minLength: 2 }
+        venue: { type: string, minLength: 2 }
+        startsAt: { type: string, format: date-time }
+        price: { type: integer, minimum: 0, maximum: 10000000 }
+        vipPrice: { type: integer, minimum: 0, maximum: 10000000 }
+        capacity: { type: integer, minimum: 10, maximum: 10000 }
+        seated: { type: boolean }
+        image: { type: string }
+    Event:
+      allOf:
+        - { $ref: "#/components/schemas/EventInput" }
+        - type: object
+          required: [id, image, featured, organizer, remaining, reservedSeats, isOwned]
+          properties:
+            id: { type: string }
+            image: { type: string }
+            featured: { type: boolean }
+            organizer: { type: string }
+            remaining: { type: integer }
+            reservedSeats: { type: array, items: { type: string } }
+            isOwned: { type: boolean }
+    Discovery:
+      type: object
+      required: [eventCount, cities, categories, featured]
+      properties:
+        eventCount: { type: integer }
+        cities: { type: array, items: { type: string } }
+        categories: { type: array, items: { type: string } }
+        featured: { type: array, items: { $ref: "#/components/schemas/Event" } }
+    ReservationInput:
+      type: object
+      required: [eventId, tier, quantity]
+      properties:
+        eventId: { type: string }
+        tier: { type: string, enum: [Regular, VIP] }
+        quantity: { type: integer, minimum: 1, maximum: 8 }
+        seats: { type: array, items: { type: string }, maxItems: 8 }
+        promoCode: { type: string }
+    BuyerInput:
+      type: object
+      required: [name, email, phone]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email }
+        phone: { type: string, minLength: 7, maxLength: 30 }
+    TransferInput:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email }
+    RefundInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 1000 }
+    CheckInInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1 }
+    Ticket:
+      type: object
+      required: [id, orderId, eventId, eventTitle, eventDate, venue, tier, seat, code, attendeeName, attendeeEmail, checkedIn, status]
+      properties:
+        id: { type: string }
+        orderId: { type: string }
+        eventId: { type: string }
+        eventTitle: { type: string }
+        eventDate: { type: string }
+        venue: { type: string }
+        tier: { type: string }
+        seat: { type: string }
+        code: { type: string }
+        attendeeName: { type: string }
+        attendeeEmail: { type: string }
+        checkedIn: { type: boolean }
+        status: { type: string }
+    Order:
+      type: object
+      required: [id, eventId, eventTitle, eventImage, eventDate, venue, tier, quantity, seats, subtotal, discount, fee, total, currency, status, expiresAt, createdAt, tickets]
+      properties:
+        id: { type: string }
+        eventId: { type: string }
+        eventTitle: { type: string }
+        eventImage: { type: string }
+        eventDate: { type: string }
+        venue: { type: string }
+        tier: { type: string }
+        quantity: { type: integer }
+        seats: { type: array, items: { type: string } }
+        subtotal: { type: integer }
+        discount: { type: integer }
+        fee: { type: integer }
+        total: { type: integer }
+        currency: { type: string }
+        status: { type: string, enum: [held, confirmed, expired, refund_requested] }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+        tickets: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+    OrganizerSummary:
+      type: object
+      required: [revenue, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
+      properties:
+        revenue: { type: integer }
+        ticketCount: { type: integer }
+        checkedInCount: { type: integer }
+        eventCount: { type: integer }
+        refundCount: { type: integer }
+        events: { type: array, items: { $ref: "#/components/schemas/Event" } }
+        recentOrders: { type: array, items: { $ref: "#/components/schemas/Order" } }

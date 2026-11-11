@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "viticket"
+description = "A native-feeling ticketing website with event discovery, ticket reservations, organizer tools and door check-in, styled in forest green and dark hues."
+version = "1.0.0"
+id = "artifacts/viticket"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24498
+
+[services.development]
+run = "pnpm --filter @workspace/viticket run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/viticket", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/viticket/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24498"
+BASE_PATH = "/"

@@ -1,45 +1,50 @@
-# [Project name]
+# viticket
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A native-feeling event-ticketing website for Uganda, with discovery, reservations, organizer tools and door check-in.
 
-## Run & Operate
+## Product direction
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- The user named the product **viticket** and requested a website that feels native.
+- Use forest green, glowing green accents and dark hues. Match typography and styling from **https://movies.vitusystems.com**: Inter typography, green-black surfaces and restrained green glow.
+- The supplied system map is the long-term scope: buyer app, organizer portal, door staff, payments, notifications and operations.
+- The user explicitly selected **MarzPay Uganda**, https://wallet.wearemarz.com, for payments. Do not substitute Stripe or Whop.
 
-## Stack
+## Current scope and boundaries
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+This is an explicitly labelled **demo**, not a production ticket seller.
 
-## Where things live
+- Demo data persists in PostgreSQL and is scoped to an anonymous browser workspace using a signed, HTTP-only cookie. This is not a user account or a role/security model for production.
+- Seeded example events are globally visible. User-created events and all booking inventory, tickets and organizer activity are isolated per demo workspace.
+- Ticket holds last ten minutes. Seat and capacity checks run inside transactions protected with advisory locks. Check-in updates are locked and reject duplicate scans.
+- Demo booking completion never takes money. Ticket recipient updates do not send email; refund requests do not move funds.
+- MarzPay integration is **sandbox-only**. It performs a read-only account-mode check before a collection and fails closed unless the provider explicitly reports sandbox mode. API credentials are server-only and requested through Secrets.
+- Live money movement, shared production inventory, authenticated role separation, signed payment callbacks, reconciliation, real refunds, wallet passes, notification delivery, offline synchronization, team permissions and settlements require further work before launch.
+- Do not remove MarzPay sandbox checks or enable live charges on this browser-isolated demo.
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+## Run and operate
 
-## Architecture decisions
+- Managed frontend workflow: `artifacts/viticket: web`
+- Managed backend workflow: `artifacts/api-server: API Server`
+- `pnpm run typecheck` — full workspace typecheck.
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate the API client and validation schemas.
+- `pnpm --filter @workspace/db run push` — apply development schema changes.
+- Managed workflows supply `PORT` and `BASE_PATH`. Do not start duplicate dev servers or hardcode service ports.
+- Required secrets: `DATABASE_URL`, `SESSION_SECRET`. Optional MarzPay sandbox secrets: `MARZPAY_API_KEY`, `MARZPAY_API_SECRET`.
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+## Source of truth
 
-## Product
+- `lib/api-spec/openapi.yaml` — API contracts. Regenerate clients after any change.
+- `lib/db/src/schema/` — Drizzle schema.
+- `artifacts/api-server/src/lib/ticketing.ts` — reservations, inventory, demo tickets and seed events.
+- `artifacts/api-server/src/lib/marzpay.ts` — server-only sandbox payment adapter.
+- `artifacts/api-server/src/routes/ticketing.ts` — request validation and API responses.
+- `artifacts/viticket/src/` — responsive React frontend.
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+## MarzPay documentation
 
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- API/authentication: https://wallet.wearemarz.com/documentation/api
+- Collections: https://wallet.wearemarz.com/documentation/collections
+- Webhooks: https://wallet.wearemarz.com/documentation/webhooks
+- Authentication is Basic Auth with base64 of `API_KEY:API_SECRET`.
+- Collection references must be unique UUID v4 values.
+- Production completion must verify reference, amount, currency and final status. Never issue real tickets from a browser redirect or a pending collection.
