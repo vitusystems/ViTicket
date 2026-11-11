@@ -3,7 +3,7 @@ import { useAuth } from '@clerk/react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Minus, Plus, MapPin, Flag, Check, Info, Route as RouteIcon, Building2 } from 'lucide-react';
-import { useGetEvent, getGetEventQueryKey, useReserveTickets } from '@workspace/api-client-react';
+import { useGetEvent, getGetEventQueryKey, useGetPaymentConfig, useReserveTickets } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, Sk } from '@/components/layout';
 import { EventImage } from '@/components/event-card';
 import { KindIcon, RouteLine } from '@/components/travel-bits';
@@ -19,13 +19,14 @@ export default function TravelDetail() {
   const { toast } = useToast();
   const ev = useGetEvent(id, { query: { enabled: !!id, queryKey: getGetEventQueryKey(id), refetchInterval: 15000 } });
   const reserve = useReserveTickets();
+  const payment = useGetPaymentConfig();
   const [qty, setQty] = useState(1);
   const [seats, setSeats] = useState<string[]>([]);
   const trip = ev.data;
   const t = trip?.travel;
   usePageMeta(
     t ? `${t.origin} to ${t.destination}` : 'Trip',
-    t && trip ? `${KIND_META[t.kind as Kind]?.label ?? t.kind} by ${t.operator} (demo), ${ugDate(trip.startsAt)} at ${ugTime(trip.startsAt)} EAT. ${ugx(trip.price)} per passenger.` : 'Trip details and seat booking on viticket.',
+    t && trip ? `${KIND_META[t.kind as Kind]?.label ?? t.kind} by ${t.operator}, ${ugDate(trip.startsAt)} at ${ugTime(trip.startsAt)} EAT. ${ugx(trip.price)} per passenger.` : 'Trip details and seat booking on viticket.',
     t ? travelImage(t, trip?.image) : undefined,
   );
 
@@ -44,8 +45,8 @@ export default function TravelDetail() {
   const departed = new Date(trip.startsAt).getTime() <= Date.now();
   const q = Math.min(qty, Math.max(1, maxQty));
   const chosen = seats.filter((s) => !taken.has(s)).slice(0, q);
-  const ready = maxQty > 0 && !departed && (!seated || chosen.length === q);
-  const price = pricing(trip.price, q, '');
+  const ready = maxQty > 0 && !departed && (!seated || chosen.length === q) && payment.data?.mode === 'live';
+  const price = pricing(trip.price, q);
 
   const toggleSeat = (s: string) => {
     if (taken.has(s)) return;
@@ -74,7 +75,7 @@ export default function TravelDetail() {
           <Link href="/travel" className="inline-flex items-center gap-1.5 text-sm text-[#B9CCBF] hover:text-[#E7EFE9]" data-testid="link-back-travel"><ArrowLeft className="w-4 h-4" />All departures</Link>
           <div className="mt-10 md:mt-16 flex flex-wrap items-center gap-2 vt-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22C35D]/40 bg-[#1E3A24]/80 px-3 py-1 text-xs font-semibold text-[#9bd8ad]"><KindIcon kind={t.kind} className="w-3.5 h-3.5" />{KIND_META[t.kind as Kind]?.label ?? t.kind}</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2a4d33] bg-[#0f1a14]/80 px-3 py-1 text-xs text-[#B9CCBF]"><Building2 className="w-3.5 h-3.5" />{t.operator} <span className="text-amber-300/90">fictional demo operator</span></span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2a4d33] bg-[#0f1a14]/80 px-3 py-1 text-xs text-[#B9CCBF]"><Building2 className="w-3.5 h-3.5" />{t.operator}</span>
           </div>
           <h1 className="vt-h1 mt-4 max-w-4xl vt-rise" style={{ animationDelay: '60ms' }} data-testid="text-trip-title">{trip.title}</h1>
           <div className="mt-8 max-w-2xl vt-surface bg-[#111D17]/85 backdrop-blur p-5 vt-rise" style={{ animationDelay: '120ms' }}>
@@ -93,7 +94,7 @@ export default function TravelDetail() {
                 <span className="absolute -left-[9px] top-0.5 w-4 h-4 rounded-full bg-[#22C35D] shadow-[0_0_12px_#22C35D] grid place-items-center"><MapPin className="w-2.5 h-2.5 text-[#06110A]" /></span>
                 <div className="font-mono text-sm text-[#22C35D]">{ugTime(trip.startsAt)} EAT</div>
                 <div className="font-bold">Pickup · {t.pickup}</div>
-                <div className="text-sm text-[#7E9A88]">{t.origin}. Arrive {t.kind === 'Taxi' ? '20' : '30'} minutes early. Demo QR only; not valid for real boarding.</div>
+                <div className="text-sm text-[#7E9A88]">{t.origin}. Arrive {t.kind === 'Taxi' ? '20' : '30'} minutes early. Tickets are issued after payment is verified.</div>
               </li>
               {t.kind === 'Tour' && t.itinerary.map((step, i) => (
                 <li key={i} className="pl-6 relative" data-testid={`text-itinerary-${i}`}>
@@ -167,10 +168,10 @@ export default function TravelDetail() {
                 <div className="flex justify-between"><span>Service fee</span><span>{ugx(price.fee)}</span></div>
                 <div className="flex justify-between font-bold text-[#E7EFE9] text-base pt-1"><span>Estimated total</span><span data-testid="text-estimate">{ugx(price.total)}</span></div>
               </div>
-              <button className="vt-btn vt-primary w-full h-12 text-[15px]" disabled={!ready || reserve.isPending} onClick={submit} data-testid="button-reserve-trip">
-                {reserve.isPending ? 'Holding seats...' : departed || maxQty === 0 ? 'Not available' : seated && chosen.length < q ? `Choose ${q - chosen.length} more seat${q - chosen.length === 1 ? '' : 's'}` : 'Hold for 10 minutes'}
+              <button className="vt-btn vt-primary w-full h-12 text-[15px]" disabled={!ready || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve-trip">
+                {payment.isLoading ? 'Checking checkout...' : payment.data?.mode !== 'live' || payment.isError ? 'Checkout unavailable' : reserve.isPending ? 'Holding seats...' : departed || maxQty === 0 ? 'Not available' : seated && chosen.length < q ? `Choose ${q - chosen.length} more seat${q - chosen.length === 1 ? '' : 's'}` : 'Hold for 10 minutes'}
               </button>
-              <div className="flex gap-2 text-[11px] text-[#7E9A88] leading-relaxed"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-300" />Demo booking. No money is charged and boarding passes are not valid for travel. {t.operator} is a fictional operator.</div>
+              <div className="flex gap-2 text-[11px] text-[#7E9A88] leading-relaxed"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-300" />{payment.isError ? 'Payment availability could not be confirmed.' : payment.data?.mode !== 'live' ? 'Live checkout is temporarily unavailable. No payment has been taken.' : 'Tickets are issued only after payment is verified. Check departure and pickup details before travel.'}</div>
             </div>
           </div>
         </aside>

@@ -21,7 +21,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 export default function Tickets() {
-  usePageMeta('My tickets', 'Your demo event tickets and boarding passes.');
+  usePageMeta('My tickets', 'Your confirmed tickets for events and travel.');
   const orders = useListOrders({ query: { queryKey: getListOrdersQueryKey(), refetchInterval: 20000 } });
   const [transfer, setTransfer] = useState<Ticket | null>(null);
   const [refund, setRefund] = useState<Order | null>(null);
@@ -34,7 +34,7 @@ export default function Tickets() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Wallet" title="My tickets" sub="Demo tickets linked to your account. They work at our demo door scanner and nowhere else." action={active.length > 0 ? <button className="vt-btn vt-ghost no-print" onClick={() => window.print()} data-testid="button-print"><Printer className="w-4 h-4" />Print</button> : undefined} />
+      <PageHeader eyebrow="Wallet" title="My tickets" sub="Tickets are linked to your account and issued only after payment is verified." action={active.length > 0 ? <button className="vt-btn vt-ghost no-print" onClick={() => window.print()} data-testid="button-print"><Printer className="w-4 h-4" />Print</button> : undefined} />
 
       <div className="mt-8 space-y-10">
         {orders.isLoading ? (
@@ -42,7 +42,7 @@ export default function Tickets() {
         ) : orders.isError ? (
           <ErrorState message={errMsg(orders.error)} onRetry={() => orders.refetch()} />
         ) : list.length === 0 ? (
-          <EmptyState icon={<TicketIcon className="w-6 h-6" />} title="No tickets yet" body="When you book a demo ticket it lands here with a QR code ready for the door." action={<Link href="/events" className="vt-btn vt-primary">Find something to do</Link>} />
+          <EmptyState icon={<TicketIcon className="w-6 h-6" />} title="No tickets yet" body="Your confirmed tickets will appear here after payment is verified." action={<Link href="/events" className="vt-btn vt-primary">Find something to do</Link>} />
         ) : (
           <>
             {held.length > 0 && (
@@ -95,7 +95,7 @@ export default function Tickets() {
                           <div key={t.id} className="flex flex-col sm:flex-row gap-5 p-4 md:p-5 items-start sm:items-center print-ticket" data-testid={`ticket-${t.id}`}>
                             <div className="flex flex-col items-center gap-1.5">
                               <QR value={t.code} size={120} />
-                              {(t.travel || o.travel) && <span className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-300" data-testid={`label-demo-boarding-${t.id}`}>Demo boarding QR</span>}
+                              {(t.travel || o.travel) && <span className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-300" data-testid={`label-travel-pass-${t.id}`}>Travel pass</span>}
                             </div>
                             <div className="flex-1 min-w-0 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                               <div><div className="vt-label mb-0.5">Name</div><div className="font-semibold truncate" data-testid={`text-attendee-${t.id}`}>{t.attendeeName}</div></div>
@@ -110,7 +110,7 @@ export default function Tickets() {
                         ))}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-5 py-3 bg-[#0e1813] text-xs text-[#7E9A88]">
-                        <span>Order {o.id.slice(0, 8)} · {ugx(o.total)} (demo, not charged) · {o.travel ? `Not valid for travel · ${o.travel.operator} is a fictional operator` : 'Not valid for admission'}</span>
+                        <span>Order {o.id.slice(0, 8)} · {ugx(o.total)}</span>
                         {o.status === 'confirmed' && (
                           <button className="text-[#f0857a] font-semibold flex items-center gap-1 hover:underline no-print" onClick={() => setRefund(o)} data-testid={`button-refund-${o.id}`}><Undo2 className="w-3.5 h-3.5" />Request refund</button>
                         )}
@@ -156,7 +156,7 @@ function TransferDialog({ ticket, onClose }: { ticket: Ticket | null; onClose: (
       <DialogContent className="bg-[#111D17] border-[#213528] sm:rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">Transfer this ticket</DialogTitle>
-          <DialogDescription className="text-[#7E9A88]">Updates the attendee name on ticket {ticket?.code}. No email is sent in this demo; share the ticket with them yourself.</DialogDescription>
+          <DialogDescription className="text-[#7E9A88]">Updates the attendee name on ticket {ticket?.code}. The recipient must have a viticket account with a verified email.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => {
           e.preventDefault();
@@ -185,7 +185,7 @@ function RefundDialog({ order, onClose }: { order: Order | null; onClose: () => 
       <DialogContent className="bg-[#111D17] border-[#213528] sm:rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">Request a refund</DialogTitle>
-          <DialogDescription className="text-[#7E9A88]">For {order?.eventTitle}. This marks the demo order as refund requested. No money moves, because none was charged.</DialogDescription>
+          <DialogDescription className="text-[#7E9A88]">For {order?.eventTitle}. This records a request for the organizer; it does not issue a refund automatically.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => {
           e.preventDefault();

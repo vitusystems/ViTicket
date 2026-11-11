@@ -25,7 +25,7 @@ export default function OrganizerPayouts() {
             <section className="vt-surface p-6 bg-[#1E3A24] border-[#2a4d33]">
               <div className="vt-label">Available to request</div>
               <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.available ?? 0)}</div>
-              <div className="text-sm text-[#cfe0d4] mt-2">Sandbox and unverified payments do not count.</div>
+              <div className="text-sm text-[#cfe0d4] mt-2">Only verified live payments count toward settlement.</div>
             </section>
           </div>
 

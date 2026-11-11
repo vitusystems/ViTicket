@@ -17,7 +17,7 @@ async function account(id: string) {
 }
 router.get("/account", async (_req, res) => { res.json(GetAccountResponse.parse(await account(res.locals.owner))); });
 // Organizer enrollment only permits creation/management of the user's own events.
-// It never grants access to another organizer's events or seeded examples.
+// It never grants access to another organizer's events.
 router.post("/account/organizer", async (_req, res) => {
   await pool.query("UPDATE viticket_accounts SET role='organizer' WHERE id=$1", [res.locals.owner]);
   res.json(BecomeOrganizerResponse.parse(await account(res.locals.owner)));

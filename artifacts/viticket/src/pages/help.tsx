@@ -1,56 +1,56 @@
-import { Link } from 'wouter';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { PageHeader } from '@/components/layout';
-import { usePageMeta } from '@/lib/viticket';
+import { Link } from "wouter";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { PageHeader } from "@/components/layout";
+import { usePageMeta } from "@/lib/viticket";
 
 const FAQ = [
-  { q: 'Is this a real ticket shop?', a: 'No. viticket is a working demo. You can browse, hold seats, book, transfer and scan, but no money is charged and no ticket here admits anyone to a real event.' },
-  { q: 'Who can see my bookings and events?', a: 'Sign in to book. Your bookings and tickets belong to your account. Any account can switch on organizer tools from the Account page; that lets you create and manage only your own events. Organizers can assign event managers to one guest list, box-office staff to one gate, and finance users to event totals. Everyone shares the six seeded events.' },
-  { q: 'How do holds work?', a: 'When you pick tickets we reserve them for ten minutes. Leave and come back from My tickets to resume. If time runs out, the seats return to sale.' },
-  { q: 'Are there promo codes?', a: 'Yes, one: VITI10 takes 10% off the ticket subtotal. The 5% service fee is worked out after the discount.' },
-  { q: 'How will payment work?', a: 'Our provider is MarzPay Uganda, for MTN Mobile Money and Airtel Money. In this demo it runs in sandbox mode only: "Test MarzPay payment" sends a test request and no real money moves. Live payments are not enabled, and the server refuses live accounts. If sandbox credentials are not set up yet, that button stays disabled and you can use "Confirm demo booking" instead. There are no card fields on purpose.' },
-  { q: 'Will I get notifications?', a: 'Email and SMS are not connected. You can opt in to push notifications from your account if push delivery is configured. Ticket transfers are only to existing accounts with a verified email.' },
-  { q: 'What does verified identity mean?', a: 'A ticket marked verified is linked to a viticket account with a verified email address. It is not government ID or legal identity verification.' },
-  { q: 'Can I add tickets to Apple or Google Wallet?', a: 'Not yet. You can print or save the ticket page from your browser.' },
-  { q: 'How do refunds work?', a: 'You can request one on a confirmed booking. It marks the order and shows up for the organizer. Since nothing was charged, nothing is paid back.' },
-  { q: 'Can the door scanner work offline?', a: 'Prepare a signed ticket list while online, then switch on offline mode at the assigned event and gate. Offline scans are saved on that device and are not confirmed until they sync successfully with the server. The list expires after 12 hours. For seeded example events, you can self-check only tickets booked by your account.' },
+  { q: "Can I buy a ticket right now?", a: "Checkout is temporarily unavailable while live MarzPay access is verified. No ticket is issued until payment is confirmed." },
+  { q: "Who can see my bookings and events?", a: "Bookings and tickets are linked to your account. Organizer tools cover only events you own. Organizers can assign event managers, box-office staff and finance users to specific events." },
+  { q: "How can I become an organizer?", a: "Sign in, open Account, and switch on organizer tools. You can then create and manage your own events." },
+  { q: "How will payment work?", a: "MarzPay Uganda is the intended payment provider for MTN Mobile Money and Airtel Money. Live checkout is not available yet, and the app will not issue tickets without verified payment." },
+  { q: "Will I get notifications?", a: "Push notifications are available when enabled and you opt in from your account. Email and SMS delivery are not available." },
+  { q: "What does verified identity mean?", a: "A verified ticket is linked to a viticket account with a verified email address. It does not mean government ID or legal identity verification." },
+  { q: "Can I add tickets to Apple or Google Wallet?", a: "Wallet passes are not available yet. You can print or save a ticket page from your browser." },
+  { q: "How do refunds work?", a: "Refund requests can be recorded for an eligible order, but they are not paid automatically. Contact the event organizer for the refund status." },
+  { q: "Can the door scanner work offline?", a: "Organizers can prepare a signed ticket list while online. Assigned staff can scan it offline at the assigned event and gate. Offline scans are confirmed only after they sync with the server, and the list expires after 12 hours." },
+  { q: "Are travel departures listed?", a: "Travel listings appear when operators or organizers publish departures. No trips are listed at the moment." },
 ];
 
-const NOT_CONNECTED = [
-  'Live MarzPay payments and payment webhooks (sandbox testing only)',
-  'Email and SMS notifications (push is opt-in when configured)',
-  'Automatic organizer payouts (waiting on live MarzPay disbursement access)',
-  'Apple and Google Wallet passes',
-  'A venue map editor beyond the A1 to H10 grid',
+const CURRENT_LIMITS = [
+  "Live MarzPay checkout is not available yet",
+  "Email and SMS notifications are not available",
+  "Organizer settlements are not connected",
+  "Apple and Google Wallet passes are not available",
+  "Venue seating uses the A1–H10 grid",
 ];
 
 export default function Help() {
-  usePageMeta('Help', 'Honest answers about the viticket demo and what it does not do yet.');
+  usePageMeta("Help", "Answers about viticket tickets, events, payments and travel.");
   return (
     <div className="mx-auto max-w-4xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Help" title="Straight answers" sub="What this demo does, and just as important, what it doesn't." />
+      <PageHeader eyebrow="Help" title="Straight answers" sub="Payment and ticket availability, account access, and current service limits." />
       <Accordion type="single" collapsible className="mt-10 vt-surface px-5">
-        {FAQ.map((f, i) => (
-          <AccordionItem key={i} value={`q${i}`} className="border-[#1a2b21]">
-            <AccordionTrigger className="text-left text-base font-semibold hover:no-underline hover:text-[#22C35D]" data-testid={`faq-${i}`}>{f.q}</AccordionTrigger>
-            <AccordionContent className="text-[#B9CCBF] leading-relaxed">{f.a}</AccordionContent>
+        {FAQ.map((item, index) => (
+          <AccordionItem key={item.q} value={`q${index}`} className="border-[#1a2b21]">
+            <AccordionTrigger className="text-left text-base font-semibold hover:no-underline hover:text-[#22C35D]" data-testid={`faq-${index}`}>{item.q}</AccordionTrigger>
+            <AccordionContent className="text-[#B9CCBF] leading-relaxed">{item.a}</AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
 
       <section className="mt-12 rounded-xl border border-amber-300/25 bg-amber-300/[.04] p-6 md:p-8">
-        <div className="vt-eyebrow !text-amber-300">First version limits</div>
-        <h2 className="vt-h2 mt-2">Planned in the full system, not connected here</h2>
+        <div className="vt-eyebrow !text-amber-300">Current availability</div>
+        <h2 className="vt-h2 mt-2">Some services are not connected yet</h2>
         <ul className="mt-5 grid sm:grid-cols-2 gap-x-6 gap-y-2.5 text-sm text-[#e8dcb8]">
-          {NOT_CONNECTED.map((x) => (
-            <li key={x} className="flex gap-2.5"><span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-amber-300/80 shrink-0" />{x}</li>
+          {CURRENT_LIMITS.map((item) => (
+            <li key={item} className="flex gap-2.5"><span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-amber-300/80 shrink-0" />{item}</li>
           ))}
         </ul>
       </section>
 
       <div className="mt-10 flex flex-wrap gap-2">
         <Link href="/events" className="vt-btn vt-primary">Browse events</Link>
-        <Link href="/organizer" className="vt-btn vt-ghost">Try the organizer side</Link>
+        <Link href="/organizer" className="vt-btn vt-ghost">Organizer tools</Link>
       </div>
     </div>
   );

@@ -93,8 +93,6 @@ export default function AccountPage() {
 
       <Link href="/tickets" className="vt-chip mt-6 inline-flex" data-testid="link-tickets"><Ticket className="w-4 h-4" />My tickets</Link>
       <PushSettings />
-      <p className="text-xs text-[#7E9A88] mt-4">To try the full book-to-door demo on a seeded example event, switch on organizer tools. Its demo scanner accepts only tickets booked by your own account.</p>
-      <p className="text-xs text-[#5b7465] mt-6">Sandbox demo: no payments are taken and demo tickets admit nobody to a real event.</p>
     </div>
   );
 }

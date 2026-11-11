@@ -3,18 +3,18 @@ import {
   ListEventsQueryParams, ListEventsResponse, GetEventParams, GetEventResponse,
   CreateEventBody, CreateEventResponse, UpdateEventBody, UpdateEventResponse,
   GetDiscoveryResponse, ListOrdersResponse, ReserveTicketsBody, ReserveTicketsResponse,
-  CompleteDemoOrderBody, CompleteDemoOrderResponse, TransferTicketBody, TransferTicketResponse,
+  TransferTicketBody, TransferTicketResponse,
   RequestRefundBody, RequestRefundResponse, GetOrganizerSummaryResponse,
   ListAttendeesQueryParams, ListAttendeesResponse, CheckInTicketBody, CheckInTicketResponse,
-  GetPaymentConfigResponse, PayWithMarzpayBody, PayWithMarzpayResponse,
+  GetPaymentConfigResponse,
   ListTravelQueryParams, ListTravelResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { accountContext } from "../middlewares/account";
 import { clerkClient } from "@clerk/express";
 import accountsRouter from "./accounts";
-import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, categories, saveEvent, reserve, complete, mutateOrder, findTicket, fail, verifyBuyerEmail } from "../lib/ticketing";
-import { paymentConfig, sandboxCollection } from "../lib/marzpay";
+import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, categories, saveEvent, reserve, mutateOrder, findTicket, fail } from "../lib/ticketing";
+import { paymentConfig } from "../lib/marzpay";
 import { ugandaDay } from "../lib/travel";
 
 const router: IRouter = Router();
@@ -36,16 +36,6 @@ router.get("/travel", async (req, res): Promise<void> => {
 router.get("/payments/config", (_req, res): void => {
   res.json(GetPaymentConfigResponse.parse(paymentConfig()));
 });
-router.post("/orders/:id/marzpay", async (req, res): Promise<void> => {
-  if (process.env.NODE_ENV === "production" && String(paymentConfig().mode) !== "live") {
-    fail(503, "Live MarzPay checkout is not verified for this production account.");
-  }
-  const { id } = GetEventParams.parse(req.params);
-  const buyer = PayWithMarzpayBody.parse(req.body);
-  await verifyBuyerEmail(res.locals.owner, buyer.email);
-  res.json(PayWithMarzpayResponse.parse(await sandboxCollection(res.locals.owner, id, buyer)));
-});
-
 router.get("/events", async (req, res): Promise<void> => {
   const query = ListEventsQueryParams.parse(req.query);
   let events = (await getEvents(res.locals.owner)).filter(e => !e.travel);
@@ -85,20 +75,11 @@ router.get("/orders", async (_req, res): Promise<void> => {
   res.json(ListOrdersResponse.parse(await getOrders(res.locals.owner)));
 });
 router.post("/orders", async (req, res): Promise<void> => {
-  if (process.env.NODE_ENV === "production" && String(paymentConfig().mode) !== "live") {
-    fail(503, "Ticket checkout is paused until live MarzPay payments are verified.");
+  if (String(paymentConfig().mode) !== "live") {
+    fail(503, "Checkout is temporarily unavailable while live payment access is verified.");
   }
   const input = ReserveTicketsBody.parse(req.body);
   res.status(201).json(ReserveTicketsResponse.parse(await reserve(res.locals.owner, input)));
-});
-router.post("/orders/:id/complete", async (req, res): Promise<void> => {
-  if (process.env.NODE_ENV === "production") {
-    fail(503, "Demo booking completion is disabled in production. Use verified live checkout.");
-  }
-  const { id } = GetEventParams.parse(req.params);
-  const buyer = CompleteDemoOrderBody.parse(req.body);
-  const order = await complete(res.locals.owner, id, buyer);
-  res.json(CompleteDemoOrderResponse.parse(order));
 });
 router.post("/tickets/:id/transfer", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);

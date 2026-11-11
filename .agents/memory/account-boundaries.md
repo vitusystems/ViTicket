@@ -1,6 +1,6 @@
 ---
 name: Account and inventory boundaries
-description: Security decisions for organizer enrollment, legacy demo isolation, and shared reservation locking.
+description: Security decisions for organizer enrollment, legacy inventory isolation, and shared reservation locking.
 ---
 
 Organizer enrollment is self-service, not a platform administrator grant. Buyers can become organizers, but ownership alone determines which events and gate assignments they may manage.
@@ -13,16 +13,16 @@ Never claim anonymous browser demo data on sign-up or sign-in.
 
 **Why:** A browser cookie is not evidence that a verified identity owns historical tickets or events. Guessing a migration would leak data.
 
-**How to apply:** Retain legacy rows but exclude anonymous orders from shared inventory and anonymous-created events from the authenticated catalogue. Seeded public examples remain available.
+**How to apply:** Retain historical rows, but exclude ownerless events and their orders from listings, booking, ticket access, check-in, and inventory. Do not delete them as part of cleanup.
 
-Seeded examples retain a narrowly scoped self-check demonstration: organizer-enrolled buyers may scan only their own example-event tickets, never anyone else's.
+Do not seed public example events or allow self-check access to ownerless events.
 
-**Why:** Ownerless seeded examples otherwise have no authorized scanner, breaking their book-to-door demonstration. Granting global organizer access would violate account isolation.
+**Why:** Ownerless records have no verified organizer or buyer relationship. Keeping them out of live flows avoids exposing fictional inventory while preserving historical rows.
 
-**How to apply:** Require the fixed demo station and an allowlisted ownerless seed event, and restrict ticket lookup to the authenticated buyer. This exception must not grant editing, guest-list, or gate-assignment permissions.
+**How to apply:** Require an owned event or an explicit event/gate assignment for every ticket, check-in, and offline-manifest operation.
 
 Use one event-wide transaction lock for every inventory-affecting operation, including order completion and event edits.
 
 **Why:** Owner-scoped locks cannot prevent two buyers taking the same seat; a completion racing an expired hold must not oversell.
 
-**How to apply:** Keep reservation, completion, event-capacity changes, and check-in lock ordering consistent. Payment work must preserve this invariant and sandbox protections.
+**How to apply:** Keep reservation, completion, event-capacity changes, and check-in lock ordering consistent. Payment work must preserve this invariant and require verified payment before issuing tickets.

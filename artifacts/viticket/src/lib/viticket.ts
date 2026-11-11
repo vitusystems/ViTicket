@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 
-export const FALLBACK_IMAGE = '/images/hero-festival.webp';
+export const FALLBACK_IMAGE = '/images/rooftop.webp';
 export const PRESET_IMAGES = [
-  { src: '/images/hero-festival.webp', label: 'Festival' },
   { src: '/images/jazz.webp', label: 'Jazz garden' },
   { src: '/images/afrobeats.webp', label: 'Club night' },
   { src: '/images/theatre.webp', label: 'Theatre' },
@@ -29,11 +28,10 @@ export function eventTime(iso: string) {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function pricing(unit: number, qty: number, promo: string) {
+export function pricing(unit: number, qty: number) {
   const subtotal = unit * qty;
-  const discount = promo.trim().toUpperCase() === 'VITI10' ? Math.round(subtotal * 0.1) : 0;
-  const fee = Math.round((subtotal - discount) * 0.05);
-  return { subtotal, discount, fee, total: subtotal - discount + fee };
+  const fee = Math.round(subtotal * 0.05);
+  return { subtotal, fee, total: subtotal + fee };
 }
 
 export function errMsg(e: unknown, fallback = 'Something went wrong. Please try again.') {

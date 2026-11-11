@@ -37,20 +37,6 @@ export function Logo() {
   );
 }
 
-export function DemoBadge() {
-  return (
-    <Link
-      href="/help"
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#2a4d33] bg-[#0f1a14] px-2.5 py-1 text-[11px] font-medium text-[#9bb7a5] hover:text-[#E7EFE9] transition-colors"
-      data-testid="badge-demo"
-      title="Sandbox demo. No money is charged and tickets are not valid for entry."
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-amber-400/90" />
-      Sandbox demo
-    </Link>
-  );
-}
-
 export function Layout({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { nav, signedIn, door, org } = useNav();
@@ -76,7 +62,6 @@ export function Layout({ children }: { children: ReactNode }) {
             </Link>}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <DemoBadge />
             <Link href="/help" className="hidden md:grid place-items-center w-9 h-9 rounded-md text-[#7E9A88] hover:text-[#E7EFE9] hover:bg-[#111D17]" data-testid="link-help" aria-label="Help">
               <HelpCircle className="w-[18px] h-[18px]" />
             </Link>
@@ -100,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-7xl px-8 py-10 flex items-start justify-between gap-8 text-sm text-[#7E9A88]">
           <div className="max-w-sm">
             <Logo />
-            <p className="mt-3 leading-relaxed">A demo of event and travel ticketing for Uganda. No money is charged and no ticket here admits anyone anywhere.</p>
+            <p className="mt-3 leading-relaxed">Discover events, travel and tours across Uganda.</p>
           </div>
           <div className="flex gap-12">
             <div className="flex flex-col gap-2">
@@ -172,7 +157,7 @@ export function ErrorState({ message, onRetry }: { message?: string; onRetry: ()
   return (
     <div className="vt-surface px-6 py-12 text-center flex flex-col items-center border-[#4a2420]" data-testid="state-error">
       <h3 className="text-lg font-bold">That didn't load</h3>
-      <p className="mt-2 text-sm text-[#7E9A88] max-w-sm">{message || 'The demo server did not answer. Check your connection and try again.'}</p>
+      <p className="mt-2 text-sm text-[#7E9A88] max-w-sm">{message || 'The server did not respond. Check your connection and try again.'}</p>
       <button className="vt-btn vt-ghost mt-5" onClick={onRetry} data-testid="button-retry">Try again</button>
     </div>
   );

@@ -9,7 +9,7 @@ import { EventFormSheet } from '@/components/event-form';
 import { eventDate, ugx, usePageMeta } from '@/lib/viticket';
 
 export default function Organizer() {
-  usePageMeta('Organizer', 'Demo sales summary and event management.');
+  usePageMeta('Organizer', 'Event sales summary and event management.');
   const summary = useGetOrganizerSummary(undefined, { query: { queryKey: getGetOrganizerSummaryQueryKey(), refetchInterval: 20000 } });
   const all = useListEvents();
   const [open, setOpen] = useState(false);
@@ -26,7 +26,7 @@ export default function Organizer() {
   const s = summary.data;
   const mine = (all.data ?? []).filter((e) => e.isOwned);
   const stats = s ? [
-    { l: 'Demo revenue', v: ugx(s.revenue), sub: 'Nothing charged or paid out' },
+    { l: 'Verified revenue', v: ugx(s.revenue), sub: 'From confirmed payments' },
     { l: 'Tickets sold', v: s.ticketCount.toLocaleString(), sub: `${s.checkedInCount} checked in` },
     { l: 'Your events', v: String(s.eventCount), sub: 'Live in the catalogue' },
     { l: 'Refund requests', v: String(s.refundCount), sub: s.refundCount ? 'Needs a look' : 'All quiet' },
@@ -34,7 +34,7 @@ export default function Organizer() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover only the events you created with this account. Sandbox demo: nothing is charged or paid out."
+      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover only events you created with this account. Payouts are unavailable until live MarzPay settlement is connected."
         action={<button className="vt-btn vt-primary" onClick={() => { setEditing(null); setOpen(true); }} data-testid="button-new-event"><Plus className="w-4 h-4" />New event</button>} />
 
       <div className="flex gap-2 mt-6 overflow-x-auto no-scrollbar">
@@ -63,7 +63,7 @@ export default function Organizer() {
         <section>
           <h2 className="vt-h2 mb-4">Your events</h2>
           {all.isLoading ? <div className="space-y-3"><Sk className="h-24" /><Sk className="h-24" /></div> : all.isError ? <ErrorState onRetry={() => all.refetch()} /> : mine.length === 0 ? (
-            <EmptyState icon={<CalendarPlus className="w-6 h-6" />} title="No events of your own yet" body="Seeded events belong to other organisers and are read-only. Create one to see sales roll in." action={<button className="vt-btn vt-primary" onClick={() => { setEditing(null); setOpen(true); }}>Create your first event</button>} />
+            <EmptyState icon={<CalendarPlus className="w-6 h-6" />} title="No events of your own yet" body="Create an event to start managing your own listings." action={<button className="vt-btn vt-primary" onClick={() => { setEditing(null); setOpen(true); }}>Create your first event</button>} />
           ) : (
             <div className="space-y-3">
               {mine.map((e) => {

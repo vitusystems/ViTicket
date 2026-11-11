@@ -89,7 +89,7 @@ export function TravelSummary({ travel, seats, quantity, compact = false }: { tr
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-3">
       {row('Route', `${travel.origin} to ${travel.destination}`, 'text-travel-route')}
-      {row('Operator', `${travel.operator} (demo)`, 'text-travel-operator')}
+      {row('Operator', travel.operator, 'text-travel-operator')}
       {row('Pickup', travel.pickup, 'text-travel-pickup')}
       {row('Drop-off', travel.dropoff, 'text-travel-dropoff')}
       {quantity != null && row('Passengers', String(quantity), 'text-travel-passengers')}

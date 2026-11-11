@@ -8,7 +8,7 @@ import { errMsg, usePageMeta } from '@/lib/viticket';
 import { KINDS, KIND_META, isTravel, ugDate, ugDateKey, type Kind } from '@/lib/travel';
 
 export default function Travel() {
-  usePageMeta('Travel and tours', 'Book demo seats on scheduled buses, shared taxis and guided tours across Uganda.', '/images/travel-bus.webp');
+  usePageMeta('Travel and tours', 'Browse scheduled buses, shared taxis and guided tours across Uganda.', '/images/travel-bus.webp');
   const [kind, setKind] = useState<Kind | ''>('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -49,7 +49,7 @@ export default function Travel() {
         <div className="relative mx-auto max-w-6xl px-4 md:px-8 pt-12 md:pt-20 pb-8">
           <div className="vt-eyebrow mb-3 vt-rise">Going places</div>
           <h1 className="vt-h1 max-w-3xl vt-rise" style={{ animationDelay: '60ms' }}>The road out of town, in the same wallet.</h1>
-          <p className="mt-4 text-[#B9CCBF] max-w-xl vt-rise" style={{ animationDelay: '120ms' }}>Scheduled coaches, per-seat shared taxis and guided day tours. Times shown in Uganda time (EAT). All operators here are fictional demo examples.</p>
+          <p className="mt-4 text-[#B9CCBF] max-w-xl vt-rise" style={{ animationDelay: '120ms' }}>Browse coach departures, shared taxi seats and guided day tours. Departure times are shown in East Africa Time.</p>
 
           <div className="mt-8 vt-surface p-3 md:p-4 vt-rise bg-[#111D17]/90 backdrop-blur" style={{ animationDelay: '180ms' }}>
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-3 border-b border-[#1a2b21]">
@@ -114,9 +114,9 @@ export default function Travel() {
           <ErrorState message={errMsg(q.error)} onRetry={() => q.refetch()} />
         ) : trips.length === 0 ? (
           hasFilter ? (
-            <EmptyState icon={<SearchX className="w-6 h-6" />} title="No departures match" body="Try another date or widen the route. Only the scheduled departures in this demo timetable are available." action={<button className="vt-btn vt-primary" onClick={clear} data-testid="button-empty-clear">Show all departures</button>} />
+            <EmptyState icon={<SearchX className="w-6 h-6" />} title="No departures match" body="Try another date or choose a different route." action={<button className="vt-btn vt-primary" onClick={clear} data-testid="button-empty-clear">Show all departures</button>} />
           ) : (
-            <EmptyState icon={<MapPinned className="w-6 h-6" />} title="No trips scheduled yet" body="The demo timetable is empty right now. Check back shortly." />
+            <EmptyState icon={<MapPinned className="w-6 h-6" />} title="No trips scheduled yet" body="There are no travel departures listed right now. Please check back later." />
           )
         ) : (
           <div className="space-y-3">{trips.map((t, i) => <TripCard key={t.id} trip={t} index={i} />)}</div>

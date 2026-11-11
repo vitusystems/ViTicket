@@ -20,7 +20,7 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
 router.post("/organizer/payouts/request", async (req, res): Promise<void> => {
   RequestOrganizerPayoutBody.parse(req.body);
   // Fail closed: current MarzPay credentials have not passed provider access checks,
-  // and sandbox/demo sales are never eligible for organizer payouts.
+  // Only verified payments are eligible for organizer payouts.
   return fail(503, unavailableMessage);
 });
 

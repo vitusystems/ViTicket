@@ -24,9 +24,10 @@ export function SaveButton({ id, className = '' }: { id: string; className?: str
 }
 
 export function EventImage({ src, alt, className = '' }: { src?: string; alt: string; className?: string }) {
+  const imageSrc = src && !src.endsWith('/hero-festival.webp') ? src : FALLBACK_IMAGE;
   return (
     <img
-      src={src || FALLBACK_IMAGE}
+      src={imageSrc}
       alt={alt}
       loading="lazy"
       onError={(e) => {

@@ -17,7 +17,7 @@ const CAT_ICON: Record<string, typeof Music> = {
 };
 
 export default function Home() {
-  usePageMeta('Find your next unforgettable night', 'Festivals on the Nile, jazz in the gardens, derbies under the lights. Discover what is on across Uganda.');
+  usePageMeta('Discover events across Uganda', 'Find events, travel and tours across Uganda with viticket.');
   const discovery = useGetDiscovery();
   const events = useListEvents(undefined, { query: { refetchInterval: finitePoll(30000), queryKey: ['/api/events'] } });
 
@@ -45,7 +45,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-7xl w-full px-4 md:px-8 pb-12 md:pb-20">
           <div className="vt-rise flex items-center gap-2.5 mb-5">
             <span className="glow-dot" />
-            <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} nights on across Uganda` : 'Tonight in Uganda'}</span>
+            <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} event${discovery.data.eventCount === 1 ? '' : 's'} across Uganda` : 'Across Uganda'}</span>
           </div>
           <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
             Somewhere out there,<br />
@@ -97,7 +97,7 @@ export default function Home() {
               <div className="relative z-10 p-6 md:p-10 flex flex-col justify-center">
                 <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="glow-dot" />New in viticket</div>
                 <h2 className="text-3xl md:text-[2.6rem] font-extrabold tracking-[-0.035em] leading-[1.02]">Going somewhere after?<br /><span className="text-[#7E9A88]">Book the ride too.</span></h2>
-                <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Scheduled coaches, per-seat shared taxis and guided tours, with a boarding QR in the same wallet as your tickets. Demo operators only.</p>
+                <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Browse scheduled coaches, shared taxis and guided tours, with trip details alongside your event tickets.</p>
                 <span className="mt-6 vt-btn vt-primary self-start">Search departures <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" /></span>
               </div>
               <div className="grid grid-cols-3 h-40 md:h-auto">
@@ -143,7 +143,7 @@ export default function Home() {
             <div className="md:sticky md:top-28">
               <div className="vt-eyebrow mb-3">Spotlight</div>
               <h2 className="text-4xl md:text-[3.5rem] font-extrabold tracking-[-0.035em] leading-[1]">The ones people will talk about on Monday.</h2>
-              <p className="mt-5 text-[#7E9A88] max-w-md leading-relaxed">Handpicked nights from organisers across the country. Seats and spots move fast; hold yours for ten minutes while you decide.</p>
+              <p className="mt-5 text-[#7E9A88] max-w-md leading-relaxed">Browse music, theatre, sport and more from organizers around the country.</p>
             </div>
             <div className="flex flex-col divide-y divide-[#16241c] border-y border-[#16241c]">
               {discovery.data!.featured.map((e, i) => (
@@ -211,14 +211,14 @@ export default function Home() {
             <ol className="mt-5 space-y-3 text-sm text-[#B9CCBF]">
               <li className="flex gap-3"><span className="font-mono text-[#22C35D]">01</span>Choose Regular or VIP, and your exact seats for seated shows.</li>
               <li className="flex gap-3"><span className="font-mono text-[#22C35D]">02</span>We hold them for ten minutes while you fill in your details.</li>
-              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">03</span>Confirm the demo booking and your QR tickets appear instantly.</li>
+              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">03</span>Your ticket is issued after payment is verified.</li>
             </ol>
           </div>
           <div className="relative overflow-hidden rounded-xl border border-[#2a4d33] bg-[#1E3A24] p-7 md:p-9">
             <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#22C35D]/20 blur-3xl" />
             <ScanLine className="relative w-6 h-6 text-[#22C35D]" />
             <h3 className="relative mt-5 text-2xl font-bold tracking-tight">Running the night instead?</h3>
-            <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">List an event, watch sales, export the guest list and scan people in at the door. All from one signed-in account, in sandbox mode.</p>
+            <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">Create events, manage orders, export guest lists and assign your door team from one account.</p>
             <div className="relative mt-6 flex flex-wrap gap-2">
               <Link href="/organizer" className="vt-btn vt-primary" data-testid="link-organizer-cta">Open organizer</Link>
               <Link href="/check-in" className="vt-btn vt-ghost" data-testid="link-checkin-cta">Door check-in</Link>

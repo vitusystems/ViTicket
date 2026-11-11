@@ -43,7 +43,7 @@ export function Protected({ need, children }: { need: Need; children: ReactNode 
   if (!signedIn) {
     return (
       <div className="mx-auto max-w-xl px-4 pt-14">
-        <EmptyState icon={<LogIn className="w-6 h-6" />} title="Sign in to continue" body="Bookings, tickets and organizer tools belong to an account. Signing in is free; this sandbox demo never charges anything."
+        <EmptyState icon={<LogIn className="w-6 h-6" />} title="Sign in to continue" body="Tickets, saved events and organizer tools are linked to your account."
           action={<div className="flex gap-2 justify-center"><Link href="/sign-in" className="vt-btn vt-primary" data-testid="link-gate-sign-in">Sign in</Link><Link href="/sign-up" className="vt-btn vt-ghost" data-testid="link-gate-sign-up">Create account</Link></div>} />
       </div>
     );

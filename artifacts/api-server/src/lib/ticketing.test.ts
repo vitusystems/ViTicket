@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, seedEvents } from "./ticketing";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder } from "./ticketing";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -11,6 +11,7 @@ const buyers = Array.from({ length: 12 }, (_, i) => `${prefix}_${i}`);
 const staff = `${prefix}_staff`;
 const users = [organizer, otherOrganizer, staff, ...buyers];
 const ids: string[] = [];
+const legacyEventId = `legacy_${randomUUID()}`;
 const future = new Date(Date.now() + 7 * 86400000).toISOString();
 const input: Parameters<typeof saveEvent>[1] = { title: "Authorization test", description: "Isolated regression fixture", category: "Music", city: "Kampala", venue: "Test venue", startsAt: future, price: 1000, vipPrice: 2000, capacity: 2, seated: false };
 const rejected = async (fn: () => Promise<unknown>, status: number) => assert.rejects(fn, (e: unknown) => (e as { status: number }).status === status);
@@ -29,6 +30,8 @@ try {
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
   await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "buyer@example.com", phone: "" }, testIdentity), 404);
   const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" }, testIdentity);
+  assert.equal((await getOrders(wins[0].owner)).some(order => order.id === confirmed.id), false, "Unpaid legacy confirmations must not appear as tickets.");
+  await pool.query("UPDATE viticket_orders SET data=data || $1::jsonb WHERE id=$2", [JSON.stringify({ marzpay: { state: "paid", transactionId: `test-${confirmed.id}` } }), confirmed.id]);
   assert.equal((await getOrders(wins[0].owner))[0].tickets[0].id, confirmed.tickets[0].id, "Same account recovers its ticket without a browser cookie.");
   assert.equal(confirmed.tickets[0].identityVerified, true, "Issued tickets are linked to an account with a verified email.");
   assert.equal((await getOrganizerOrders(organizer)).length, 2);
@@ -59,31 +62,24 @@ try {
   const held = seats.find(r => r.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof reserve>>>;
   const seatOwner = buyers[seats.indexOf(held)];
   await rejected(() => mutateOrder(otherOrganizer, held.value.id, () => {}), 404);
-  await seedEvents();
+  const legacyData = { ...input, id: legacyEventId, image: "", featured: false, organizer: "Old listing" };
+  await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,NULL,$2)", [legacyEventId, JSON.stringify(legacyData)]);
   const originalNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   const productionEvents = await getEvents(organizer);
-  assert.equal(productionEvents.some(e => e.id === "nyege-nyege"), false, "Production event listings must not show seeded demo inventory.");
+  assert.equal(productionEvents.some(e => e.id === legacyEventId), false, "Legacy ownerless inventory must not appear in production listings.");
   assert.equal(productionEvents.some(e => e.id === event.id), true, "Production listings must retain real organizer-owned events.");
   if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = originalNodeEnv;
-  const demoHold = await reserve(organizer, { eventId: "nyege-nyege", tier: "Regular", quantity: 1 });
-  const demoOrder = await complete(organizer, demoHold.id, { name: "Seeded demo buyer", email: "demo@example.com", phone: "" }, namedTestIdentity("demo@example.com", "Demo buyer"));
-  const demoScan = { eventId: "nyege-nyege", gate: "Demo self-check", code: demoOrder.tickets[0].code };
-  assert.equal((await getEvents(organizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, "Demo self-check");
-  assert.equal((await getEvents(otherOrganizer)).find(e => e.id === "nyege-nyege")?.demoScanGate, null);
-  await rejected(() => checkIn(otherOrganizer, demoScan), 404);
-  await rejected(() => checkIn(buyers[0], demoScan), 403);
-  await rejected(() => checkIn(organizer, { ...demoScan, gate: "Main gate" }), 403);
-  await rejected(() => saveEvent(organizer, input, "nyege-nyege"), 404);
-  assert.equal((await checkIn(organizer, demoScan)).checkedIn, true, "A buyer can complete the seeded book-to-door demo after organizer enrollment.");
-  await rejected(() => checkIn(organizer, demoScan), 409);
-  // The exception is not extended to arbitrary public or owned events.
-  await rejected(() => checkIn(otherOrganizer, { ...scan, gate: "Demo self-check" }), 403);
-  process.stdout.write("PASS: account and event isolation, production demo-inventory exclusion, signed offline lists, duplicate check-in protection, capacity/seat locks, expiry, gate revocation, and ticket identity.\n");
+  assert.equal((await getEvents(organizer)).some(e => e.id === legacyEventId), false, "Legacy ownerless inventory stays hidden in every environment.");
+  await rejected(() => reserve(organizer, { eventId: legacyEventId, tier: "Regular", quantity: 1 }), 404);
+  await rejected(() => checkIn(organizer, { eventId: legacyEventId, gate: "Main gate", code: "old-code" }), 404);
+  await rejected(() => saveEvent(organizer, input, legacyEventId), 404);
+  process.stdout.write("PASS: account and event isolation, legacy inventory exclusion, payment-verified ticket visibility, signed offline lists, duplicate check-in protection, capacity/seat locks, expiry, gate revocation, and ticket identity.\n");
 } finally {
   await pool.query("DELETE FROM viticket_gate_assignments WHERE event_id=ANY($1::text[])", [ids]);
   await pool.query("DELETE FROM viticket_orders WHERE owner=ANY($1::text[])", [users]);
+  await pool.query("DELETE FROM viticket_events WHERE id=$1", [legacyEventId]);
   await pool.query("DELETE FROM viticket_events WHERE owner=ANY($1::text[])", [users]);
   await pool.query("DELETE FROM viticket_accounts WHERE id=ANY($1::text[])", [users]);
   await pool.end();

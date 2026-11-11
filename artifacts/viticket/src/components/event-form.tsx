@@ -77,7 +77,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
       <SheetContent side="right" className="w-full sm:max-w-xl bg-[#0e1813] border-[#1a2b21] overflow-y-auto p-0">
         <SheetHeader className="p-6 pb-2 text-left">
           <SheetTitle className="text-2xl font-extrabold tracking-tight">{event ? 'Edit event' : 'New event'}</SheetTitle>
-          <SheetDescription className="text-[#7E9A88]">{event ? 'Title, date, venue and seating lock once people have booked.' : 'It goes live in the demo catalogue straight away.'}</SheetDescription>
+          <SheetDescription className="text-[#7E9A88]">{event ? 'Title, date, venue and seating lock once people have booked.' : 'Your event will appear in listings after you save it.'}</SheetDescription>
         </SheetHeader>
         <form onSubmit={submit} className="p-6 pt-4 space-y-5" noValidate>
           <div><label className="vt-label">Title</label><input className="vt-input" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Kadongo Kamu Sundays" data-testid="input-event-title" /><E k="title" /></div>

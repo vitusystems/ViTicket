@@ -29,7 +29,6 @@ export default function CheckIn() {
   const [orgGate, setOrgGate] = useState('Main gate');
   const stations = [
     ...own.map((e) => ({ key: `own:${e.id}`, eventId: e.id, title: e.title, gate: null as string | null })),
-    ...(events.data ?? []).filter((e) => e.demoScanGate).map((e) => ({ key: `demo:${e.id}`, eventId: e.id, title: `${e.title} — your demo tickets only`, gate: e.demoScanGate as string | null })),
     ...staff.map((g) => ({ key: `as:${g.id}`, eventId: g.eventId, title: g.eventTitle, gate: g.gate as string | null })),
   ];
   const station = stations.find((x) => x.key === stationKey) ?? stations[0];
@@ -220,9 +219,6 @@ export default function CheckIn() {
           </div>
         )}
       </div>
-      {station?.key.startsWith('demo:') && (
-        <p className="mt-3 text-sm text-[#9bb7a5]">Example-event self-check: only demo tickets booked by your account are accepted. This does not grant access to other buyers or permission to manage this event.</p>
-      )}
 
       <div className="grid md:grid-cols-2 gap-6 mt-6">
         <div className="space-y-4">

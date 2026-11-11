@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, Clock, MapPin, Minus, Plus, Tag, Armchair, Users, Check, Pencil } from 'lucide-react';
-import { useGetEvent, getGetEventQueryKey, useReserveTickets } from '@workspace/api-client-react';
+import { ArrowLeft, CalendarDays, Clock, MapPin, Minus, Plus, Armchair, Users, Check, Pencil } from 'lucide-react';
+import { useGetEvent, getGetEventQueryKey, useGetPaymentConfig, useReserveTickets } from '@workspace/api-client-react';
 import { EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
 import { SEAT_COLS, SEAT_ROWS, errMsg, eventDate, eventTime, pricing, refreshAll, ugx, usePageMeta } from '@/lib/viticket';
@@ -26,10 +26,8 @@ export default function EventDetail() {
   const [tier, setTier] = useState<Tier>('Regular');
   const [qty, setQty] = useState(1);
   const [seats, setSeats] = useState<string[]>([]);
-  const [promo, setPromo] = useState('');
-  const [promoApplied, setPromoApplied] = useState('');
-  const [promoErr, setPromoErr] = useState('');
   const reserve = useReserveTickets();
+  const payment = useGetPaymentConfig();
   const { isSignedIn } = useAuth();
 
   const reserved = useMemo(() => new Set(event?.reservedSeats ?? []), [event?.reservedSeats]);
@@ -60,9 +58,9 @@ export default function EventDetail() {
   const unit = tier === 'VIP' ? event.vipPrice : event.price;
   const count = event.seated ? seats.length : qty;
   const maxQty = Math.min(8, event.remaining);
-  const p = pricing(unit, count, promoApplied);
+  const p = pricing(unit, count);
   const soldOut = event.remaining <= 0;
-  const canReserve = !soldOut && count >= 1 && count <= 8;
+  const canReserve = !soldOut && count >= 1 && count <= 8 && payment.data?.mode === 'live';
 
   const toggleSeat = (s: string) => {
     if (reserved.has(s)) return;
@@ -78,17 +76,6 @@ export default function EventDetail() {
     });
   };
 
-  const applyPromo = () => {
-    if (!promo.trim()) return;
-    if (promo.trim().toUpperCase() === 'VITI10') {
-      setPromoApplied('VITI10');
-      setPromoErr('');
-    } else {
-      setPromoApplied('');
-      setPromoErr('That code is not recognised.');
-    }
-  };
-
   const submit = () => {
     if (!isSignedIn) { navigate('/sign-in'); return; }
     reserve.mutate(
@@ -98,7 +85,6 @@ export default function EventDetail() {
           tier,
           quantity: count,
           ...(event.seated ? { seats } : {}),
-          ...(promoApplied ? { promoCode: promoApplied } : {}),
         },
       },
       {
@@ -263,30 +249,18 @@ export default function EventDetail() {
               </div>
             )}
 
-            <div className="mt-5">
-              <div className="vt-label">Promo code</div>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5b7465]" />
-                  <input className="vt-input pl-9 uppercase font-mono" placeholder="VITI10" value={promo} onChange={(e) => setPromo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyPromo()} data-testid="input-promo" />
-                </div>
-                <button className="vt-btn vt-ghost" onClick={applyPromo} data-testid="button-apply-promo">Apply</button>
-              </div>
-              {promoApplied && <div className="text-xs text-[#22C35D] mt-1.5 flex items-center gap-1"><Check className="w-3 h-3" />VITI10 applied: 10% off</div>}
-              {promoErr && <div className="text-xs text-[#f0857a] mt-1.5">{promoErr}</div>}
-            </div>
-
             <div className="mt-5 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm">
               <Row l={`${count} x ${tier}`} v={ugx(p.subtotal)} />
-              {p.discount > 0 && <Row l="Promo discount" v={`- ${ugx(p.discount)}`} accent />}
               <Row l="Service fee (5%)" v={ugx(p.fee)} />
               <div className="flex justify-between pt-2 text-base font-bold"><span>Total</span><span data-testid="text-total">{ugx(p.total)}</span></div>
             </div>
 
-            <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending} onClick={submit} data-testid="button-reserve">
-              {reserve.isPending ? 'Holding your tickets...' : soldOut ? 'Sold out' : event.seated && !seats.length ? 'Select seats to continue' : 'Hold tickets for 10 minutes'}
+            <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve">
+              {payment.isLoading ? 'Checking checkout...' : payment.data?.mode !== 'live' || payment.isError ? 'Checkout unavailable' : reserve.isPending ? 'Holding your tickets...' : soldOut ? 'Sold out' : event.seated && !seats.length ? 'Select seats to continue' : 'Hold tickets for 10 minutes'}
             </button>
-            <p className="text-[11px] text-[#7E9A88] text-center mt-3 leading-relaxed">Sandbox demo. Holding is free. No money is charged at any step.</p>
+            <p className="text-[11px] text-[#7E9A88] text-center mt-3 leading-relaxed">
+              {payment.isError ? 'Payment availability could not be confirmed.' : payment.data?.mode !== 'live' ? 'Live checkout is temporarily unavailable. No payment has been taken.' : 'Tickets are issued only after payment is verified.'}
+            </p>
           </div>
         </aside>
       </div>

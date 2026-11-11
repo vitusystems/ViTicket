@@ -204,7 +204,7 @@ function ClerkProviderWithRoutes() {
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: { start: { title: 'Welcome back to viticket', subtitle: 'Sign in to book, hold your tickets and run your door' } },
-        signUp: { start: { title: 'Create your viticket account', subtitle: 'Free. Sandbox demo: nothing is ever charged' } },
+        signUp: { start: { title: 'Create your viticket account', subtitle: 'Create an account to save tickets and manage events' } },
       }}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
