@@ -819,6 +819,31 @@ export const CreateEventResponse = zod.object({
 }))
 
 
+export const createEventFlyerUploadBodyNameMax = 255;
+
+export const createEventFlyerUploadBodySizeMax = 10485760;
+
+
+
+export const CreateEventFlyerUploadBody = zod.object({
+  "name": zod.string().max(createEventFlyerUploadBodyNameMax),
+  "size": zod.number().int().min(1).max(createEventFlyerUploadBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const CreateEventFlyerUploadResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string()
+})
+
+
+export const GetEventShareImageParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetEventShareImageResponse = zod.unknown()
+
+
 export const GetEventParams = zod.object({
   "id": zod.coerce.string()
 })
@@ -972,6 +997,13 @@ export const UpdateEventResponse = zod.object({
   "itinerary": zod.array(zod.string())
 }).optional()
 }))
+
+
+export const GetEventSharePageParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetEventSharePageResponse = zod.unknown()
 
 
 export const getDiscoveryResponseFeaturedItemOneTitleMin = 3;

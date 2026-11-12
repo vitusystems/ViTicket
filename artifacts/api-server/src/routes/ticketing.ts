@@ -8,6 +8,7 @@ import {
   ListAttendeesQueryParams, ListAttendeesResponse, CheckInTicketBody, CheckInTicketResponse,
   GetPaymentConfigResponse,
   ListTravelQueryParams, ListTravelResponse, GetSiteContentResponse,
+  CreateEventFlyerUploadBody, CreateEventFlyerUploadResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { accountContext } from "../middlewares/account";
@@ -17,6 +18,8 @@ import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, cate
 import { paymentConfig } from "../lib/marzpay";
 import { ugandaDay } from "../lib/travel";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
+import { createPrivateUploadUrl } from "../lib/objectStorage";
+import { randomUUID } from "node:crypto";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -51,6 +54,18 @@ router.get("/events", async (req, res): Promise<void> => {
   if (query.category && query.category !== "All") events = events.filter(e => e.category === query.category);
   if (query.city && query.city !== "All") events = events.filter(e => e.city === query.city);
   res.json(ListEventsResponse.parse(events));
+});
+router.post("/events/flyer-upload-url", async (req, res): Promise<void> => {
+  const input = CreateEventFlyerUploadBody.parse(req.body);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(input.contentType) || input.size > 10 * 1024 * 1024) {
+    fail(400, "Upload a JPEG, PNG or WebP flyer up to 10 MB.");
+  }
+  const { uploadURL, objectPath } = await createPrivateUploadUrl("event-flyers");
+  await pool.query(
+    "INSERT INTO viticket_event_flyer_uploads(id,owner,object_path,content_type,size) VALUES($1,$2,$3,$4,$5)",
+    [randomUUID(), res.locals.owner, objectPath, input.contentType, input.size],
+  );
+  res.json(CreateEventFlyerUploadResponse.parse({ uploadURL, objectPath }));
 });
 router.get("/events/:id", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);

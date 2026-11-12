@@ -67,7 +67,16 @@ export function usePageMeta(title: string, description?: string, image?: string)
     set('name', 'twitter:title', full);
     set('property', 'og:url', window.location.href);
     if (description) { set('property', 'og:description', description); set('name', 'twitter:description', description); }
-    if (image) { const abs = new URL(image, window.location.origin).href; set('property', 'og:image', abs); set('name', 'twitter:image', abs); }
+    const abs = new URL(image || '/images/viticket-og.png', window.location.origin).href;
+    set('property', 'og:image', abs);
+    set('name', 'twitter:image', abs);
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', window.location.href);
   }, [title, description, image]);
 }
 

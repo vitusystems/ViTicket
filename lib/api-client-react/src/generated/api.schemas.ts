@@ -485,6 +485,26 @@ export interface OrganizerUpload {
   objectPath: string;
 }
 
+export type EventFlyerUploadInputContentType = typeof EventFlyerUploadInputContentType[keyof typeof EventFlyerUploadInputContentType];
+
+
+export const EventFlyerUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface EventFlyerUploadInput {
+  /** @maxLength 255 */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  size: number;
+  contentType: EventFlyerUploadInputContentType;
+}
+
 export type OrganizerPaymentAmount = typeof OrganizerPaymentAmount[keyof typeof OrganizerPaymentAmount];
 
 

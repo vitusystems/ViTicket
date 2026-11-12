@@ -32,9 +32,9 @@ function splitBucketPath(path: string) {
   return { bucket, key: parts.join("/") };
 }
 
-export async function createPrivateUploadUrl() {
+export async function createPrivateUploadUrl(folder: "organizer-kyc" | "event-flyers" = "organizer-kyc") {
   const dir = privateDir();
-  const name = `organizer-kyc/${randomUUID()}`;
+  const name = `${folder}/${randomUUID()}`;
   const fullPath = `${dir}/${name}`;
   const { bucket, key } = splitBucketPath(fullPath);
   const response = await fetch(`${SIDECAR}/object-storage/signed-object-url`, {
@@ -62,6 +62,16 @@ export async function privateFile(objectPath: string): Promise<File> {
   const file = storage.bucket(bucket).file(key);
   const [exists] = await file.exists();
   if (!exists) fail(404, "Private document not found.");
+  return file;
+}
+
+export async function eventFlyerFile(objectPath: string): Promise<File> {
+  if (!/^\/objects\/event-flyers\/[0-9a-f-]{36}$/i.test(objectPath)) fail(404, "Event image not found.");
+  const relative = objectPath.slice("/objects/".length);
+  const { bucket, key } = splitBucketPath(`${privateDir()}/${relative}`);
+  const file = storage.bucket(bucket).file(key);
+  const [exists] = await file.exists();
+  if (!exists) fail(404, "Event image not found.");
   return file;
 }
 

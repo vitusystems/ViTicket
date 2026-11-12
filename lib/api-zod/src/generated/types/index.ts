@@ -21,6 +21,8 @@ export * from './adminUnlockInput';
 export * from './checkInInput';
 export * from './discovery';
 export * from './event';
+export * from './eventFlyerUploadInput';
+export * from './eventFlyerUploadInputContentType';
 export * from './eventInput';
 export * from './eventInputCategory';
 export * from './eventTeamInput';

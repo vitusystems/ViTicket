@@ -6,11 +6,13 @@ import notificationsRouter from "./notifications";
 import payoutsRouter from "./payouts";
 import adminRouter from "./admin";
 import webhooksRouter from "./webhooks";
+import sharesRouter from "./shares";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(webhooksRouter);
+router.use(sharesRouter);
 router.use(ticketingRouter);
 router.use(adminRouter);
 router.use(offlineRouter);

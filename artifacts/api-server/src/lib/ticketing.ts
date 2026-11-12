@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import { clerkClient } from "@clerk/express";
 import { sendPush } from "./push";
 import { logger } from "./logger";
+import { eventFlyerFile } from "./objectStorage";
 import type { EventInput, ListOrdersResponse, ListAttendeesResponse, GetOfflineManifestResponse } from "@workspace/api-zod";
 import type { TravelDetails } from "@workspace/api-zod";
 type Order = ReturnType<typeof ListOrdersResponse.parse>[number];
@@ -28,6 +29,11 @@ export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
   return { ...row.data, status };
 }
+export function publicEventImage(id: string, image: string) {
+  return image.startsWith("/objects/event-flyers/")
+    ? `/api/share/events/${encodeURIComponent(id)}/image`
+    : image;
+}
 export async function getOrders(owner: string) {
   const result = await pool.query<OrderRow>("SELECT o.id,o.data,o.status,o.expires_at FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.owner=$1 AND (o.status='held' OR (NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid')) ORDER BY o.created_at DESC", [owner]);
   return result.rows.map(orderView);
@@ -42,6 +48,7 @@ export async function getEvents(owner: string | null) {
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
     return {
       ...row.data, id: row.id, isOwned: Boolean(owner && row.owner === owner),
+      image: publicEventImage(row.id, row.data.image),
       remaining: Math.max(0, row.data.capacity - active.reduce((sum, o) => sum + o.quantity, 0)),
       reservedSeats: active.flatMap(o => o.seats),
     };
@@ -57,6 +64,8 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   const eventId = id ?? randomUUID();
   let adminVisibility: EventData["visibility"] = "published";
   let adminFeatured = false;
+  let existingImage: string | undefined;
+  let savedImage = data.image;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -64,6 +73,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
     if (id) {
       const old = await client.query<EventRow>("SELECT * FROM viticket_events WHERE id=$1 AND owner=$2 FOR UPDATE", [id, owner]);
       if (!old.rows[0]) fail(404, "This event isn't owned by your account.");
+      existingImage = old.rows[0].data.image;
       adminVisibility = old.rows[0].data.visibility ?? "published";
       adminFeatured = old.rows[0].data.featured;
       const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [id]);
@@ -76,8 +86,31 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
         fail(409, "Title, date and venue cannot change after reservations. Create a new event instead.");
       }
     }
+    if (!savedImage && existingImage) savedImage = existingImage;
+    if (id && savedImage === `/api/share/events/${encodeURIComponent(id)}/image`) {
+      savedImage = existingImage;
+    }
+    if (!savedImage) savedImage = "/images/hero-festival.webp";
+    if (savedImage.startsWith("/objects/event-flyers/") && savedImage !== existingImage) {
+      const upload = await client.query<{ content_type: string; size: number }>(
+        "SELECT content_type,size FROM viticket_event_flyer_uploads WHERE owner=$1 AND object_path=$2 AND created_at>NOW()-INTERVAL '24 hours' FOR UPDATE",
+        [owner, savedImage],
+      );
+      if (!upload.rows[0]) fail(400, "Upload your event flyer from this account before saving it.");
+      const file = await eventFlyerFile(savedImage);
+      const [metadata] = await file.getMetadata();
+      const contentType = String(metadata.contentType ?? "");
+      const size = Number(metadata.size);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType) || size <= 0 || size > 10 * 1024 * 1024 ||
+        contentType !== upload.rows[0].content_type || size !== Number(upload.rows[0].size)) {
+        fail(400, "The flyer must be a JPEG, PNG or WebP image up to 10 MB.");
+      }
+      await client.query("DELETE FROM viticket_event_flyer_uploads WHERE owner=$1 AND object_path=$2", [owner, savedImage]);
+    } else if (!savedImage.startsWith("/objects/event-flyers/") && !savedImage.startsWith("/images/")) {
+      fail(400, "Choose a preset image or upload an event flyer.");
+    }
     const event: EventData = {
-      ...data, id: eventId, image: data.image?.startsWith("/images/") ? data.image : "/images/hero-festival.webp",
+      ...data, id: eventId, image: savedImage,
       featured: adminFeatured, visibility: adminVisibility, organizer: "Your events",
     };
     await client.query("INSERT INTO viticket_events(id, owner, data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data", [eventId, owner, JSON.stringify(event)]);
@@ -119,7 +152,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     const fee = Math.round((subtotal - discount) * 0.06);
     const now = new Date();
     const order: Order = {
-      id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: event.image,
+      id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: publicEventImage(event.id, event.image),
       eventDate: event.startsAt, venue: event.venue, tier: input.tier, quantity: input.quantity, seats,
       subtotal, discount, fee, total: subtotal - discount + fee, currency: "UGX", status: "held",
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 600000).toISOString(), tickets: [],

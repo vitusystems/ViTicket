@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2 } from 'lucide-react';
+import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2, Download } from 'lucide-react';
 import { useListOrders, getListOrdersQueryKey, useTransferTicket, useRequestRefund } from '@workspace/api-client-react';
 import type { Order, Ticket } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
@@ -12,6 +12,7 @@ import { duration, travelImage, ugDate, ugTime } from '@/lib/travel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { errMsg, eventDate, eventTime, refreshAll, ugx, useNow, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
+import { downloadTicketPdf } from '@/lib/ticket-pdf';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   held: { label: 'On hold', cls: 'text-amber-300 border-amber-300/30' },
@@ -26,6 +27,7 @@ export default function Tickets() {
   const [transfer, setTransfer] = useState<Ticket | null>(null);
   const [refund, setRefund] = useState<Order | null>(null);
   const now = useNow();
+  const { toast } = useToast();
 
   const list = [...(orders.data ?? [])].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const held = list.filter((o) => o.status === 'held' && new Date(o.expiresAt).getTime() > now);
@@ -105,6 +107,15 @@ export default function Tickets() {
                             </div>
                             {o.status === 'confirmed' && !t.checkedIn && (
                               <button className="vt-btn vt-ghost h-9 text-xs no-print" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>
+                            )}
+                            {o.status === 'confirmed' && (
+                              <button
+                                className="vt-btn vt-ghost h-9 text-xs no-print"
+                                onClick={() => void downloadTicketPdf(t, o).catch(() => toast({ title: 'Could not download ticket', description: 'Please try again.', variant: 'destructive' }))}
+                                data-testid={`button-download-ticket-${t.id}`}
+                              >
+                                <Download className="w-4 h-4" />PDF ticket
+                              </button>
                             )}
                           </div>
                         ))}

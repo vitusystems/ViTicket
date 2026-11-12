@@ -35,6 +35,7 @@ import type {
   CheckInInput,
   Discovery,
   Event,
+  EventFlyerUploadInput,
   EventInput,
   EventTeamInput,
   EventTeamMember,
@@ -194,6 +195,7 @@ export function useListTravel<TData = Awaited<ReturnType<typeof listTravel>>, TE
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
 export const getGetAccountUrl = () => {
 
 
@@ -282,12 +284,6 @@ export function useGetAccount<TData = Awaited<ReturnType<typeof getAccount>>, TE
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
 
 export const getCreateOrganizerApplicationUploadUrl = () => {
 
@@ -2981,6 +2977,183 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateEventMutationOptions(options), queryClient);
     }
 
+export const getCreateEventFlyerUploadUrl = () => {
+
+
+
+
+  return `/api/events/flyer-upload-url`
+}
+
+export const createEventFlyerUpload = async (eventFlyerUploadInput: EventFlyerUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<OrganizerUpload> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OrganizerUpload>(getCreateEventFlyerUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(eventFlyerUploadInput)
+  }
+);}
+
+
+
+
+
+export const getCreateEventFlyerUploadMutationKey = () => ['createEventFlyerUpload'] as const;
+
+export const getCreateEventFlyerUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEventFlyerUpload>>, TError,CreateEventFlyerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEventFlyerUpload>>, TError,CreateEventFlyerUploadMutationVariables, TContext> => {
+
+const mutationKey = getCreateEventFlyerUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEventFlyerUpload>>, CreateEventFlyerUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEventFlyerUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEventFlyerUploadMutationResult = NonNullable<Awaited<ReturnType<typeof createEventFlyerUpload>>>
+    export type CreateEventFlyerUploadMutationBody = BodyType<EventFlyerUploadInput>
+    export type CreateEventFlyerUploadMutationError = ErrorType<unknown>
+    export type CreateEventFlyerUploadMutationVariables = {data: BodyType<EventFlyerUploadInput>}
+
+    export const useCreateEventFlyerUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEventFlyerUpload>>, TError,CreateEventFlyerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEventFlyerUpload>>,
+        TError,
+        CreateEventFlyerUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEventFlyerUploadMutationOptions(options), queryClient);
+    }
+
+export const getGetEventShareImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/share/events/${id}/image`
+}
+
+export const getEventShareImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetEventShareImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEventShareImageQueryKey = (id: string,) => {
+    return [
+    `/api/share/events/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetEventShareImageQueryOptions = <TData = Awaited<ReturnType<typeof getEventShareImage>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventShareImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventShareImage>>> = ({ signal }) => getEventShareImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventShareImageQueryResult = NonNullable<Awaited<ReturnType<typeof getEventShareImage>>>
+export type GetEventShareImageQueryError = ErrorType<unknown>
+
+
+export function useGetEventShareImage<TData = Awaited<ReturnType<typeof getEventShareImage>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventShareImage>>,
+          TError,
+          Awaited<ReturnType<typeof getEventShareImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventShareImage<TData = Awaited<ReturnType<typeof getEventShareImage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventShareImage>>,
+          TError,
+          Awaited<ReturnType<typeof getEventShareImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventShareImage<TData = Awaited<ReturnType<typeof getEventShareImage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetEventShareImage<TData = Awaited<ReturnType<typeof getEventShareImage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventShareImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventShareImageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetEventUrl = (id: string,) => {
 
 
@@ -3158,6 +3331,101 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateEventMutationOptions(options), queryClient);
     }
+
+export const getGetEventSharePageUrl = (id: string,) => {
+
+
+
+
+  return `/api/share/events/${id}`
+}
+
+export const getEventSharePage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getGetEventSharePageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEventSharePageQueryKey = (id: string,) => {
+    return [
+    `/api/share/events/${id}`
+    ] as const;
+    }
+
+
+export const getGetEventSharePageQueryOptions = <TData = Awaited<ReturnType<typeof getEventSharePage>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventSharePageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventSharePage>>> = ({ signal }) => getEventSharePage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventSharePageQueryResult = NonNullable<Awaited<ReturnType<typeof getEventSharePage>>>
+export type GetEventSharePageQueryError = ErrorType<unknown>
+
+
+export function useGetEventSharePage<TData = Awaited<ReturnType<typeof getEventSharePage>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventSharePage>>,
+          TError,
+          Awaited<ReturnType<typeof getEventSharePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventSharePage<TData = Awaited<ReturnType<typeof getEventSharePage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventSharePage>>,
+          TError,
+          Awaited<ReturnType<typeof getEventSharePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventSharePage<TData = Awaited<ReturnType<typeof getEventSharePage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetEventSharePage<TData = Awaited<ReturnType<typeof getEventSharePage>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSharePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventSharePageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDiscoveryUrl = () => {
 

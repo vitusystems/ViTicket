@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
-import { useCreateEvent, useUpdateEvent, EventInputCategory } from '@workspace/api-client-react';
+import { Check, ImagePlus, Upload, X } from 'lucide-react';
+import { useCreateEvent, useCreateEventFlyerUpload, useUpdateEvent, EventInputCategory } from '@workspace/api-client-react';
 import type { Event, EventInput } from '@workspace/api-client-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
@@ -26,13 +26,25 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
   const qc = useQueryClient();
   const { toast } = useToast();
   const create = useCreateEvent();
+  const requestFlyerUpload = useCreateEventFlyerUpload();
   const update = useUpdateEvent();
   const [f, setF] = useState(blank);
   const [errs, setErrs] = useState<Record<string, string>>({});
+  const [flyerFile, setFlyerFile] = useState<File | null>(null);
+  const [flyerPreview, setFlyerPreview] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    if (!flyerFile) { setFlyerPreview(''); return; }
+    const url = URL.createObjectURL(flyerFile);
+    setFlyerPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [flyerFile]);
 
   useEffect(() => {
     if (!open) return;
     setErrs({});
+    setFlyerFile(null);
     setF(event ? {
       title: event.title, description: event.description, category: event.category, city: event.city, venue: event.venue,
       startsAt: toLocal(event.startsAt), price: String(event.price), vipPrice: String(event.vipPrice), capacity: String(event.capacity),
@@ -42,7 +54,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
 
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((p) => ({ ...p, [k]: v }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const x: Record<string, string> = {};
     if (f.title.trim().length < 3) x.title = 'At least 3 characters.';
@@ -57,9 +69,31 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     if (f.seated && cap > 80) x.capacity = 'Seated events use the A1 to H10 grid: 80 seats max.';
     setErrs(x);
     if (Object.keys(x).length) return;
+    let image = f.image;
+    if (flyerFile) {
+      try {
+        setUploading(true);
+        const upload = await requestFlyerUpload.mutateAsync({
+          data: { name: flyerFile.name, size: flyerFile.size, contentType: flyerFile.type as 'image/jpeg' | 'image/png' | 'image/webp' },
+        });
+        const response = await fetch(upload.uploadURL, {
+          method: 'PUT',
+          headers: { 'Content-Type': flyerFile.type },
+          body: flyerFile,
+        });
+        if (!response.ok) throw new Error('The flyer upload did not complete. Please try again.');
+        image = upload.objectPath;
+      } catch (err) {
+        setUploading(false);
+        toast({ title: 'Flyer upload failed', description: errMsg(err), variant: 'destructive' });
+        return;
+      } finally {
+        setUploading(false);
+      }
+    }
     const data: EventInput = {
       title: f.title.trim(), description: f.description.trim(), category: f.category, city: f.city.trim(), venue: f.venue.trim(),
-      startsAt: new Date(f.startsAt).toISOString(), price, vipPrice: vip, capacity: cap, seated: f.seated, image: f.image,
+      startsAt: new Date(f.startsAt).toISOString(), price, vipPrice: vip, capacity: cap, seated: f.seated, image,
     };
     const opts = {
       onSuccess: () => { refreshAll(qc); toast({ title: event ? 'Event updated' : 'Event published', description: data.title }); onOpenChange(false); },
@@ -69,7 +103,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     else create.mutate({ data }, opts);
   };
 
-  const pending = create.isPending || update.isPending;
+  const pending = create.isPending || update.isPending || requestFlyerUpload.isPending || uploading;
   const E = ({ k }: { k: string }) => (errs[k] ? <div className="text-xs text-[#f0857a] mt-1.5">{errs[k]}</div> : null);
 
   return (
@@ -109,10 +143,45 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
             <Switch checked={f.seated} onCheckedChange={(v) => set('seated', v)} data-testid="switch-event-seated" />
           </label>
           <div>
-            <label className="vt-label">Cover image</label>
+            <label className="vt-label">Event flyer or banner</label>
+            <p className="text-xs text-[#7E9A88] mt-1 mb-3">Upload a prepared JPEG, PNG or WebP flyer (up to 10 MB), or choose a cover below.</p>
+            <label className="flex items-center gap-3 rounded-lg border border-dashed border-[#31523b] bg-[#101d15] px-4 py-3 cursor-pointer hover:border-[#22C35D] transition-colors">
+              <span className="grid w-10 h-10 place-items-center rounded-lg bg-[#1E3A24] text-[#22C35D]"><ImagePlus className="w-5 h-5" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-[#E7EFE9]">{flyerFile ? flyerFile.name : 'Choose a flyer or banner'}</span>
+                <span className="block text-xs text-[#7E9A88] mt-0.5">{flyerFile ? `${(flyerFile.size / 1024 / 1024).toFixed(1)} MB · ready to upload` : 'Optimized for event pages and share previews'}</span>
+              </span>
+              <Upload className="w-4 h-4 text-[#22C35D]" />
+              <input
+                type="file"
+                className="sr-only"
+                accept="image/jpeg,image/png,image/webp"
+                data-testid="input-event-flyer"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  if (!file) return;
+                  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+                    toast({ title: 'Unsupported flyer', description: 'Choose a JPEG, PNG or WebP image up to 10 MB.', variant: 'destructive' });
+                    return;
+                  }
+                  setFlyerFile(file);
+                }}
+              />
+            </label>
+            {(flyerPreview || f.image) && (
+              <div className="relative mt-3 aspect-[16/9] overflow-hidden rounded-lg border border-[#213528] bg-[#0B1410]">
+                <img src={flyerPreview || f.image} alt="Event flyer preview" className="h-full w-full object-cover" />
+                {flyerFile && (
+                  <button type="button" onClick={() => { setFlyerFile(null); set('image', event?.image || PRESET_IMAGES[0].src); }} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white" aria-label="Remove uploaded flyer">
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2">
               {PRESET_IMAGES.map((img) => (
-                <button type="button" key={img.src} onClick={() => set('image', img.src)} className={`relative aspect-[4/3] rounded-md overflow-hidden border-2 transition-all ${f.image === img.src ? 'border-[#22C35D] shadow-[0_0_14px_rgba(34,195,93,.45)]' : 'border-transparent opacity-70 hover:opacity-100'}`} data-testid={`button-image-${img.label}`}>
+                <button type="button" key={img.src} onClick={() => { setFlyerFile(null); set('image', img.src); }} className={`relative aspect-[4/3] rounded-md overflow-hidden border-2 transition-all ${f.image === img.src ? 'border-[#22C35D] shadow-[0_0_14px_rgba(34,195,93,.45)]' : 'border-transparent opacity-70 hover:opacity-100'}`} data-testid={`button-image-${img.label}`}>
                   <img src={img.src} alt={img.label} className="w-full h-full object-cover" />
                   {f.image === img.src && <span className="absolute top-1 right-1 grid place-items-center w-5 h-5 rounded-full bg-[#22C35D] text-[#06110A]"><Check className="w-3 h-3" /></span>}
                 </button>

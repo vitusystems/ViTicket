@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, Clock, MapPin, Minus, Plus, Armchair, Users, Check, Pencil } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, MapPin, Minus, Plus, Armchair, Users, Check, Pencil, Share2 } from 'lucide-react';
 import { useGetEvent, getGetEventQueryKey, useGetPaymentConfig, useReserveTickets } from '@workspace/api-client-react';
 import { EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
@@ -21,7 +21,7 @@ export default function EventDetail() {
   const { data: event, isLoading, isError, error, refetch } = useGetEvent(id, {
     query: { enabled: !!id, queryKey: getGetEventQueryKey(id), refetchInterval: finitePoll(15000) },
   });
-  usePageMeta(event?.title ?? 'Event', event ? `${event.title} at ${event.venue}, ${event.city}. Tickets from ${ugx(event.price)}.` : undefined);
+  usePageMeta(event?.title ?? 'Event', event ? `${event.title} at ${event.venue}, ${event.city}. Tickets from ${ugx(event.price)}.` : undefined, event?.image);
 
   const [tier, setTier] = useState<Tier>('Regular');
   const [qty, setQty] = useState(1);
@@ -29,6 +29,26 @@ export default function EventDetail() {
   const reserve = useReserveTickets();
   const payment = useGetPaymentConfig();
   const { isSignedIn } = useAuth();
+  const shareEvent = async () => {
+    if (!event) return;
+    const url = new URL(`/api/share/events/${encodeURIComponent(event.id)}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: event.title, text: `${event.title} · ${event.venue}, ${event.city}`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast({ title: 'Event link copied', description: 'The link includes a share preview with the event flyer.' });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast({ title: 'Event link copied', description: 'The link includes a share preview with the event flyer.' });
+      } catch {
+        toast({ title: 'Could not share event', description: 'Copy the event URL from your browser and share it.', variant: 'destructive' });
+      }
+    }
+  };
 
   const reserved = useMemo(() => new Set(event?.reservedSeats ?? []), [event?.reservedSeats]);
   useEffect(() => {
@@ -110,6 +130,9 @@ export default function EventDetail() {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="flex gap-2">
+            <button onClick={shareEvent} className="h-10 px-3 inline-flex items-center gap-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-sm font-semibold hover:border-[#22C35D]/60" data-testid="button-share-event">
+              <Share2 className="w-4 h-4" /><span className="hidden sm:inline">Share event</span>
+            </button>
             {event.isOwned && (
               <Link href={`/organizer?edit=${event.id}`} className="h-10 px-4 inline-flex items-center gap-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-sm font-semibold" data-testid="link-edit-event"><Pencil className="w-4 h-4" />Edit</Link>
             )}
