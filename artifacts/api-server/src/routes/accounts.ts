@@ -98,7 +98,7 @@ router.post("/account/organizer-application", async (req, res): Promise<void> =>
   );
   const current = existing.rows[0];
   if (current?.status === "approved") fail(409, "Your organizer account is already approved.");
-  if (current?.payment_reference) fail(409, "Finish or wait for your current registration fee payment before changing documents.");
+  if (current?.payment_reference) fail(409, "Finish or wait for your current organizer activation fee payment before changing documents.");
   const id = current?.id ?? randomUUID();
   const status = current?.fee_status === "paid" ? "pending_review" : "pending_payment";
   const data = encryptKyc({
@@ -133,7 +133,7 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
   );
   const application = existing.rows[0];
   if (!application) fail(404, "Submit your organizer application documents first.");
-  if (application.fee_status === "paid") fail(409, "Your registration fee is already paid.");
+  if (application.fee_status === "paid") fail(409, "Your organizer activation fee is already paid.");
   if (application.status === "approved") fail(409, "This organizer application is already approved.");
   if (application.status === "rejected") fail(409, "Update and resubmit your application before paying the fee.");
   if (application.payment_reference) {
@@ -163,7 +163,7 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
     );
     const latest = locked.rows[0];
     if (!latest) fail(404, "Organizer application not found.");
-    if (latest.fee_status === "paid") fail(409, "Your registration fee is already paid.");
+    if (latest.fee_status === "paid") fail(409, "Your organizer activation fee is already paid.");
     if (latest.payment_reference) {
       await client.query("ROLLBACK");
       res.json({
@@ -203,7 +203,7 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
     amount: APPLICATION_FEE,
     currency: "UGX",
     status: "processing",
-    message: "Approve the UGX 50,000 request on your primary phone. Your application moves to review only after MarzPay verifies payment.",
+    message: "Approve the UGX 50,000 organizer activation fee request on your primary phone. Your application moves to review only after MarzPay verifies payment.",
     redirectUrl: null,
   });
 });

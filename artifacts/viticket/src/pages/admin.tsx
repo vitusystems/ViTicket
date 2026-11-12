@@ -131,7 +131,7 @@ export default function AdminPage() {
             <Metric label="Events" value={String(overview.data.eventCount)} icon={Globe2} note={`${overview.data.publishedEventCount} published`} />
             <Metric label="Organizers" value={String(overview.data.organizerCount)} icon={Users} note={`${overview.data.pendingApplicationCount} applications to review`} />
             <Metric label="Paid tickets" value={new Intl.NumberFormat('en-UG').format(overview.data.paidTicketCount)} icon={FileCheck2} />
-            <Metric label="Ticket revenue" value={money(overview.data.ticketRevenue)} icon={Wallet} note={`${money(overview.data.serviceFees)} service fees`} />
+            <Metric label="Ticket sales (gross)" value={money(overview.data.ticketRevenue)} icon={Wallet} note={`${money(overview.data.serviceFees)} Viticket system fees`} />
           </>}
         </section>
 
@@ -185,7 +185,7 @@ function ApplicationReview({ app, onReview, busy }: { app: import('@workspace/ap
   };
   if (app.feeStatus !== 'paid') return <article className="vt-surface p-4 md:p-5">
     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-lg">{app.applicantName}</h3><Status value={app.status} /><Status value={app.feeStatus} /></div>
-    <p className="mt-3 rounded-lg border border-[#5b5130] bg-[#2a2718] px-3 py-2.5 text-sm text-[#e4d58d]">Application details are locked until the UGX 50,000 application fee is paid. NIN, phone numbers and identity documents are hidden.</p>
+    <p className="mt-3 rounded-lg border border-[#5b5130] bg-[#2a2718] px-3 py-2.5 text-sm text-[#e4d58d]">Application details are locked until the UGX 50,000 organizer activation fee is paid to Viticket. NIN, phone numbers and identity documents are hidden.</p>
     <div className="mt-2 text-xs text-[#7E9A88]">{app.email} · Submitted {stamp(app.submittedAt)}</div>
   </article>;
   return <article className="vt-surface p-4 md:p-5">

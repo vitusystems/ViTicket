@@ -53,7 +53,7 @@ paths:
             schema: { $ref: "#/components/schemas/OrganizerApplicationInput" }
       responses:
         "201":
-          description: Organizer application submitted and awaiting the UGX 50,000 fee
+          description: Organizer application submitted and awaiting the one-time UGX 50,000 activation fee paid to Viticket
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OrganizerApplicationState" }

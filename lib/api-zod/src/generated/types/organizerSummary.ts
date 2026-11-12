@@ -10,6 +10,8 @@ import type { Order } from './order';
 
 export interface OrganizerSummary {
   revenue: number;
+  grossSales: number;
+  serviceFees: number;
   ticketCount: number;
   checkedInCount: number;
   eventCount: number;

@@ -1406,6 +1406,8 @@ export const getOrganizerSummaryResponseEventsItemOneCapacityMax = 10000;
 
 export const GetOrganizerSummaryResponse = zod.object({
   "revenue": zod.number().int(),
+  "grossSales": zod.number().int(),
+  "serviceFees": zod.number().int(),
   "ticketCount": zod.number().int(),
   "checkedInCount": zod.number().int(),
   "eventCount": zod.number().int(),

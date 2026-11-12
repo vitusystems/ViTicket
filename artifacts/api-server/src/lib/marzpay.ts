@@ -134,7 +134,7 @@ export async function assertTicketCollectionReady(phone: string) {
 export async function assertOrganizerFeeCollectionReady(phone: string) {
   if (!process.env.MARZPAY_WEBHOOK_SECRET?.trim()) fail(503, "MarzPay webhook signing is not configured.");
   const provider = providerFromUgPhone(phone);
-  if (!provider) fail(400, "Use an active Ugandan MTN or Airtel number for the application fee.");
+  if (!provider) fail(400, "Use an active Ugandan MTN or Airtel number for the organizer activation fee.");
   if (!(await liveCollectionsReady(provider))) {
     fail(503, "Live MarzPay collections are not enabled for this account and network yet. No payment was taken.");
   }

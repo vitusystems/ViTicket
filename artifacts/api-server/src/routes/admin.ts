@@ -213,7 +213,7 @@ router.post("/admin/organizer-applications/:id/review", async (req, res): Promis
     if (!row) fail(404, "Organizer application not found.");
     if (row.status === "approved") fail(409, "This organizer application is already approved.");
     if (input.status === "approved" && row.fee_status !== "paid") {
-      fail(409, "The UGX 50,000 registration fee must be verified before approval.");
+      fail(409, "The UGX 50,000 organizer activation fee must be verified before approval.");
     }
     await client.query(
       "UPDATE viticket_organizer_applications SET status=$1,admin_note=$2,updated_at=NOW() WHERE id=$3",

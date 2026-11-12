@@ -31,7 +31,8 @@ type TransactionalOrderEffect = (client: EffectClient, order: Order) => Promise<
 export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
   const data = { ...row.data };
-  if (row.status === "held" && !["initiating", "processing", "paid"].includes(data.marzpay?.state ?? "")) {
+  const paymentState = (data as Order & { marzpay?: { state?: string } }).marzpay?.state ?? "";
+  if (row.status === "held" && !["initiating", "processing", "paid"].includes(paymentState)) {
     const subtotal = Math.max(0, Number(data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(data.discount) || 0));
     const buyerTotal = subtotal - discount;

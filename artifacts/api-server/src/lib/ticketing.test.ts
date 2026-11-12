@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder } from "./ticketing";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView } from "./ticketing";
 import { decryptKyc, encryptKyc } from "./kyc";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
@@ -37,6 +37,13 @@ try {
   assert.equal(wins[0].order.fee, 60, "Viticket must retain six percent of the ticket sale.");
   assert.equal(wins[0].order.total, 1000, "The system fee must not be added to the buyer's listed ticket price.");
   assert.equal(wins[0].order.total - wins[0].order.fee, 940, "The organizer must receive the remaining 94 percent.");
+  const oldUnpaidHold = orderView({
+    id: "legacy-fee-hold",
+    data: { ...wins[0].order, total: 1060 },
+    status: "held",
+    expires_at: new Date(Date.now() + 60_000),
+  });
+  assert.equal(oldUnpaidHold.total, 1000, "Unpaid holds from the previous fee model must show the listed price.");
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
   await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "buyer@example.com", phone: "" }, testIdentity), 404);
   const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" }, testIdentity);
