@@ -30,7 +30,12 @@ app.use(
   }),
 );
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-app.use(express.json({ limit: "64kb" }));
+app.use(express.json({
+  limit: "64kb",
+  verify: (req, _res, buffer) => {
+    (req as express.Request & { rawBody?: string }).rawBody = buffer.toString("utf8");
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 app.use(clerkMiddleware(req => ({
   publishableKey: publishableKeyFromHost(getClerkProxyHost(req) ?? "", process.env.CLERK_PUBLISHABLE_KEY),

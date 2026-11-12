@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { Compass, Heart, Ticket, LayoutDashboard, ScanLine, Search, HelpCircle, Bus, UserRound } from 'lucide-react';
+import { Compass, Heart, Ticket, LayoutDashboard, ScanLine, Search, HelpCircle, Bus, UserRound, ShieldCheck } from 'lucide-react';
 import { useAccountState, allows } from '@/lib/auth';
 
 const NAV = [
@@ -10,12 +10,13 @@ const NAV = [
   { href: '/saved', label: 'Saved', icon: Heart },
   { href: '/tickets', label: 'Tickets', icon: Ticket },
   { href: '/organizer', label: 'Organize', icon: LayoutDashboard },
+  { href: '/admin', label: 'Admin', icon: ShieldCheck },
 ];
 
 function useNav() {
   const { signedIn, account } = useAccountState();
   const a = account.data;
-  const nav = NAV.filter((n) => (n.href === '/tickets' ? signedIn : n.href === '/organizer' ? allows(a, 'organizer') : true));
+  const nav = NAV.filter((n) => (n.href === '/tickets' ? signedIn : n.href === '/organizer' ? allows(a, 'organizer') : n.href === '/admin' ? a?.isAdmin === true : true));
   if (signedIn && a && !allows(a, 'organizer')) nav.push({ href: '/account', label: 'Organize', icon: LayoutDashboard });
   return { nav, signedIn, door: allows(a, 'door'), org: allows(a, 'organizer') };
 }

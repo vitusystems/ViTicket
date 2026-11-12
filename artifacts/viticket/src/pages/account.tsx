@@ -1,13 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
-import { CalendarPlus, LogOut, ScanLine, ShieldCheck, Ticket } from 'lucide-react';
-import { useBecomeOrganizer, getGetAccountQueryKey, getListEventsQueryKey } from '@workspace/api-client-react';
+import { CalendarPlus, CheckCircle2, Clock3, FileImage, LogOut, ScanLine, ShieldCheck, Ticket, UploadCloud, WalletCards } from 'lucide-react';
+import { useCreateOrganizerApplicationUpload, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, getGetAccountQueryKey } from '@workspace/api-client-react';
+import type { OrganizerApplicationInput } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { useAccountState } from '@/lib/auth';
 import { errMsg, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 import { PushSettings } from '@/components/push-settings';
+import { useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { Form } from '@/components/ui/form';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -18,18 +22,10 @@ export default function AccountPage() {
   const { signOut } = useClerk();
   const qc = useQueryClient();
   const { toast } = useToast();
-  const become = useBecomeOrganizer({
-    mutation: {
-      onSuccess: (a) => {
-        qc.setQueriesData({ queryKey: getGetAccountQueryKey() }, a);
-        qc.invalidateQueries({ queryKey: getListEventsQueryKey() });
-        toast({ title: 'Organizer tools on', description: 'You can now create and manage your own events.' });
-      },
-      onError: (e) => toast({ title: 'Could not switch on organizer tools', description: errMsg(e), variant: 'destructive' }),
-    },
-  });
-  const a = account.data!;
+  const a = account.data;
   const email = user?.primaryEmailAddress?.emailAddress;
+
+  if (!a) return <div className="mx-auto max-w-4xl px-4 md:px-8 pt-12"><div className="vt-surface p-8 animate-pulse"><div className="h-7 w-48 rounded bg-[#1a2b21]" /><div className="h-24 mt-6 rounded bg-[#1a2b21]" /></div></div>;
 
   return (
     <div className="mx-auto max-w-4xl px-4 md:px-8 pt-8 md:pt-14">
@@ -52,10 +48,8 @@ export default function AccountPage() {
             </>
           ) : (
             <>
-              <p className="text-sm text-[#7E9A88] mt-3 leading-relaxed">Running a show? Switch on organizer tools to list events of your own. This only covers events you create. It gives no access to other organizers' events, guests or sales.</p>
-              <button className="vt-btn vt-primary mt-5" disabled={become.isPending} onClick={() => become.mutate()} data-testid="button-become-organizer">
-                <ShieldCheck className="w-4 h-4" />{become.isPending ? 'Switching on...' : 'Switch on organizer tools'}
-              </button>
+              <p className="text-sm text-[#7E9A88] mt-3 leading-relaxed">Apply to organize on Viticket. We verify your Ugandan identity and contact details before enabling event tools.</p>
+              <OrganizerApplication account={a} email={email ?? ''} />
             </>
           )}
         </section>
@@ -95,4 +89,125 @@ export default function AccountPage() {
       <PushSettings />
     </div>
   );
+}
+
+function OrganizerApplication({ account, email }: { account: NonNullable<ReturnType<typeof useAccountState>['account']['data']>; email: string }) {
+  const qc = useQueryClient();
+  const form = useForm<OrganizerApplicationInput>({
+    defaultValues: { nin: '', phonePrimary: '', phoneSecondary: '', idFrontPath: '', idBackPath: '', organizerPhotoPath: '' },
+  });
+  const upload = useCreateOrganizerApplicationUpload();
+  const submit = useSubmitOrganizerApplication();
+  const startPayment = useStartOrganizerApplicationPayment();
+  const [files, setFiles] = useState<{ idFront?: File; idBack?: File; organizerPhoto?: File }>({});
+  const [failure, setFailure] = useState('');
+  const [paymentMessage, setPaymentMessage] = useState('');
+  const app = account.organizerApplication;
+  const busy = upload.isPending || submit.isPending;
+  useEffect(() => {
+    if (!paymentMessage || app?.feeStatus === 'paid' || app?.status !== 'pending_payment') return;
+    const timer = window.setInterval(() => { void qc.invalidateQueries({ queryKey: getGetAccountQueryKey() }); }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [app?.feeStatus, app?.status, paymentMessage, qc]);
+  const normPhone = (value: string) => value.replace(/[^\d]/g, '').replace(/^0/, '256');
+  const validUgPhone = (value: string) => /^(?:\+?256|0)(?:7[0-9]|3[0-9])\d{7}$/.test(value.replace(/[\s()-]/g, ''));
+  const onFile = (key: 'idFront' | 'idBack' | 'organizerPhoto', file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFailure('Choose a JPG, PNG or WebP image for each document.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFailure('Each image must be 5 MB or smaller.');
+      return;
+    }
+    setFailure('');
+    setFiles((previous) => ({ ...previous, [key]: file }));
+  };
+  const uploadFile = async (file: File) => {
+    const response = await upload.mutateAsync({ data: { name: file.name, size: file.size, contentType: file.type as 'image/jpeg' | 'image/png' | 'image/webp' } });
+    const result = await fetch(response.uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    if (!result.ok) throw new Error(`Image upload failed (${result.status}). Please try again.`);
+    return response.objectPath;
+  };
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFailure('');
+    setPaymentMessage('');
+    const primary = normPhone(values.phonePrimary);
+    const secondary = normPhone(values.phoneSecondary);
+    if (!validUgPhone(values.phonePrimary) || !validUgPhone(values.phoneSecondary)) {
+      setFailure('Enter two active Ugandan mobile numbers, including the 0 or +256 country prefix.');
+      return;
+    }
+    if (primary === secondary) {
+      setFailure('Your primary and secondary phone numbers must be different.');
+      return;
+    }
+    if (!files.idFront || !files.idBack || !files.organizerPhoto) {
+      setFailure('Upload the front and back of your national ID and a clear organizer photo.');
+      return;
+    }
+    try {
+      const [idFrontPath, idBackPath, organizerPhotoPath] = await Promise.all([
+        uploadFile(files.idFront), uploadFile(files.idBack), uploadFile(files.organizerPhoto),
+      ]);
+      const created = await submit.mutateAsync({ data: {
+        nin: values.nin.trim().toUpperCase(), phonePrimary: values.phonePrimary.trim(),
+        phoneSecondary: values.phoneSecondary.trim(), idFrontPath, idBackPath, organizerPhotoPath,
+      } });
+      qc.setQueryData(getGetAccountQueryKey(), (old: typeof account | undefined) => old ? { ...old, organizerApplication: created } : old);
+      await qc.invalidateQueries({ queryKey: getGetAccountQueryKey() });
+    } catch (error) { setFailure(errMsg(error)); }
+  });
+  const requestFee = async () => {
+    setFailure('');
+    setPaymentMessage('');
+    try {
+      const response = await startPayment.mutateAsync();
+      setPaymentMessage(response.message);
+      if (response.redirectUrl) window.location.assign(response.redirectUrl);
+      if (response.status === 'processing') {
+        await qc.invalidateQueries({ queryKey: getGetAccountQueryKey() });
+      }
+    } catch (error) { setFailure(errMsg(error)); }
+  };
+
+  if (app && app.status !== 'rejected') return <div className="mt-5 rounded-xl border border-[#31523b] bg-[#0d1912] p-4 md:p-5">
+    <div className="flex items-start gap-3"><div className="w-9 h-9 shrink-0 rounded-lg bg-[#1e3a24] grid place-items-center text-[#22C35D]">{app.status === 'approved' ? <CheckCircle2 className="w-5 h-5" /> : <Clock3 className="w-5 h-5" />}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">Application status</h3><span className="vt-chip capitalize">{app.status.replace('_', ' ')}</span></div>
+      <p className="text-xs text-[#9ab1a0] mt-1">Submitted {new Date(app.submittedAt).toLocaleDateString('en-UG', { dateStyle: 'long' })} · Review fee {new Intl.NumberFormat('en-UG').format(app.feeAmount)} UGX · fee {app.feeStatus}</p>
+      {app.adminNote && <p className="mt-3 text-sm text-[#d4e3d8] border-l-2 border-[#52735e] pl-3">{app.adminNote}</p>}
+      {app.status === 'pending_payment' && <div className="mt-4 border-t border-[#1a2b21] pt-4"><div className="flex gap-2 text-sm"><WalletCards className="w-4 h-4 text-[#22C35D] mt-0.5 shrink-0" /><p className="text-[#c7d6cb]">One-time organizer application fee <strong className="text-[#e7efe9]">UGX 50,000</strong>. This is separate from the buyer ticket service fee of 6%.</p></div><button type="button" onClick={() => void requestFee()} disabled={startPayment.isPending} className="vt-btn vt-primary mt-4">{startPayment.isPending ? 'Requesting payment…' : 'Request application fee payment'}</button>{paymentMessage && <p role="status" className="text-xs text-[#a9c2af] mt-3">{paymentMessage}</p>}{failure && <p role="alert" className="text-xs text-[#f0a89c] mt-3">{failure}</p>}</div>}
+      {app.status === 'pending_review' && <p className="mt-4 text-sm text-[#c7d6cb] border-t border-[#1a2b21] pt-4">Your application is in review. We will update this status when the verification is complete.</p>}
+      {app.status === 'approved' && <Link href="/organizer" className="vt-btn vt-primary mt-4"><CalendarPlus className="w-4 h-4" />Open organizer tools</Link>}
+    </div></div>
+  </div>;
+
+  return <div className="mt-5 rounded-xl border border-[#294332] bg-[#0d1912] p-4 md:p-5">
+    <div className="flex items-start justify-between gap-4"><div><div className="vt-eyebrow">Organizer application</div><h3 className="font-bold mt-1">Verify your identity</h3><p className="text-xs text-[#7E9A88] mt-1">All fields are required. Details are reviewed before organizer access is enabled.</p></div><span className="hidden sm:grid w-10 h-10 rounded-lg bg-[#1e3a24] place-items-center text-[#22C35D]"><ShieldCheck className="w-5 h-5" /></span></div>
+    {app?.status === 'rejected' && <div className="mt-4 rounded-lg border border-[#674039] bg-[#2b1c19] p-3" role="status"><div className="text-sm font-semibold text-[#f0b2a6]">Changes requested — resubmit your application</div><p className="text-xs leading-relaxed text-[#d3b4ae] mt-1">{app.adminNote || 'Your previous application was not approved. Review your details and submit a corrected application.'}</p></div>}
+    <div className="mt-4 rounded-lg border border-[#64542b] bg-[#282316] p-3 text-sm text-[#e8d89c]"><strong>UGX 50,000 one-time application fee.</strong> Buyer ticket service fee is 6%. Submit your details first; request the fee in a separate step after submission.</div>
+    <div className="mt-3 rounded-lg border border-[#294332] bg-[#111d17] px-3 py-2.5 text-xs leading-relaxed text-[#a9bdb0]">Privacy: your NIN and phone numbers are encrypted. National ID images are stored privately and can only be viewed by authorized Viticket administrators.</div>
+    <Form {...form}><form onSubmit={onSubmit} className="mt-5 space-y-4">
+      <div><label htmlFor="organizer-nin" className="vt-label">National Identification Number (NIN)</label><input id="organizer-nin" className="vt-input uppercase" maxLength={20} required {...form.register('nin', { required: true, minLength: 10, maxLength: 20 })} placeholder="Enter your NIN" /></div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div><label htmlFor="phone-primary" className="vt-label">Primary Ugandan phone</label><input id="phone-primary" className="vt-input" type="tel" required {...form.register('phonePrimary', { required: true })} placeholder="+256 7XX XXX XXX" /></div>
+        <div><label htmlFor="phone-secondary" className="vt-label">Second active phone</label><input id="phone-secondary" className="vt-input" type="tel" required {...form.register('phoneSecondary', { required: true })} placeholder="07XX XXX XXX" /></div>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <FilePicker id="id-front" title="National ID · front" file={files.idFront} onChange={(file) => onFile('idFront', file)} />
+        <FilePicker id="id-back" title="National ID · back" file={files.idBack} onChange={(file) => onFile('idBack', file)} />
+        <FilePicker id="organizer-photo" title="Organizer photo" file={files.organizerPhoto} onChange={(file) => onFile('organizerPhoto', file)} />
+      </div>
+      {failure && <p role="alert" className="text-sm text-[#f0a89c]">{failure}</p>}
+      <button type="submit" className="vt-btn vt-primary w-full sm:w-auto" disabled={busy}><UploadCloud className="w-4 h-4" />{busy ? 'Uploading and submitting…' : 'Submit for review'}</button>
+      {email && <p className="text-[11px] text-[#7E9A88]">Application updates will be associated with {email}.</p>}
+    </form></Form>
+  </div>;
+}
+
+function FilePicker({ id, title, file, onChange }: { id: string; title: string; file?: File; onChange: (file?: File) => void }) {
+  return <div><label htmlFor={id} className="vt-label">{title}</label><label htmlFor={id} className="flex min-h-[92px] cursor-pointer items-center gap-3 rounded-lg border border-dashed border-[#31523b] bg-[#111d17] px-3 py-3 hover:border-[#22C35D]/70 transition-colors">
+    <span className="grid w-9 h-9 shrink-0 place-items-center rounded-md bg-[#1e3a24] text-[#22C35D]">{file ? <CheckCircle2 className="w-4 h-4" /> : <FileImage className="w-4 h-4" />}</span>
+    <span className="min-w-0"><span className="block text-xs font-semibold truncate">{file ? file.name : 'Choose image'}</span><span className="block text-[10px] text-[#7E9A88] mt-1">JPG, PNG or WebP · up to 5 MB</span></span>
+  </label><input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => onChange(event.currentTarget.files?.[0])} /></div>;
 }

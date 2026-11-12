@@ -29,6 +29,182 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
+  /account/organizer-application/upload-url:
+    post:
+      operationId: createOrganizerApplicationUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerUploadInput" }
+      responses:
+        "200":
+          description: Private upload URL for one KYC image
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerUpload" }
+  /account/organizer-application:
+    post:
+      operationId: submitOrganizerApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerApplicationInput" }
+      responses:
+        "201":
+          description: Organizer application submitted and awaiting the UGX 50,000 fee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerApplicationState" }
+        "200":
+          description: Existing application updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerApplicationState" }
+  /account/organizer-application/payment:
+    post:
+      operationId: startOrganizerApplicationPayment
+      responses:
+        "200":
+          description: MarzPay payment request created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerPayment" }
+        "503":
+          description: Live MarzPay collection is not available
+  /admin/session:
+    get:
+      operationId: getAdminSession
+      responses:
+        "200":
+          description: Admin access and password lock status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSession" }
+  /admin/unlock:
+    post:
+      operationId: unlockAdminDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminUnlockInput" }
+      responses:
+        "200":
+          description: Admin dashboard unlocked for a short session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSession" }
+  /admin/lock:
+    post:
+      operationId: lockAdminDashboard
+      responses:
+        "204":
+          description: Admin dashboard locked
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      responses:
+        "200":
+          description: Platform-wide events, organizers, applications and paid sales
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOverview" }
+  /admin/site-content:
+    get:
+      operationId: getAdminSiteContent
+      responses:
+        "200":
+          description: Editable viticket website copy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteContent" }
+    put:
+      operationId: updateAdminSiteContent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteContentInput" }
+      responses:
+        "200":
+          description: Website copy saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteContent" }
+  /site-content:
+    get:
+      operationId: getSiteContent
+      responses:
+        "200":
+          description: Public viticket website copy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteContent" }
+  /admin/events:
+    get:
+      operationId: listAdminEvents
+      responses:
+        "200":
+          description: Platform-wide event listings
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminEvent" } }
+  /admin/events/{id}:
+    patch:
+      operationId: updateAdminEvent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminEventUpdate" }
+      responses:
+        "200":
+          description: Event visibility and feature status updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEvent" }
+  /admin/organizer-applications:
+    get:
+      operationId: listAdminOrganizerApplications
+      responses:
+        "200":
+          description: Organizer applications ready for review
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminOrganizerApplication" } }
+  /admin/organizer-applications/{id}/documents/{kind}:
+    get:
+      operationId: getAdminOrganizerDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [idFront, idBack, organizerPhoto] } }
+      responses:
+        "200":
+          description: Private KYC image, only available to an unlocked platform admin
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+  /admin/organizer-applications/{id}/review:
+    post:
+      operationId: reviewAdminOrganizerApplication
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerApplicationReview" }
+      responses:
+        "200":
+          description: Application reviewed, organizers are enabled only after verified fee payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrganizerApplication" }
   /organizer/team:
     get:
       operationId: listEventTeam
@@ -59,15 +235,6 @@ paths:
       responses:
         "204":
           description: Team access revoked
-  /account/organizer:
-    post:
-      operationId: becomeOrganizer
-      responses:
-        "200":
-          description: Enable organizing your own events
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Account" }
   /organizer/gates:
     get:
       operationId: listGateAssignments
@@ -480,10 +647,12 @@ components:
         itinerary: { type: array, items: { type: string } }
     Account:
       type: object
-      required: [id, role, assignments, teamAssignments]
+      required: [id, role, isAdmin, assignments, teamAssignments, organizerApplication]
       properties:
         id: { type: string }
         role: { type: string, enum: [buyer, organizer] }
+        isAdmin: { type: boolean }
+        organizerApplication: { oneOf: [{ $ref: "#/components/schemas/OrganizerApplicationState" }, { type: "null" }] }
         assignments:
           type: array
           items: { $ref: "#/components/schemas/GateAssignment" }
@@ -637,3 +806,122 @@ components:
         refundCount: { type: integer }
         events: { type: array, items: { $ref: "#/components/schemas/Event" } }
         recentOrders: { type: array, items: { $ref: "#/components/schemas/Order" } }
+    OrganizerApplicationStatus:
+      type: string
+      enum: [pending_payment, pending_review, approved, rejected]
+    OrganizerApplicationState:
+      type: object
+      required: [id, status, feeAmount, feeStatus, submittedAt, adminNote]
+      properties:
+        id: { type: string }
+        status: { $ref: "#/components/schemas/OrganizerApplicationStatus" }
+        feeAmount: { type: integer, enum: [50000] }
+        feeStatus: { type: string, enum: [pending, paid] }
+        submittedAt: { type: string, format: date-time }
+        adminNote: { type: ["string", "null"] }
+    OrganizerApplicationInput:
+      type: object
+      required: [nin, phonePrimary, phoneSecondary, idFrontPath, idBackPath, organizerPhotoPath]
+      properties:
+        nin: { type: string, minLength: 10, maxLength: 20 }
+        phonePrimary: { type: string, minLength: 10, maxLength: 16 }
+        phoneSecondary: { type: string, minLength: 10, maxLength: 16 }
+        idFrontPath: { type: string, minLength: 10, maxLength: 300 }
+        idBackPath: { type: string, minLength: 10, maxLength: 300 }
+        organizerPhotoPath: { type: string, minLength: 10, maxLength: 300 }
+    OrganizerUploadInput:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string, maxLength: 255 }
+        size: { type: integer, minimum: 1, maximum: 5242880 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+    OrganizerUpload:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string }
+    OrganizerPayment:
+      type: object
+      required: [amount, currency, status, message, redirectUrl]
+      properties:
+        amount: { type: integer, enum: [50000] }
+        currency: { type: string, enum: [UGX] }
+        status: { type: string, enum: [processing] }
+        message: { type: string }
+        redirectUrl: { type: ["string", "null"], format: uri }
+    AdminUnlockInput:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 256 }
+    AdminSession:
+      type: object
+      required: [isAdmin, unlocked]
+      properties:
+        isAdmin: { type: boolean }
+        unlocked: { type: boolean }
+    AdminOverview:
+      type: object
+      required: [eventCount, publishedEventCount, organizerCount, pendingApplicationCount, paidTicketCount, ticketRevenue, serviceFees]
+      properties:
+        eventCount: { type: integer }
+        publishedEventCount: { type: integer }
+        organizerCount: { type: integer }
+        pendingApplicationCount: { type: integer }
+        paidTicketCount: { type: integer }
+        ticketRevenue: { type: integer }
+        serviceFees: { type: integer }
+    AdminOrganizerApplication:
+      type: object
+      required: [id, ownerId, applicantName, email, nin, phonePrimary, phoneSecondary, status, feeStatus, feeAmount, adminNote, submittedAt]
+      properties:
+        id: { type: string }
+        ownerId: { type: string }
+        applicantName: { type: string }
+        email: { type: string, format: email }
+        nin: { type: string }
+        phonePrimary: { type: string }
+        phoneSecondary: { type: string }
+        status: { $ref: "#/components/schemas/OrganizerApplicationStatus" }
+        feeStatus: { type: string, enum: [pending, paid] }
+        feeAmount: { type: integer, enum: [50000] }
+        adminNote: { type: ["string", "null"] }
+        submittedAt: { type: string, format: date-time }
+    OrganizerApplicationReview:
+      type: object
+      required: [status, adminNote]
+      properties:
+        status: { type: string, enum: [approved, rejected] }
+        adminNote: { type: ["string", "null"], maxLength: 1000 }
+    SiteContent:
+      type: object
+      required: [title, subtitle, announcement, about]
+      properties:
+        title: { type: string, maxLength: 140 }
+        subtitle: { type: string, maxLength: 500 }
+        announcement: { type: ["string", "null"], maxLength: 240 }
+        about: { type: string, maxLength: 1200 }
+    SiteContentInput:
+      type: object
+      required: [title, subtitle, announcement, about]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 140 }
+        subtitle: { type: string, minLength: 3, maxLength: 500 }
+        announcement: { type: ["string", "null"], maxLength: 240 }
+        about: { type: string, maxLength: 1200 }
+    AdminEvent:
+      allOf:
+        - { $ref: "#/components/schemas/Event" }
+        - type: object
+          required: [ownerId, visibility]
+          properties:
+            ownerId: { type: string }
+            visibility: { type: string, enum: [published, hidden] }
+    AdminEventUpdate:
+      type: object
+      required: [featured, visibility]
+      properties:
+        featured: { type: boolean }
+        visibility: { type: string, enum: [published, hidden] }

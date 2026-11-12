@@ -165,7 +165,7 @@ export default function TravelDetail() {
               {seated && chosen.length > 0 && <div className="text-sm">Seats <span className="font-mono text-[#9bd8ad]" data-testid="text-selected-seats">{chosen.join(', ')}</span></div>}
               <div className="space-y-1.5 text-sm text-[#B9CCBF]">
                 <div className="flex justify-between"><span>{q} x Regular fare</span><span>{ugx(price.subtotal)}</span></div>
-                <div className="flex justify-between"><span>Service fee</span><span>{ugx(price.fee)}</span></div>
+                <div className="flex justify-between"><span>Service fee (6%)</span><span>{ugx(price.fee)}</span></div>
                 <div className="flex justify-between font-bold text-[#E7EFE9] text-base pt-1"><span>Estimated total</span><span data-testid="text-estimate">{ugx(price.total)}</span></div>
               </div>
               <button className="vt-btn vt-primary w-full h-12 text-[15px]" disabled={!ready || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve-trip">

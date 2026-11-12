@@ -2,25 +2,210 @@ import { Router } from "express";
 import { clerkClient } from "@clerk/express";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
-import { GetAccountResponse, BecomeOrganizerResponse, ListGateAssignmentsResponse, AssignGateBody, AssignGateResponse, RevokeGateParams, ListEventTeamResponse, AssignEventTeamBody, AssignEventTeamResponse, RemoveEventTeamParams } from "@workspace/api-zod";
+import {
+  GetAccountResponse, ListGateAssignmentsResponse, AssignGateBody, AssignGateResponse,
+  RevokeGateParams, ListEventTeamResponse, AssignEventTeamBody, AssignEventTeamResponse,
+  RemoveEventTeamParams, CreateOrganizerApplicationUploadBody,
+  CreateOrganizerApplicationUploadResponse, SubmitOrganizerApplicationBody,
+  SubmitOrganizerApplicationResponse,
+} from "@workspace/api-zod";
 import { fail } from "../lib/ticketing";
+import { isPlatformAdmin } from "../lib/admin-auth";
+import { decryptKyc, encryptKyc } from "../lib/kyc";
+import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
+import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection } from "../lib/marzpay";
+import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 
 const router = Router();
 const projection = "g.id, g.event_id AS \"eventId\", e.data->>'title' AS \"eventTitle\", g.user_id AS \"userId\", g.email, g.gate";
+const APPLICATION_FEE = 50000;
+
+function normalizeUgPhone(value: string) {
+  const digits = value.replace(/\D/g, "");
+  const local = digits.startsWith("256") ? digits.slice(3) : digits.startsWith("0") ? digits.slice(1) : digits;
+  if (!/^[37]\d{8}$/.test(local)) fail(400, "Enter an active Ugandan mobile number.");
+  return `+256${local}`;
+}
+
+async function checkedUpload(owner: string, path: string) {
+  const uploaded = await pool.query(
+    "SELECT size,content_type FROM viticket_organizer_uploads WHERE owner=$1 AND object_path=$2 AND created_at>NOW()-INTERVAL '24 hours'",
+    [owner, path],
+  );
+  if (!uploaded.rows[0]) fail(400, "Upload each required document before submitting.");
+  const file = await privateFile(path);
+  const [metadata] = await file.getMetadata();
+  const size = Number(metadata.size);
+  const contentType = String(metadata.contentType ?? "");
+  if (size <= 0 || size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+    fail(400, "Each document must be a JPEG, PNG or WebP image up to 5 MB.");
+  }
+  return { size, contentType };
+}
+
 async function account(id: string) {
-  const [role, gates, team] = await Promise.all([
+  const [role, gates, team, application, isAdmin] = await Promise.all([
     pool.query("SELECT role FROM viticket_accounts WHERE id=$1", [id]),
     pool.query(`SELECT ${projection} FROM viticket_gate_assignments g JOIN viticket_events e ON e.id=g.event_id WHERE g.user_id=$1`, [id]),
     pool.query(`SELECT t.id,t.event_id AS "eventId",e.data->>'title' AS "eventTitle",t.user_id AS "userId",t.email,t.role,t.gate FROM viticket_event_team t JOIN viticket_events e ON e.id=t.event_id WHERE t.user_id=$1`, [id]),
+    pool.query(`SELECT id,status,fee_amount AS "feeAmount",fee_status AS "feeStatus",admin_note AS "adminNote",created_at AS "submittedAt" FROM viticket_organizer_applications WHERE owner=$1`, [id]),
+    isPlatformAdmin(id).catch(() => false),
   ]);
-  return { id, role: role.rows[0].role, assignments: gates.rows, teamAssignments: team.rows };
+  const app = application.rows[0];
+  return {
+    id,
+    role: role.rows[0]?.role ?? "buyer",
+    isAdmin,
+    organizerApplication: app ? {
+      id: app.id,
+      status: app.status,
+      feeAmount: Number(app.feeAmount),
+      feeStatus: app.feeStatus,
+      submittedAt: new Date(app.submittedAt).toISOString(),
+      adminNote: app.adminNote,
+    } : null,
+    assignments: gates.rows,
+    teamAssignments: team.rows,
+  };
 }
 router.get("/account", async (_req, res) => { res.json(GetAccountResponse.parse(await account(res.locals.owner))); });
-// Organizer enrollment only permits creation/management of the user's own events.
-// It never grants access to another organizer's events.
-router.post("/account/organizer", async (_req, res) => {
-  await pool.query("UPDATE viticket_accounts SET role='organizer' WHERE id=$1", [res.locals.owner]);
-  res.json(BecomeOrganizerResponse.parse(await account(res.locals.owner)));
+router.post("/account/organizer-application/upload-url", async (req, res): Promise<void> => {
+  const input = CreateOrganizerApplicationUploadBody.parse(req.body);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(input.contentType) || input.size > 5 * 1024 * 1024) {
+    fail(400, "Upload a JPEG, PNG or WebP image up to 5 MB.");
+  }
+  const { uploadURL, objectPath } = await createPrivateUploadUrl();
+  await pool.query(
+    "INSERT INTO viticket_organizer_uploads(id,owner,object_path,content_type,size) VALUES($1,$2,$3,$4,$5)",
+    [randomUUID(), res.locals.owner, objectPath, input.contentType, input.size],
+  );
+  res.json(CreateOrganizerApplicationUploadResponse.parse({ uploadURL, objectPath }));
+});
+router.post("/account/organizer-application", async (req, res): Promise<void> => {
+  const input = SubmitOrganizerApplicationBody.parse(req.body);
+  const nin = input.nin.replace(/[\s-]/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{10,20}$/.test(nin)) fail(400, "Enter a valid NIN.");
+  const phonePrimary = normalizeUgPhone(input.phonePrimary);
+  const phoneSecondary = normalizeUgPhone(input.phoneSecondary);
+  if (phonePrimary === phoneSecondary) fail(400, "Enter two different active phone numbers.");
+  const paths = [input.idFrontPath, input.idBackPath, input.organizerPhotoPath];
+  if (new Set(paths).size !== paths.length) fail(400, "Upload a separate image for each required document.");
+  await Promise.all(paths.map((path) => checkedUpload(res.locals.owner, path)));
+
+  const existing = await pool.query<{ id: string; status: string; fee_status: string; payment_reference: string | null }>(
+    "SELECT id,status,fee_status,payment_reference FROM viticket_organizer_applications WHERE owner=$1",
+    [res.locals.owner],
+  );
+  const current = existing.rows[0];
+  if (current?.status === "approved") fail(409, "Your organizer account is already approved.");
+  if (current?.payment_reference) fail(409, "Finish or wait for your current registration fee payment before changing documents.");
+  const id = current?.id ?? randomUUID();
+  const status = current?.fee_status === "paid" ? "pending_review" : "pending_payment";
+  const data = encryptKyc({
+    nin,
+    phonePrimary,
+    phoneSecondary,
+    idFrontPath: input.idFrontPath,
+    idBackPath: input.idBackPath,
+    organizerPhotoPath: input.organizerPhotoPath,
+  });
+  const saved = await pool.query(
+    `INSERT INTO viticket_organizer_applications(id,owner,status,fee_status,fee_amount,data)
+     VALUES($1,$2,$3,$4,$5,$6)
+     ON CONFLICT(owner) DO UPDATE SET status=EXCLUDED.status,data=EXCLUDED.data,admin_note=NULL,updated_at=NOW()
+     RETURNING id,status,fee_amount AS "feeAmount",fee_status AS "feeStatus",admin_note AS "adminNote",created_at AS "submittedAt"`,
+    [id, res.locals.owner, status, current?.fee_status ?? "pending", APPLICATION_FEE, JSON.stringify({ encryptedKyc: data })],
+  );
+  await pool.query("DELETE FROM viticket_organizer_uploads WHERE owner=$1 AND object_path=ANY($2::text[])", [res.locals.owner, paths]);
+  res.status(current ? 200 : 201).json(SubmitOrganizerApplicationResponse.parse({
+    ...saved.rows[0],
+    feeAmount: Number(saved.rows[0].feeAmount),
+    submittedAt: new Date(saved.rows[0].submittedAt).toISOString(),
+  }));
+});
+router.post("/account/organizer-application/payment", async (req, res): Promise<void> => {
+  const existing = await pool.query<{
+    id: string; status: string; fee_status: string; payment_reference: string | null;
+    data: { encryptedKyc?: string };
+  }>(
+    "SELECT id,status,fee_status,payment_reference,data FROM viticket_organizer_applications WHERE owner=$1",
+    [res.locals.owner],
+  );
+  const application = existing.rows[0];
+  if (!application) fail(404, "Submit your organizer application documents first.");
+  if (application.fee_status === "paid") fail(409, "Your registration fee is already paid.");
+  if (application.status === "approved") fail(409, "This organizer application is already approved.");
+  if (application.status === "rejected") fail(409, "Update and resubmit your application before paying the fee.");
+  if (application.payment_reference) {
+    res.json({
+      amount: APPLICATION_FEE,
+      currency: "UGX",
+      status: "processing",
+      message: "A fee payment request is already active. Approve it on your phone or wait for its final status; a second request was not created.",
+      redirectUrl: null,
+    });
+    return;
+  }
+  const kyc = decryptKyc<{ phonePrimary: string }>(application.data.encryptedKyc ?? "");
+  const provider = await assertOrganizerFeeCollectionReady(kyc.phonePrimary);
+  const reference = randomUUID();
+  const host = getClerkProxyHost(req);
+  if (!host) fail(503, "Could not determine the secure payment callback address.");
+  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const protocol = forwardedProto || (req.secure ? "https" : "http");
+  const callbackUrl = `${protocol}://${host}/api/webhooks/marzpay`;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const locked = await client.query<{ status: string; fee_status: string; payment_reference: string | null }>(
+      "SELECT status,fee_status,payment_reference FROM viticket_organizer_applications WHERE id=$1 FOR UPDATE",
+      [application.id],
+    );
+    const latest = locked.rows[0];
+    if (!latest) fail(404, "Organizer application not found.");
+    if (latest.fee_status === "paid") fail(409, "Your registration fee is already paid.");
+    if (latest.payment_reference) {
+      await client.query("ROLLBACK");
+      res.json({
+        amount: APPLICATION_FEE,
+        currency: "UGX",
+        status: "processing",
+        message: "A fee payment request is already active. Approve it on your phone or wait for its final status; a second request was not created.",
+        redirectUrl: null,
+      });
+      return;
+    }
+    await client.query(
+      "INSERT INTO viticket_organizer_fee_payments(id,application_id,reference,status,amount) VALUES($1,$2,$3,'pending',$4)",
+      [randomUUID(), application.id, reference, APPLICATION_FEE],
+    );
+    await client.query(
+      "UPDATE viticket_organizer_applications SET payment_reference=$1,updated_at=NOW() WHERE id=$2",
+      [reference, application.id],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  const payment = await createOrganizerFeeCollection({ phone: kyc.phonePrimary, reference, callbackUrl, provider });
+  await pool.query(
+    "UPDATE viticket_organizer_fee_payments SET provider_transaction_id=$1 WHERE reference=$2",
+    [payment.transactionId, reference],
+  );
+  await pool.query(
+    "UPDATE viticket_organizer_applications SET payment_transaction_id=$1,updated_at=NOW() WHERE id=$2 AND payment_reference=$3",
+    [payment.transactionId, application.id, reference],
+  );
+  res.json({
+    amount: APPLICATION_FEE,
+    currency: "UGX",
+    status: "processing",
+    message: "Approve the UGX 50,000 request on your primary phone. Your application moves to review only after MarzPay verifies payment.",
+    redirectUrl: null,
+  });
 });
 router.get("/organizer/gates", async (_req, res) => {
   const result = await pool.query(`SELECT ${projection} FROM viticket_gate_assignments g JOIN viticket_events e ON e.id=g.event_id WHERE e.owner=$1 ORDER BY g.created_at DESC`, [res.locals.owner]);

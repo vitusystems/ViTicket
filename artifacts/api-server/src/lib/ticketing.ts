@@ -20,7 +20,7 @@ export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
-export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; travel?: TravelDetails };
+export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
 type EventRow = { id: string; owner: string | null; data: EventData };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 
@@ -55,6 +55,8 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   if (data.seated && data.capacity > 80) fail(400, "The seat map supports up to 80 seats. Set capacity to 80 or fewer.");
   if (data.vipPrice < data.price) fail(400, "VIP price must be at least the regular price.");
   const eventId = id ?? randomUUID();
+  let adminVisibility: EventData["visibility"] = "published";
+  let adminFeatured = false;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -62,6 +64,8 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
     if (id) {
       const old = await client.query<EventRow>("SELECT * FROM viticket_events WHERE id=$1 AND owner=$2 FOR UPDATE", [id, owner]);
       if (!old.rows[0]) fail(404, "This event isn't owned by your account.");
+      adminVisibility = old.rows[0].data.visibility ?? "published";
+      adminFeatured = old.rows[0].data.featured;
       const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [id]);
       const count = active.rows[0].quantity as number;
       if (count > data.capacity) fail(409, "Capacity cannot be smaller than reserved tickets.");
@@ -74,7 +78,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
     }
     const event: EventData = {
       ...data, id: eventId, image: data.image?.startsWith("/images/") ? data.image : "/images/hero-festival.webp",
-      featured: false, organizer: "Your events",
+      featured: adminFeatured, visibility: adminVisibility, organizer: "Your events",
     };
     await client.query("INSERT INTO viticket_events(id, owner, data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data", [eventId, owner, JSON.stringify(event)]);
     await client.query("COMMIT");
@@ -92,6 +96,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND owner IS NOT NULL AND EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner)", [input.eventId]);
     const event = rows[0]?.data;
     if (!event) fail(404, "Event not found.");
+    if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
     if (event.travel && input.tier !== "Regular") fail(400, "Travel fares are per passenger. Select the standard fare.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
     const holds = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [input.eventId]);
@@ -111,7 +116,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     } else if (seats.length) fail(400, "This event has general admission, not assigned seats.");
     const subtotal = (input.tier === "VIP" ? event.vipPrice : event.price) * input.quantity;
     const discount = 0;
-    const fee = Math.round((subtotal - discount) * 0.05);
+    const fee = Math.round((subtotal - discount) * 0.06);
     const now = new Date();
     const order: Order = {
       id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: event.image,

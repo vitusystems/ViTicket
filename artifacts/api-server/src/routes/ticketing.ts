@@ -7,7 +7,7 @@ import {
   RequestRefundBody, RequestRefundResponse, GetOrganizerSummaryResponse,
   ListAttendeesQueryParams, ListAttendeesResponse, CheckInTicketBody, CheckInTicketResponse,
   GetPaymentConfigResponse,
-  ListTravelQueryParams, ListTravelResponse,
+  ListTravelQueryParams, ListTravelResponse, GetSiteContentResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { accountContext } from "../middlewares/account";
@@ -16,6 +16,7 @@ import accountsRouter from "./accounts";
 import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, categories, saveEvent, reserve, mutateOrder, findTicket, fail } from "../lib/ticketing";
 import { paymentConfig } from "../lib/marzpay";
 import { ugandaDay } from "../lib/travel";
+import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -36,9 +37,13 @@ router.get("/travel", async (req, res): Promise<void> => {
 router.get("/payments/config", (_req, res): void => {
   res.json(GetPaymentConfigResponse.parse(paymentConfig()));
 });
+router.get("/site-content", async (_req, res): Promise<void> => {
+  const result = await pool.query("SELECT data FROM viticket_site_content WHERE key='home'");
+  res.json(GetSiteContentResponse.parse(result.rows[0]?.data ?? SITE_CONTENT_DEFAULTS));
+});
 router.get("/events", async (req, res): Promise<void> => {
   const query = ListEventsQueryParams.parse(req.query);
-  let events = (await getEvents(res.locals.owner)).filter(e => !e.travel);
+  let events = (await getEvents(res.locals.owner)).filter(e => !e.travel && ((e as { visibility?: string }).visibility !== "hidden" || e.isOwned));
   if (query.search) {
     const search = query.search.toLowerCase();
     events = events.filter(e => `${e.title} ${e.venue} ${e.city} ${e.description}`.toLowerCase().includes(search));
@@ -50,7 +55,7 @@ router.get("/events", async (req, res): Promise<void> => {
 router.get("/events/:id", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);
   const event = (await getEvents(res.locals.owner)).find(e => e.id === id);
-  if (!event) fail(404, "Event not found.");
+  if (!event || ((event as { visibility?: string }).visibility === "hidden" && !event.isOwned)) fail(404, "Event not found.");
   res.json(GetEventResponse.parse(event));
 });
 router.post("/events", async (req, res): Promise<void> => {
@@ -65,7 +70,7 @@ router.put("/events/:id", async (req, res): Promise<void> => {
   res.json(UpdateEventResponse.parse(event));
 });
 router.get("/discovery", async (_req, res): Promise<void> => {
-  const events = (await getEvents(res.locals.owner)).filter(e => !e.travel);
+  const events = (await getEvents(res.locals.owner)).filter(e => !e.travel && (e as { visibility?: string }).visibility !== "hidden");
   res.json(GetDiscoveryResponse.parse({
     eventCount: events.length, cities: [...new Set(events.map(e => e.city))],
     categories, featured: events.filter(e => e.featured),

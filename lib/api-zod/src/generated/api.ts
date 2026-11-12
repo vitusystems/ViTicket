@@ -78,6 +78,15 @@ export const ListTravelResponse = zod.array(ListTravelResponseItem)
 export const GetAccountResponse = zod.object({
   "id": zod.string(),
   "role": zod.enum(['buyer', 'organizer']),
+  "isAdmin": zod.boolean(),
+  "organizerApplication": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
+  "feeAmount": zod.literal(50000),
+  "feeStatus": zod.enum(['pending', 'paid']),
+  "submittedAt": zod.coerce.date(),
+  "adminNote": zod.string().nullable()
+}),zod.null()]),
   "assignments": zod.array(zod.object({
   "id": zod.string(),
   "eventId": zod.string(),
@@ -95,6 +104,361 @@ export const GetAccountResponse = zod.object({
   "role": zod.enum(['event_manager', 'box_office', 'finance']),
   "gate": zod.string().nullable()
 }))
+})
+
+
+export const createOrganizerApplicationUploadBodyNameMax = 255;
+
+export const createOrganizerApplicationUploadBodySizeMax = 5242880;
+
+
+
+export const CreateOrganizerApplicationUploadBody = zod.object({
+  "name": zod.string().max(createOrganizerApplicationUploadBodyNameMax),
+  "size": zod.number().int().min(1).max(createOrganizerApplicationUploadBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const CreateOrganizerApplicationUploadResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string()
+})
+
+
+export const submitOrganizerApplicationBodyNinMin = 10;
+export const submitOrganizerApplicationBodyNinMax = 20;
+
+export const submitOrganizerApplicationBodyPhonePrimaryMin = 10;
+export const submitOrganizerApplicationBodyPhonePrimaryMax = 16;
+
+export const submitOrganizerApplicationBodyPhoneSecondaryMin = 10;
+export const submitOrganizerApplicationBodyPhoneSecondaryMax = 16;
+
+export const submitOrganizerApplicationBodyIdFrontPathMin = 10;
+export const submitOrganizerApplicationBodyIdFrontPathMax = 300;
+
+export const submitOrganizerApplicationBodyIdBackPathMin = 10;
+export const submitOrganizerApplicationBodyIdBackPathMax = 300;
+
+export const submitOrganizerApplicationBodyOrganizerPhotoPathMin = 10;
+export const submitOrganizerApplicationBodyOrganizerPhotoPathMax = 300;
+
+
+
+export const SubmitOrganizerApplicationBody = zod.object({
+  "nin": zod.string().min(submitOrganizerApplicationBodyNinMin).max(submitOrganizerApplicationBodyNinMax),
+  "phonePrimary": zod.string().min(submitOrganizerApplicationBodyPhonePrimaryMin).max(submitOrganizerApplicationBodyPhonePrimaryMax),
+  "phoneSecondary": zod.string().min(submitOrganizerApplicationBodyPhoneSecondaryMin).max(submitOrganizerApplicationBodyPhoneSecondaryMax),
+  "idFrontPath": zod.string().min(submitOrganizerApplicationBodyIdFrontPathMin).max(submitOrganizerApplicationBodyIdFrontPathMax),
+  "idBackPath": zod.string().min(submitOrganizerApplicationBodyIdBackPathMin).max(submitOrganizerApplicationBodyIdBackPathMax),
+  "organizerPhotoPath": zod.string().min(submitOrganizerApplicationBodyOrganizerPhotoPathMin).max(submitOrganizerApplicationBodyOrganizerPhotoPathMax)
+})
+
+export const SubmitOrganizerApplicationResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
+  "feeAmount": zod.literal(50000),
+  "feeStatus": zod.enum(['pending', 'paid']),
+  "submittedAt": zod.coerce.date(),
+  "adminNote": zod.string().nullable()
+})
+
+
+export const StartOrganizerApplicationPaymentResponse = zod.object({
+  "amount": zod.literal(50000),
+  "currency": zod.enum(['UGX']),
+  "status": zod.enum(['processing']),
+  "message": zod.string(),
+  "redirectUrl": zod.string().url().nullable()
+})
+
+
+export const GetAdminSessionResponse = zod.object({
+  "isAdmin": zod.boolean(),
+  "unlocked": zod.boolean()
+})
+
+
+export const unlockAdminDashboardBodyPasswordMax = 256;
+
+
+
+export const UnlockAdminDashboardBody = zod.object({
+  "password": zod.string().min(1).max(unlockAdminDashboardBodyPasswordMax)
+})
+
+export const UnlockAdminDashboardResponse = zod.object({
+  "isAdmin": zod.boolean(),
+  "unlocked": zod.boolean()
+})
+
+
+export const LockAdminDashboardResponse = zod.void()
+
+
+export const GetAdminOverviewResponse = zod.object({
+  "eventCount": zod.number().int(),
+  "publishedEventCount": zod.number().int(),
+  "organizerCount": zod.number().int(),
+  "pendingApplicationCount": zod.number().int(),
+  "paidTicketCount": zod.number().int(),
+  "ticketRevenue": zod.number().int(),
+  "serviceFees": zod.number().int()
+})
+
+
+export const getAdminSiteContentResponseTitleMax = 140;
+
+export const getAdminSiteContentResponseSubtitleMax = 500;
+
+export const getAdminSiteContentResponseAnnouncementMax = 240;
+
+export const getAdminSiteContentResponseAboutMax = 1200;
+
+
+
+export const GetAdminSiteContentResponse = zod.object({
+  "title": zod.string().max(getAdminSiteContentResponseTitleMax),
+  "subtitle": zod.string().max(getAdminSiteContentResponseSubtitleMax),
+  "announcement": zod.string().max(getAdminSiteContentResponseAnnouncementMax).nullable(),
+  "about": zod.string().max(getAdminSiteContentResponseAboutMax)
+})
+
+
+export const updateAdminSiteContentBodyTitleMin = 3;
+export const updateAdminSiteContentBodyTitleMax = 140;
+
+export const updateAdminSiteContentBodySubtitleMin = 3;
+export const updateAdminSiteContentBodySubtitleMax = 500;
+
+export const updateAdminSiteContentBodyAnnouncementMax = 240;
+
+export const updateAdminSiteContentBodyAboutMax = 1200;
+
+
+
+export const UpdateAdminSiteContentBody = zod.object({
+  "title": zod.string().min(updateAdminSiteContentBodyTitleMin).max(updateAdminSiteContentBodyTitleMax),
+  "subtitle": zod.string().min(updateAdminSiteContentBodySubtitleMin).max(updateAdminSiteContentBodySubtitleMax),
+  "announcement": zod.string().max(updateAdminSiteContentBodyAnnouncementMax).nullable(),
+  "about": zod.string().max(updateAdminSiteContentBodyAboutMax)
+})
+
+export const updateAdminSiteContentResponseTitleMax = 140;
+
+export const updateAdminSiteContentResponseSubtitleMax = 500;
+
+export const updateAdminSiteContentResponseAnnouncementMax = 240;
+
+export const updateAdminSiteContentResponseAboutMax = 1200;
+
+
+
+export const UpdateAdminSiteContentResponse = zod.object({
+  "title": zod.string().max(updateAdminSiteContentResponseTitleMax),
+  "subtitle": zod.string().max(updateAdminSiteContentResponseSubtitleMax),
+  "announcement": zod.string().max(updateAdminSiteContentResponseAnnouncementMax).nullable(),
+  "about": zod.string().max(updateAdminSiteContentResponseAboutMax)
+})
+
+
+export const getSiteContentResponseTitleMax = 140;
+
+export const getSiteContentResponseSubtitleMax = 500;
+
+export const getSiteContentResponseAnnouncementMax = 240;
+
+export const getSiteContentResponseAboutMax = 1200;
+
+
+
+export const GetSiteContentResponse = zod.object({
+  "title": zod.string().max(getSiteContentResponseTitleMax),
+  "subtitle": zod.string().max(getSiteContentResponseSubtitleMax),
+  "announcement": zod.string().max(getSiteContentResponseAnnouncementMax).nullable(),
+  "about": zod.string().max(getSiteContentResponseAboutMax)
+})
+
+
+export const listAdminEventsResponseOneOneTitleMin = 3;
+export const listAdminEventsResponseOneOneTitleMax = 160;
+
+export const listAdminEventsResponseOneOneDescriptionMin = 10;
+export const listAdminEventsResponseOneOneDescriptionMax = 4000;
+
+export const listAdminEventsResponseOneOneCityMin = 2;
+
+export const listAdminEventsResponseOneOneVenueMin = 2;
+
+export const listAdminEventsResponseOneOnePriceMin = 0;
+export const listAdminEventsResponseOneOnePriceMax = 10000000;
+
+export const listAdminEventsResponseOneOneVipPriceMin = 0;
+export const listAdminEventsResponseOneOneVipPriceMax = 10000000;
+
+export const listAdminEventsResponseOneOneCapacityMin = 10;
+export const listAdminEventsResponseOneOneCapacityMax = 10000;
+
+
+
+
+export const ListAdminEventsResponseItem = zod.object({
+  "title": zod.string().min(listAdminEventsResponseOneOneTitleMin).max(listAdminEventsResponseOneOneTitleMax),
+  "description": zod.string().min(listAdminEventsResponseOneOneDescriptionMin).max(listAdminEventsResponseOneOneDescriptionMax),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
+  "city": zod.string().min(listAdminEventsResponseOneOneCityMin),
+  "venue": zod.string().min(listAdminEventsResponseOneOneVenueMin),
+  "startsAt": zod.coerce.date(),
+  "price": zod.number().int().min(listAdminEventsResponseOneOnePriceMin).max(listAdminEventsResponseOneOnePriceMax),
+  "vipPrice": zod.number().int().min(listAdminEventsResponseOneOneVipPriceMin).max(listAdminEventsResponseOneOneVipPriceMax),
+  "capacity": zod.number().int().min(listAdminEventsResponseOneOneCapacityMin).max(listAdminEventsResponseOneOneCapacityMax),
+  "seated": zod.boolean(),
+  "image": zod.string()
+}).and(zod.object({
+  "id": zod.string(),
+  "image": zod.string(),
+  "featured": zod.boolean(),
+  "organizer": zod.string(),
+  "remaining": zod.number().int(),
+  "reservedSeats": zod.array(zod.string()),
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})).and(zod.object({
+  "ownerId": zod.string(),
+  "visibility": zod.enum(['published', 'hidden'])
+}))
+export const ListAdminEventsResponse = zod.array(ListAdminEventsResponseItem)
+
+
+export const UpdateAdminEventParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateAdminEventBody = zod.object({
+  "featured": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden'])
+})
+
+export const updateAdminEventResponseOneOneTitleMin = 3;
+export const updateAdminEventResponseOneOneTitleMax = 160;
+
+export const updateAdminEventResponseOneOneDescriptionMin = 10;
+export const updateAdminEventResponseOneOneDescriptionMax = 4000;
+
+export const updateAdminEventResponseOneOneCityMin = 2;
+
+export const updateAdminEventResponseOneOneVenueMin = 2;
+
+export const updateAdminEventResponseOneOnePriceMin = 0;
+export const updateAdminEventResponseOneOnePriceMax = 10000000;
+
+export const updateAdminEventResponseOneOneVipPriceMin = 0;
+export const updateAdminEventResponseOneOneVipPriceMax = 10000000;
+
+export const updateAdminEventResponseOneOneCapacityMin = 10;
+export const updateAdminEventResponseOneOneCapacityMax = 10000;
+
+
+
+
+export const UpdateAdminEventResponse = zod.object({
+  "title": zod.string().min(updateAdminEventResponseOneOneTitleMin).max(updateAdminEventResponseOneOneTitleMax),
+  "description": zod.string().min(updateAdminEventResponseOneOneDescriptionMin).max(updateAdminEventResponseOneOneDescriptionMax),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
+  "city": zod.string().min(updateAdminEventResponseOneOneCityMin),
+  "venue": zod.string().min(updateAdminEventResponseOneOneVenueMin),
+  "startsAt": zod.coerce.date(),
+  "price": zod.number().int().min(updateAdminEventResponseOneOnePriceMin).max(updateAdminEventResponseOneOnePriceMax),
+  "vipPrice": zod.number().int().min(updateAdminEventResponseOneOneVipPriceMin).max(updateAdminEventResponseOneOneVipPriceMax),
+  "capacity": zod.number().int().min(updateAdminEventResponseOneOneCapacityMin).max(updateAdminEventResponseOneOneCapacityMax),
+  "seated": zod.boolean(),
+  "image": zod.string()
+}).and(zod.object({
+  "id": zod.string(),
+  "image": zod.string(),
+  "featured": zod.boolean(),
+  "organizer": zod.string(),
+  "remaining": zod.number().int(),
+  "reservedSeats": zod.array(zod.string()),
+  "isOwned": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})).and(zod.object({
+  "ownerId": zod.string(),
+  "visibility": zod.enum(['published', 'hidden'])
+}))
+
+
+export const ListAdminOrganizerApplicationsResponseItem = zod.object({
+  "id": zod.string(),
+  "ownerId": zod.string(),
+  "applicantName": zod.string(),
+  "email": zod.string().email(),
+  "nin": zod.string(),
+  "phonePrimary": zod.string(),
+  "phoneSecondary": zod.string(),
+  "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
+  "feeStatus": zod.enum(['pending', 'paid']),
+  "feeAmount": zod.literal(50000),
+  "adminNote": zod.string().nullable(),
+  "submittedAt": zod.coerce.date()
+})
+export const ListAdminOrganizerApplicationsResponse = zod.array(ListAdminOrganizerApplicationsResponseItem)
+
+
+export const GetAdminOrganizerDocumentParams = zod.object({
+  "id": zod.coerce.string(),
+  "kind": zod.enum(['idFront', 'idBack', 'organizerPhoto'])
+})
+
+export const GetAdminOrganizerDocumentResponse = zod.unknown()
+
+
+export const ReviewAdminOrganizerApplicationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const reviewAdminOrganizerApplicationBodyAdminNoteMax = 1000;
+
+
+
+export const ReviewAdminOrganizerApplicationBody = zod.object({
+  "status": zod.enum(['approved', 'rejected']),
+  "adminNote": zod.string().max(reviewAdminOrganizerApplicationBodyAdminNoteMax).nullable()
+})
+
+export const ReviewAdminOrganizerApplicationResponse = zod.object({
+  "id": zod.string(),
+  "ownerId": zod.string(),
+  "applicantName": zod.string(),
+  "email": zod.string().email(),
+  "nin": zod.string(),
+  "phonePrimary": zod.string(),
+  "phoneSecondary": zod.string(),
+  "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
+  "feeStatus": zod.enum(['pending', 'paid']),
+  "feeAmount": zod.literal(50000),
+  "adminNote": zod.string().nullable(),
+  "submittedAt": zod.coerce.date()
 })
 
 
@@ -137,29 +501,6 @@ export const RemoveEventTeamParams = zod.object({
 })
 
 export const RemoveEventTeamResponse = zod.void()
-
-
-export const BecomeOrganizerResponse = zod.object({
-  "id": zod.string(),
-  "role": zod.enum(['buyer', 'organizer']),
-  "assignments": zod.array(zod.object({
-  "id": zod.string(),
-  "eventId": zod.string(),
-  "eventTitle": zod.string(),
-  "userId": zod.string(),
-  "email": zod.string(),
-  "gate": zod.string()
-})),
-  "teamAssignments": zod.array(zod.object({
-  "id": zod.string(),
-  "eventId": zod.string(),
-  "eventTitle": zod.string(),
-  "userId": zod.string(),
-  "email": zod.string(),
-  "role": zod.enum(['event_manager', 'box_office', 'finance']),
-  "gate": zod.string().nullable()
-}))
-})
 
 
 export const ListGateAssignmentsResponseItem = zod.object({

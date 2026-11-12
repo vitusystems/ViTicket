@@ -163,6 +163,41 @@ export const AccountRole = {
   organizer: 'organizer',
 } as const;
 
+export type OrganizerApplicationStatus = typeof OrganizerApplicationStatus[keyof typeof OrganizerApplicationStatus];
+
+
+export const OrganizerApplicationStatus = {
+  pending_payment: 'pending_payment',
+  pending_review: 'pending_review',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export type OrganizerApplicationStateFeeAmount = typeof OrganizerApplicationStateFeeAmount[keyof typeof OrganizerApplicationStateFeeAmount];
+
+
+export const OrganizerApplicationStateFeeAmount = {
+  NUMBER_50000: 50000,
+} as const;
+
+export type OrganizerApplicationStateFeeStatus = typeof OrganizerApplicationStateFeeStatus[keyof typeof OrganizerApplicationStateFeeStatus];
+
+
+export const OrganizerApplicationStateFeeStatus = {
+  pending: 'pending',
+  paid: 'paid',
+} as const;
+
+export interface OrganizerApplicationState {
+  id: string;
+  status: OrganizerApplicationStatus;
+  feeAmount: OrganizerApplicationStateFeeAmount;
+  feeStatus: OrganizerApplicationStateFeeStatus;
+  submittedAt: string;
+  /** @nullable */
+  adminNote: string | null;
+}
+
 export interface GateAssignment {
   id: string;
   eventId: string;
@@ -175,6 +210,8 @@ export interface GateAssignment {
 export interface Account {
   id: string;
   role: AccountRole;
+  isAdmin: boolean;
+  organizerApplication: OrganizerApplicationState | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }
@@ -388,6 +425,225 @@ export interface OrganizerSummary {
   refundCount: number;
   events: Event[];
   recentOrders: Order[];
+}
+
+export interface OrganizerApplicationInput {
+  /**
+     * @minLength 10
+     * @maxLength 20
+     */
+  nin: string;
+  /**
+     * @minLength 10
+     * @maxLength 16
+     */
+  phonePrimary: string;
+  /**
+     * @minLength 10
+     * @maxLength 16
+     */
+  phoneSecondary: string;
+  /**
+     * @minLength 10
+     * @maxLength 300
+     */
+  idFrontPath: string;
+  /**
+     * @minLength 10
+     * @maxLength 300
+     */
+  idBackPath: string;
+  /**
+     * @minLength 10
+     * @maxLength 300
+     */
+  organizerPhotoPath: string;
+}
+
+export type OrganizerUploadInputContentType = typeof OrganizerUploadInputContentType[keyof typeof OrganizerUploadInputContentType];
+
+
+export const OrganizerUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface OrganizerUploadInput {
+  /** @maxLength 255 */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: OrganizerUploadInputContentType;
+}
+
+export interface OrganizerUpload {
+  uploadURL: string;
+  objectPath: string;
+}
+
+export type OrganizerPaymentAmount = typeof OrganizerPaymentAmount[keyof typeof OrganizerPaymentAmount];
+
+
+export const OrganizerPaymentAmount = {
+  NUMBER_50000: 50000,
+} as const;
+
+export type OrganizerPaymentCurrency = typeof OrganizerPaymentCurrency[keyof typeof OrganizerPaymentCurrency];
+
+
+export const OrganizerPaymentCurrency = {
+  UGX: 'UGX',
+} as const;
+
+export type OrganizerPaymentStatus = typeof OrganizerPaymentStatus[keyof typeof OrganizerPaymentStatus];
+
+
+export const OrganizerPaymentStatus = {
+  processing: 'processing',
+} as const;
+
+export interface OrganizerPayment {
+  amount: OrganizerPaymentAmount;
+  currency: OrganizerPaymentCurrency;
+  status: OrganizerPaymentStatus;
+  message: string;
+  /** @nullable */
+  redirectUrl: string | null;
+}
+
+export interface AdminUnlockInput {
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  password: string;
+}
+
+export interface AdminSession {
+  isAdmin: boolean;
+  unlocked: boolean;
+}
+
+export interface AdminOverview {
+  eventCount: number;
+  publishedEventCount: number;
+  organizerCount: number;
+  pendingApplicationCount: number;
+  paidTicketCount: number;
+  ticketRevenue: number;
+  serviceFees: number;
+}
+
+export type AdminOrganizerApplicationFeeStatus = typeof AdminOrganizerApplicationFeeStatus[keyof typeof AdminOrganizerApplicationFeeStatus];
+
+
+export const AdminOrganizerApplicationFeeStatus = {
+  pending: 'pending',
+  paid: 'paid',
+} as const;
+
+export type AdminOrganizerApplicationFeeAmount = typeof AdminOrganizerApplicationFeeAmount[keyof typeof AdminOrganizerApplicationFeeAmount];
+
+
+export const AdminOrganizerApplicationFeeAmount = {
+  NUMBER_50000: 50000,
+} as const;
+
+export interface AdminOrganizerApplication {
+  id: string;
+  ownerId: string;
+  applicantName: string;
+  email: string;
+  nin: string;
+  phonePrimary: string;
+  phoneSecondary: string;
+  status: OrganizerApplicationStatus;
+  feeStatus: AdminOrganizerApplicationFeeStatus;
+  feeAmount: AdminOrganizerApplicationFeeAmount;
+  /** @nullable */
+  adminNote: string | null;
+  submittedAt: string;
+}
+
+export type OrganizerApplicationReviewStatus = typeof OrganizerApplicationReviewStatus[keyof typeof OrganizerApplicationReviewStatus];
+
+
+export const OrganizerApplicationReviewStatus = {
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface OrganizerApplicationReview {
+  status: OrganizerApplicationReviewStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  adminNote: string | null;
+}
+
+export interface SiteContent {
+  /** @maxLength 140 */
+  title: string;
+  /** @maxLength 500 */
+  subtitle: string;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  announcement: string | null;
+  /** @maxLength 1200 */
+  about: string;
+}
+
+export interface SiteContentInput {
+  /**
+     * @minLength 3
+     * @maxLength 140
+     */
+  title: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  subtitle: string;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  announcement: string | null;
+  /** @maxLength 1200 */
+  about: string;
+}
+
+export type AdminEventVisibility = typeof AdminEventVisibility[keyof typeof AdminEventVisibility];
+
+
+export const AdminEventVisibility = {
+  published: 'published',
+  hidden: 'hidden',
+} as const;
+
+export type AdminEvent = Event & {
+  ownerId: string;
+  visibility: AdminEventVisibility;
+};
+
+export type AdminEventUpdateVisibility = typeof AdminEventUpdateVisibility[keyof typeof AdminEventUpdateVisibility];
+
+
+export const AdminEventUpdateVisibility = {
+  published: 'published',
+  hidden: 'hidden',
+} as const;
+
+export interface AdminEventUpdate {
+  featured: boolean;
+  visibility: AdminEventUpdateVisibility;
 }
 
 export type ListTravelParams = {

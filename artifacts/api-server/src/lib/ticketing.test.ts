@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
 import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder } from "./ticketing";
+import { decryptKyc, encryptKyc } from "./kyc";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -20,6 +21,12 @@ const rejected = async (fn: () => Promise<unknown>, status: number) => assert.re
 const testIdentity = async (_owner: string) => ({ email: "buyer@example.com", name: "Verified test buyer" });
 const namedTestIdentity = (email: string, name: string) => async (_owner: string) => ({ email, name });
 try {
+  const originalSessionSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = `test-session-secret-${prefix}`;
+  const privateFields = { nin: "CF000000000000", phonePrimary: "+256700000001" };
+  assert.deepEqual(decryptKyc<typeof privateFields>(encryptKyc(privateFields)), privateFields, "Organizer identity fields must round-trip through authenticated encryption.");
+  if (originalSessionSecret === undefined) delete process.env.SESSION_SECRET;
+  else process.env.SESSION_SECRET = originalSessionSecret;
   for (const id of users) await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,$2)", [id, [organizer, otherOrganizer].includes(id) ? "organizer" : "buyer"]);
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
@@ -27,6 +34,8 @@ try {
   const races = await Promise.allSettled(buyers.map(owner => reserve(owner, { eventId: event.id, tier: "Regular", quantity: 1 })));
   assert.equal(races.filter(r => r.status === "fulfilled").length, 2, "Global capacity must admit only two concurrent holds.");
   const wins = races.flatMap((r, i) => r.status === "fulfilled" ? [{ owner: buyers[i], order: r.value }] : []);
+  assert.equal(wins[0].order.fee, 60, "The buyer service fee must be six percent of the ticket subtotal.");
+  assert.equal(wins[0].order.total, 1060, "The ticket total must include the six percent service fee.");
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
   await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "buyer@example.com", phone: "" }, testIdentity), 404);
   const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" }, testIdentity);

@@ -4,11 +4,15 @@ import ticketingRouter from "./ticketing";
 import offlineRouter from "./offline";
 import notificationsRouter from "./notifications";
 import payoutsRouter from "./payouts";
+import adminRouter from "./admin";
+import webhooksRouter from "./webhooks";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(webhooksRouter);
 router.use(ticketingRouter);
+router.use(adminRouter);
 router.use(offlineRouter);
 router.use(notificationsRouter);
 router.use(payoutsRouter);

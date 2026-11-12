@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'wouter';
 import { ArrowRight, MapPin, Music, Drama, Moon, Trophy, Sparkles, Briefcase, Ticket, ScanLine } from 'lucide-react';
-import { useGetDiscovery, useListEvents } from '@workspace/api-client-react';
+import { useGetDiscovery, useGetSiteContent, useListEvents } from '@workspace/api-client-react';
 import { EventCard, EventCardSkeleton, EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
 import { eventDate, eventTime, ugx, usePageMeta } from '@/lib/viticket';
@@ -17,7 +17,8 @@ const CAT_ICON: Record<string, typeof Music> = {
 };
 
 export default function Home() {
-  usePageMeta('Discover events across Uganda', 'Find events, travel and tours across Uganda with viticket.');
+  const siteContent = useGetSiteContent();
+  usePageMeta(siteContent.data?.title ?? 'Discover events across Uganda', siteContent.data?.subtitle ?? 'Find events, travel and tours across Uganda with viticket.');
   const discovery = useGetDiscovery();
   const events = useListEvents(undefined, { query: { refetchInterval: finitePoll(30000), queryKey: ['/api/events'] } });
 
@@ -48,9 +49,9 @@ export default function Home() {
             <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} event${discovery.data.eventCount === 1 ? '' : 's'} across Uganda` : 'Across Uganda'}</span>
           </div>
           <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
-            Somewhere out there,<br />
-            <span className="text-[#22C35D] [text-shadow:0_0_40px_rgba(34,195,93,.35)]">your night</span> is waiting.
+            {siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D] [text-shadow:0_0_40px_rgba(34,195,93,.35)]">your night</span> is waiting.</>}
           </h1>
+          {siteContent.data?.subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed vt-rise" style={{ animationDelay: '130ms' }}>{siteContent.data.subtitle}</p>}
           {hero ? (
             <div className="mt-8 vt-rise flex flex-col sm:flex-row sm:items-center gap-4" style={{ animationDelay: '180ms' }}>
               <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
@@ -71,6 +72,13 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {siteContent.data?.announcement && <div className="border-b border-[#31523b] bg-[#1a3020]">
+        <div className="mx-auto max-w-7xl px-4 md:px-8 py-3 flex items-start gap-3 text-sm text-[#d4e3d8]" data-testid="text-home-announcement">
+          <span className="mt-1.5 w-2 h-2 shrink-0 rounded-full bg-[#22C35D]" />
+          <p>{siteContent.data.announcement}</p>
+        </div>
+      </div>}
 
       <div className="mx-auto max-w-7xl px-4 md:px-8">
         {/* CATEGORIES */}
@@ -225,6 +233,13 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {siteContent.data?.about && <section className="mt-14 md:mt-20 border-t border-[#1a2b21] pt-8 md:pt-10">
+          <div className="grid md:grid-cols-[.7fr_1.3fr] gap-5 md:gap-12 items-start">
+            <div><div className="vt-eyebrow mb-2">About Viticket</div><h2 className="text-2xl md:text-3xl font-bold tracking-tight">More of Uganda,<br />together.</h2></div>
+            <p className="max-w-3xl text-sm md:text-base leading-7 text-[#a9bdb0]" data-testid="text-home-about">{siteContent.data.about}</p>
+          </div>
+        </section>}
       </div>
     </div>
   );

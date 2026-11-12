@@ -8,10 +8,13 @@
 import type { AccountRole } from './accountRole';
 import type { EventTeamMember } from './eventTeamMember';
 import type { GateAssignment } from './gateAssignment';
+import type { OrganizerApplicationState } from './organizerApplicationState';
 
 export interface Account {
   id: string;
   role: AccountRole;
+  isAdmin: boolean;
+  organizerApplication: OrganizerApplicationState | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }

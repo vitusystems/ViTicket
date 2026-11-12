@@ -30,7 +30,7 @@ export function eventTime(iso: string) {
 
 export function pricing(unit: number, qty: number) {
   const subtotal = unit * qty;
-  const fee = Math.round(subtotal * 0.05);
+  const fee = Math.round(subtotal * 0.06);
   return { subtotal, fee, total: subtotal + fee };
 }
 

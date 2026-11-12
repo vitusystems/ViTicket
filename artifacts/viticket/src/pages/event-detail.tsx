@@ -251,7 +251,7 @@ export default function EventDetail() {
 
             <div className="mt-5 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm">
               <Row l={`${count} x ${tier}`} v={ugx(p.subtotal)} />
-              <Row l="Service fee (5%)" v={ugx(p.fee)} />
+              <Row l="Service fee (6%)" v={ugx(p.fee)} />
               <div className="flex justify-between pt-2 text-base font-bold"><span>Total</span><span data-testid="text-total">{ugx(p.total)}</span></div>
             </div>
 

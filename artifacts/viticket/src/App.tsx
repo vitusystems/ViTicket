@@ -26,6 +26,7 @@ import Gates from '@/pages/gates';
 import OrganizerTeam from '@/pages/organizer-team';
 import OrganizerPayouts from '@/pages/organizer-payouts';
 import OrganizerFinance from '@/pages/organizer-finance';
+import AdminPage from '@/pages/admin';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 // REQUIRED — copy verbatim. Resolves the key from window.location.hostname so the
@@ -148,6 +149,7 @@ function ClerkQueryClientCacheInvalidator() {
 const CheckoutPage = () => <Protected need="signed-in"><Checkout /></Protected>;
 const TicketsPage = () => <Protected need="signed-in"><Tickets /></Protected>;
 const AccountRoute = () => <Protected need="signed-in"><AccountPage /></Protected>;
+const AdminRoute = () => <Protected need="signed-in"><AdminPage /></Protected>;
 const OrganizerPage = () => <Protected need="organizer"><Organizer /></Protected>;
 const GatesPage = () => <Protected need="organizer"><Gates /></Protected>;
 const OrganizerTeamPage = () => <Protected need="organizer"><OrganizerTeam /></Protected>;
@@ -173,6 +175,7 @@ function Router() {
           <Route path="/tickets" component={TicketsPage} />
           <Route path="/saved" component={Saved} />
           <Route path="/account" component={AccountRoute} />
+          <Route path="/admin" component={AdminRoute} />
           <Route path="/organizer" component={OrganizerPage} />
           <Route path="/organizer/attendees" component={EventGuestsPage} />
           <Route path="/organizer/gates" component={GatesPage} />
