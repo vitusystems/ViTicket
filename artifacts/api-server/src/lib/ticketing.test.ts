@@ -34,8 +34,9 @@ try {
   const races = await Promise.allSettled(buyers.map(owner => reserve(owner, { eventId: event.id, tier: "Regular", quantity: 1 })));
   assert.equal(races.filter(r => r.status === "fulfilled").length, 2, "Global capacity must admit only two concurrent holds.");
   const wins = races.flatMap((r, i) => r.status === "fulfilled" ? [{ owner: buyers[i], order: r.value }] : []);
-  assert.equal(wins[0].order.fee, 60, "The buyer service fee must be six percent of the ticket subtotal.");
-  assert.equal(wins[0].order.total, 1060, "The ticket total must include the six percent service fee.");
+  assert.equal(wins[0].order.fee, 60, "Viticket must retain six percent of the ticket sale.");
+  assert.equal(wins[0].order.total, 1000, "The system fee must not be added to the buyer's listed ticket price.");
+  assert.equal(wins[0].order.total - wins[0].order.fee, 940, "The organizer must receive the remaining 94 percent.");
   assert.equal((await getEvents(otherOrganizer)).find(e => e.id === event.id)?.remaining, 0);
   await rejected(() => complete(buyers[11], wins[0].order.id, { name: "No", email: "buyer@example.com", phone: "" }, testIdentity), 404);
   const confirmed = await complete(wins[0].owner, wins[0].order.id, { name: "Buyer", email: "buyer@example.com", phone: "" }, testIdentity);

@@ -85,11 +85,13 @@ export default function Checkout() {
               <p className="mt-2 text-sm text-[#9db4a4]">{order.travel ? `${order.travel.origin} → ${order.travel.destination}` : order.venue}</p>
               <div className="mt-6 grid gap-3 text-sm">
                 <div className="flex justify-between gap-4 text-[#B9CCBF]"><span>{order.quantity} × {order.tier} ticket{order.quantity === 1 ? "" : "s"}</span><span>{ugx(order.subtotal)}</span></div>
-                <div className="flex justify-between gap-4 text-[#B9CCBF]"><span>Platform service fee (6%)</span><span>{ugx(order.fee)}</span></div>
                 {order.discount > 0 && <div className="flex justify-between gap-4 text-[#B9CCBF]"><span>Discount</span><span>−{ugx(order.discount)}</span></div>}
                 <div className="mt-2 flex justify-between border-t border-[#203328] pt-4 text-base font-bold text-[#E7EFE9]" data-testid="text-checkout-total">
                   <span>Total due</span><span>{ugx(order.total)}</span>
                 </div>
+                <p className="mt-2 rounded-lg border border-[#294333] bg-[#0b1510] p-3 text-xs leading-relaxed text-[#9db4a4]" data-testid="text-fee-allocation">
+                  Viticket retains a 6% system fee ({ugx(order.fee)}) from this sale. It is not added to your total; the organizer receives the remaining 94% ({ugx(order.total - order.fee)}).
+                </p>
               </div>
             </div>
 

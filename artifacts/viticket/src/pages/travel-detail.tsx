@@ -165,8 +165,9 @@ export default function TravelDetail() {
               {seated && chosen.length > 0 && <div className="text-sm">Seats <span className="font-mono text-[#9bd8ad]" data-testid="text-selected-seats">{chosen.join(', ')}</span></div>}
               <div className="space-y-1.5 text-sm text-[#B9CCBF]">
                 <div className="flex justify-between"><span>{q} x Regular fare</span><span>{ugx(price.subtotal)}</span></div>
-                <div className="flex justify-between"><span>Service fee (6%)</span><span>{ugx(price.fee)}</span></div>
-                <div className="flex justify-between font-bold text-[#E7EFE9] text-base pt-1"><span>Estimated total</span><span data-testid="text-estimate">{ugx(price.total)}</span></div>
+                <div className="flex justify-between"><span>Viticket system fee (6%, from sale)</span><span>{ugx(price.fee)}</span></div>
+                <div className="flex justify-between font-bold text-[#E7EFE9] text-base pt-1"><span>Total due</span><span data-testid="text-estimate">{ugx(price.total)}</span></div>
+                <div className="text-[11px] leading-relaxed text-[#7E9A88]">The 6% fee is deducted from the fare, not added to your price. The operator receives the remaining 94%.</div>
               </div>
               <button className="vt-btn vt-primary w-full h-12 text-[15px]" disabled={!ready || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve-trip">
                 {payment.isLoading ? 'Checking checkout...' : payment.data?.mode !== 'live' || payment.isError ? 'Checkout unavailable' : reserve.isPending ? 'Holding seats...' : departed || maxQty === 0 ? 'Not available' : seated && chosen.length < q ? `Choose ${q - chosen.length} more seat${q - chosen.length === 1 ? '' : 's'}` : 'Hold for 10 minutes'}

@@ -1,1 +1,2 @@
 - [Account and inventory boundaries](account-boundaries.md) — organizer enrollment is self-service but ownership-limited; anonymous demo data must not be claimed.
+- [Ticket fees and organizer settlement](ticket-fees-and-settlement.md) — the 6% platform fee comes out of ticket proceeds; organizers receive the remaining 94%.

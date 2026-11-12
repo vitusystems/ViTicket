@@ -15,6 +15,9 @@ type OrderPaymentRow = {
   event_id: string;
   owner: string;
   data: {
+    subtotal: number;
+    discount: number;
+    fee: number;
     total: number;
     currency: string;
     expiresAt: string;
@@ -122,7 +125,9 @@ async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", m
 
 export async function startTicketPayment(owner: string, orderId: string, rawPhone: string, callbackUrl: string): Promise<TicketPaymentStatus> {
   const initialOrder = await ownedOrder(owner, orderId);
-  if (Number(initialOrder.data.total) === 0) {
+  const initialSubtotal = Math.max(0, Number(initialOrder.data.subtotal) || 0);
+  const initialDiscount = Math.min(initialSubtotal, Math.max(0, Number(initialOrder.data.discount) || 0));
+  if (initialSubtotal - initialDiscount === 0) {
     if (initialOrder.status !== "held" || new Date(initialOrder.expires_at).getTime() <= Date.now()) {
       fail(409, "This ticket hold has expired. Reserve the tickets again.");
     }
@@ -181,7 +186,11 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
       fail(409, "This ticket hold has expired. Reserve the tickets again before paying.");
     }
     if (order.data.currency !== "UGX") fail(400, "MarzPay ticket payments are available in UGX only.");
-    if (!Number.isSafeInteger(order.data.total) || order.data.total < 500 || order.data.total > 10_000_000) {
+    const subtotal = Math.max(0, Number(order.data.subtotal) || 0);
+    const discount = Math.min(subtotal, Math.max(0, Number(order.data.discount) || 0));
+    const buyerTotal = subtotal - discount;
+    const fee = Math.round(buyerTotal * 0.06);
+    if (!Number.isSafeInteger(buyerTotal) || buyerTotal < 500 || buyerTotal > 10_000_000) {
       fail(400, "MarzPay accepts ticket totals from UGX 500 to UGX 10,000,000.");
     }
     if (Date.parse(order.data.eventDate) <= Date.now()) fail(409, "This event has already started.");
@@ -189,6 +198,7 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     const reference = randomUUID();
     const paymentId = randomUUID();
     const extendedExpiry = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+    order.data = { ...order.data, fee, total: buyerTotal };
     const stored = {
       ...order.data,
       expiresAt: extendedExpiry,
@@ -196,13 +206,13 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     };
     await client.query(
       "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency,message) VALUES($1,$2,$3,'initiating',$4,'UGX',$5)",
-      [paymentId, orderId, reference, order.data.total, "Waiting for MarzPay to start the mobile money request."],
+      [paymentId, orderId, reference, buyerTotal, "Waiting for MarzPay to start the mobile money request."],
     );
     await client.query("UPDATE viticket_orders SET data=$1,expires_at=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(stored), extendedExpiry, orderId, owner]);
     await client.query("COMMIT");
     payment = {
       id: paymentId, order_id: orderId, reference, provider_transaction_id: null,
-      status: "initiating", amount: order.data.total, currency: "UGX",
+      status: "initiating", amount: buyerTotal, currency: "UGX",
       message: "Contacting MarzPay.", created_at: new Date(), updated_at: new Date(), owner,
     };
   } catch (error) {

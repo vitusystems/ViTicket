@@ -4,15 +4,35 @@ import { GetOrganizerPayoutsResponse, RequestOrganizerPayoutBody } from "@worksp
 import { fail } from "../lib/ticketing";
 
 const router = Router();
-const unavailableMessage = "Payouts are paused until MarzPay confirms a live account with disbursement access. No funds have been transferred.";
+const unavailableMessage = "Automatic transfers are paused until MarzPay confirms live disbursement access. The organizer share is still calculated below.";
 
 router.get("/organizer/payouts", async (_req, res): Promise<void> => {
-  const requests = await pool.query(
+  const [requests, sales, sent] = await Promise.all([
+    pool.query(
     "SELECT id,amount,currency,status,reference,created_at AS \"createdAt\" FROM viticket_payout_requests WHERE organizer_id=$1 ORDER BY created_at DESC LIMIT 50",
     [res.locals.owner],
-  );
+    ),
+    pool.query<{ gross: string; fees: string }>(
+      `SELECT
+         COALESCE(SUM(GREATEST((o.data->>'subtotal')::integer-COALESCE((o.data->>'discount')::integer,0),0)),0)::text AS gross,
+         COALESCE(SUM(COALESCE((o.data->>'fee')::integer,0)),0)::text AS fees
+       FROM viticket_orders o
+       JOIN viticket_events e ON e.id=o.event_id
+       WHERE e.owner=$1 AND o.status='confirmed'
+         AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
+         AND o.data->'marzpay'->>'state'='paid'`,
+      [res.locals.owner],
+    ),
+    pool.query<{ amount: string }>(
+      "SELECT COALESCE(SUM(amount),0)::text AS amount FROM viticket_payout_requests WHERE organizer_id=$1 AND status IN ('processing','paid')",
+      [res.locals.owner],
+    ),
+  ]);
+  const paidSales = Number(sales.rows[0]?.gross ?? 0);
+  const systemFees = Number(sales.rows[0]?.fees ?? 0);
+  const alreadySent = Number(sent.rows[0]?.amount ?? 0);
   res.json(GetOrganizerPayoutsResponse.parse({
-    paidSales: 0, available: 0, currency: "UGX", requests: requests.rows,
+    paidSales, available: Math.max(0, paidSales - systemFees - alreadySent), currency: "UGX", requests: requests.rows,
     enabled: false, message: unavailableMessage,
   }));
 });

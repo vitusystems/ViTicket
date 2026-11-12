@@ -30,7 +30,15 @@ type TransactionalOrderEffect = (client: EffectClient, order: Order) => Promise<
 
 export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
-  return { ...row.data, status };
+  const data = { ...row.data };
+  if (row.status === "held" && !["initiating", "processing", "paid"].includes(data.marzpay?.state ?? "")) {
+    const subtotal = Math.max(0, Number(data.subtotal) || 0);
+    const discount = Math.min(subtotal, Math.max(0, Number(data.discount) || 0));
+    const buyerTotal = subtotal - discount;
+    data.fee = Math.round(buyerTotal * 0.06);
+    data.total = buyerTotal;
+  }
+  return { ...data, status };
 }
 export function publicEventImage(id: string, image: string) {
   return image.startsWith("/objects/event-flyers/")
@@ -157,7 +165,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     const order: Order = {
       id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: publicEventImage(event.id, event.image),
       eventDate: event.startsAt, venue: event.venue, tier: input.tier, quantity: input.quantity, seats,
-      subtotal, discount, fee, total: subtotal - discount + fee, currency: "UGX", status: "held",
+      subtotal, discount, fee, total: subtotal - discount, currency: "UGX", status: "held",
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 600000).toISOString(), tickets: [],
       ...(event.travel ? { travel: event.travel } : {}),
     };

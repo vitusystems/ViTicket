@@ -274,8 +274,9 @@ export default function EventDetail() {
 
             <div className="mt-5 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm">
               <Row l={`${count} x ${tier}`} v={ugx(p.subtotal)} />
-              <Row l="Service fee (6%)" v={ugx(p.fee)} />
-              <div className="flex justify-between pt-2 text-base font-bold"><span>Total</span><span data-testid="text-total">{ugx(p.total)}</span></div>
+              <Row l="Viticket system fee (6%, from sale)" v={ugx(p.fee)} />
+              <div className="flex justify-between pt-2 text-base font-bold"><span>Total due</span><span data-testid="text-total">{ugx(p.total)}</span></div>
+              <p className="text-[11px] leading-relaxed text-[#7E9A88]">The 6% fee is deducted from the ticket sale, not added to your price. The organizer receives the remaining 94%.</p>
             </div>
 
             <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve">

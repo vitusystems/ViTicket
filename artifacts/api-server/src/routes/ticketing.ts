@@ -171,9 +171,12 @@ router.get("/organizer/summary", async (req, res): Promise<void> => {
     orders = eventOrders;
   }
   const confirmed = orders.filter(o => ["confirmed", "refund_requested"].includes(o.status));
+  const settledSales = orders.filter(o => o.status === "confirmed");
   const tickets = confirmed.flatMap(o => o.tickets);
+  const paidSales = settledSales.reduce((s, o) => s + o.subtotal - o.discount, 0);
+  const serviceFees = settledSales.reduce((s, o) => s + o.fee, 0);
   res.json(GetOrganizerSummaryResponse.parse({
-    revenue: confirmed.filter(o => o.status === "confirmed").reduce((s, o) => s + o.subtotal - o.discount, 0),
+    revenue: Math.max(0, paidSales - serviceFees), grossSales: paidSales, serviceFees,
     ticketCount: tickets.length, checkedInCount: tickets.filter(t => t.checkedIn).length,
     eventCount: events.filter(e => e.isOwned).length,
     refundCount: orders.filter(o => o.status === "refund_requested").length,

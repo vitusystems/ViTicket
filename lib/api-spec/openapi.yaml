@@ -874,9 +874,12 @@ components:
         travel: { $ref: "#/components/schemas/TravelDetails" }
     OrganizerSummary:
       type: object
-      required: [revenue, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
+      required: [revenue, grossSales, serviceFees, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
       properties:
+        # revenue is the organizer's 94% share after viticket's 6% system fee.
         revenue: { type: integer }
+        grossSales: { type: integer }
+        serviceFees: { type: integer }
         ticketCount: { type: integer }
         checkedInCount: { type: integer }
         eventCount: { type: integer }
