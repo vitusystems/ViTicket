@@ -470,12 +470,36 @@ paths:
             schema: { $ref: "#/components/schemas/ReservationInput" }
       responses:
         "201":
-          description: Ten minute hold created
+          description: Ticket inventory held for ten minutes
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
+  /orders/{id}/payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getTicketPaymentStatus
+      responses:
+        "200":
+          description: Latest payment status for this account's booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketPaymentStatus" }
+    post:
+      operationId: startTicketPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketPaymentInput" }
+      responses:
+        "200":
+          description: Mobile money collection request started or current request returned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketPaymentStatus" }
         "503":
-          description: Live payment processing is unavailable; no booking hold was created
+          description: Live MarzPay collections are unavailable
   /tickets/{id}/transfer:
     post:
       operationId: transferTicket
@@ -723,6 +747,19 @@ components:
         provider: { type: string }
         configured: { type: boolean }
         mode: { type: string, enum: [unavailable, live] }
+        message: { type: string }
+    TicketPaymentInput:
+      type: object
+      properties:
+        phoneNumber: { type: string, minLength: 10, maxLength: 16 }
+    TicketPaymentStatus:
+      type: object
+      required: [status, amount, currency, reference, message]
+      properties:
+        status: { type: string, enum: [not_started, initiating, processing, paid, failed, cancelled] }
+        amount: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [UGX] }
+        reference: { type: ["string", "null"] }
         message: { type: string }
     HealthStatus:
       type: object

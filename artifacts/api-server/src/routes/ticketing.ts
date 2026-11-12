@@ -9,6 +9,8 @@ import {
   GetPaymentConfigResponse,
   ListTravelQueryParams, ListTravelResponse, GetSiteContentResponse,
   CreateEventFlyerUploadBody, CreateEventFlyerUploadResponse,
+  GetTicketPaymentStatusParams, GetTicketPaymentStatusResponse,
+  StartTicketPaymentParams, StartTicketPaymentBody, StartTicketPaymentResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { accountContext } from "../middlewares/account";
@@ -20,6 +22,8 @@ import { ugandaDay } from "../lib/travel";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import { createPrivateUploadUrl } from "../lib/objectStorage";
 import { randomUUID } from "node:crypto";
+import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
+import { getTicketPaymentStatus, startTicketPayment } from "../lib/ticket-payments";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -37,8 +41,8 @@ router.get("/travel", async (req, res): Promise<void> => {
   if (query.date) trips = trips.filter(e => ugandaDay(e.startsAt) === query.date);
   res.json(ListTravelResponse.parse(trips));
 });
-router.get("/payments/config", (_req, res): void => {
-  res.json(GetPaymentConfigResponse.parse(paymentConfig()));
+router.get("/payments/config", async (_req, res): Promise<void> => {
+  res.json(GetPaymentConfigResponse.parse(await paymentConfig()));
 });
 router.get("/site-content", async (_req, res): Promise<void> => {
   const result = await pool.query("SELECT data FROM viticket_site_content WHERE key='home'");
@@ -95,11 +99,25 @@ router.get("/orders", async (_req, res): Promise<void> => {
   res.json(ListOrdersResponse.parse(await getOrders(res.locals.owner)));
 });
 router.post("/orders", async (req, res): Promise<void> => {
-  if (String(paymentConfig().mode) !== "live") {
+  if ((await paymentConfig()).mode !== "live") {
     fail(503, "Checkout is temporarily unavailable while live payment access is verified.");
   }
   const input = ReserveTicketsBody.parse(req.body);
   res.status(201).json(ReserveTicketsResponse.parse(await reserve(res.locals.owner, input)));
+});
+router.get("/orders/:id/payment", async (req, res): Promise<void> => {
+  const { id } = GetTicketPaymentStatusParams.parse(req.params);
+  res.json(GetTicketPaymentStatusResponse.parse(await getTicketPaymentStatus(res.locals.owner, id)));
+});
+router.post("/orders/:id/payment", async (req, res): Promise<void> => {
+  const { id } = StartTicketPaymentParams.parse(req.params);
+  const input = StartTicketPaymentBody.parse(req.body);
+  const host = getClerkProxyHost(req);
+  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const protocol = process.env.NODE_ENV === "production" || forwardedProto === "https" ? "https" : req.protocol;
+  const callbackUrl = host ? `${protocol}://${host}/api/webhooks/marzpay` : "";
+  const result = await startTicketPayment(res.locals.owner, id, input.phoneNumber ?? "", callbackUrl);
+  res.json(StartTicketPaymentResponse.parse(result));
 });
 router.post("/tickets/:id/transfer", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);

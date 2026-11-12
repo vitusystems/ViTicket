@@ -24,6 +24,9 @@ export function fail(status: number, message: string): never { throw new Ticketi
 export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
 type EventRow = { id: string; owner: string | null; data: EventData };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
+export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "marzpay" | "free" };
+type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null }> };
+type TransactionalOrderEffect = (client: EffectClient, order: Order) => Promise<void>;
 
 export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
@@ -163,7 +166,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     return order;
   } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
 }
-export async function mutateOrder(owner: string, id: string, mutate: (order: Order) => void) {
+export async function mutateOrder(owner: string, id: string, mutate: (order: Order) => void, effect?: TransactionalOrderEffect) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -174,14 +177,17 @@ export async function mutateOrder(owner: string, id: string, mutate: (order: Ord
     if (!result.rows[0]) fail(404, "Booking not found.");
     const order = orderView(result.rows[0]);
     mutate(order);
-    await client.query("UPDATE viticket_orders SET data=$1,status=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(order), order.status, id, owner]);
+    await client.query("UPDATE viticket_orders SET data=$1,status=$2,expires_at=$3 WHERE id=$4 AND owner=$5", [
+      JSON.stringify(order), order.status, new Date(order.expiresAt), id, owner,
+    ]);
+    if (effect) await effect(client as unknown as EffectClient, order);
     await client.query("COMMIT");
     return order;
   } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
 }
-type VerifiedIdentity = { email: string; name: string };
+export type VerifiedIdentity = { email: string; name: string };
 type IdentityResolver = (owner: string) => Promise<VerifiedIdentity>;
-async function verifiedClerkIdentity(owner: string): Promise<VerifiedIdentity> {
+export async function verifiedClerkIdentity(owner: string): Promise<VerifiedIdentity> {
   const user = await clerkClient.users.getUser(owner);
   const email = user.emailAddresses.find(e => e.id === user.primaryEmailAddressId && e.verification?.status === "verified")?.emailAddress;
   if (!email) fail(403, "Verify your account email before tickets can be issued.");
@@ -193,7 +199,13 @@ export async function verifyBuyerEmail(owner: string, requestedEmail: string) {
   if (requestedEmail.trim().toLowerCase() !== identity.email.toLowerCase()) fail(400, "Use your verified account email before submitting payment.");
   return identity;
 }
-export async function complete(owner: string, id: string, buyer: { name: string; email: string; phone: string }, identityResolver: IdentityResolver = verifiedClerkIdentity) {
+export async function complete(
+  owner: string,
+  id: string,
+  buyer: { name: string; email: string; phone: string },
+  identityResolver: IdentityResolver = verifiedClerkIdentity,
+  payment?: TicketPaymentSettlement,
+) {
   const identity = await identityResolver(owner);
   if (buyer.email.trim().toLowerCase() !== identity.email.toLowerCase()) fail(400, "Use your verified account email for ticket checkout.");
   let issuedNow = false;
@@ -202,6 +214,13 @@ export async function complete(owner: string, id: string, buyer: { name: string;
     if (order.status === "expired") fail(409, "Your 10-minute hold has expired. Please reserve again.");
     if (order.status !== "held") fail(409, "This booking cannot be confirmed.");
     order.status = "confirmed";
+    if (payment) {
+      Object.assign(order, { marzpay: {
+        state: "paid", reference: payment.reference, transactionId: payment.transactionId,
+        ...(payment.paymentId ? { paymentId: payment.paymentId } : {}),
+        ...(payment.method ? { method: payment.method } : {}),
+      } });
+    }
     issuedNow = true;
     order.tickets = Array.from({ length: order.quantity }, (_, index): Ticket => ({
       id: randomUUID(), orderId: order.id, eventId: order.eventId, eventTitle: order.eventTitle,
@@ -211,7 +230,13 @@ export async function complete(owner: string, id: string, buyer: { name: string;
       checkedIn: false, status: "valid",
       ...(order.travel ? { travel: order.travel } : {}),
     }));
-  });
+  }, payment?.paymentId ? async (client) => {
+    const saved = await client.query(
+      "UPDATE viticket_ticket_payments SET status='paid',provider_transaction_id=$1,message='Payment verified and tickets issued.',updated_at=NOW() WHERE id=$2 AND status IN ('initiating','processing','paid')",
+      [payment.transactionId, payment.paymentId],
+    );
+    if (!saved.rowCount) fail(409, "This payment attempt is no longer active.");
+  } : undefined);
   if (issuedNow && updated.status === "confirmed" && updated.tickets.length) {
     void sendPush(owner, { title: "Your viticket is ready", body: `${updated.eventTitle} · ${updated.quantity} ticket${updated.quantity === 1 ? "" : "s"} added to My tickets.`, url: "tickets" })
       .catch(err => logger.warn({ err, orderId: id }, "Could not send ticket-ready push notification"));

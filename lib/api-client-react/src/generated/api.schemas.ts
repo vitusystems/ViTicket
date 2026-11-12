@@ -242,6 +242,43 @@ export interface PaymentConfig {
   message: string;
 }
 
+export interface TicketPaymentInput {
+  /**
+     * @minLength 10
+     * @maxLength 16
+     */
+  phoneNumber?: string;
+}
+
+export type TicketPaymentStatusStatus = typeof TicketPaymentStatusStatus[keyof typeof TicketPaymentStatusStatus];
+
+
+export const TicketPaymentStatusStatus = {
+  not_started: 'not_started',
+  initiating: 'initiating',
+  processing: 'processing',
+  paid: 'paid',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export type TicketPaymentStatusCurrency = typeof TicketPaymentStatusCurrency[keyof typeof TicketPaymentStatusCurrency];
+
+
+export const TicketPaymentStatusCurrency = {
+  UGX: 'UGX',
+} as const;
+
+export interface TicketPaymentStatus {
+  status: TicketPaymentStatusStatus;
+  /** @minimum 0 */
+  amount: number;
+  currency: TicketPaymentStatusCurrency;
+  /** @nullable */
+  reference: string | null;
+  message: string;
+}
+
 export interface HealthStatus {
   status: string;
 }

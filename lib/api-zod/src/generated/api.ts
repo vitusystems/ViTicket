@@ -1209,6 +1209,49 @@ export const ReserveTicketsResponse = zod.object({
 })
 
 
+export const GetTicketPaymentStatusParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getTicketPaymentStatusResponseAmountMin = 0;
+
+
+
+export const GetTicketPaymentStatusResponse = zod.object({
+  "status": zod.enum(['not_started', 'initiating', 'processing', 'paid', 'failed', 'cancelled']),
+  "amount": zod.number().int().min(getTicketPaymentStatusResponseAmountMin),
+  "currency": zod.enum(['UGX']),
+  "reference": zod.string().nullable(),
+  "message": zod.string()
+})
+
+
+export const StartTicketPaymentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const startTicketPaymentBodyPhoneNumberMin = 10;
+export const startTicketPaymentBodyPhoneNumberMax = 16;
+
+
+
+export const StartTicketPaymentBody = zod.object({
+  "phoneNumber": zod.string().min(startTicketPaymentBodyPhoneNumberMin).max(startTicketPaymentBodyPhoneNumberMax).optional()
+})
+
+export const startTicketPaymentResponseAmountMin = 0;
+
+
+
+export const StartTicketPaymentResponse = zod.object({
+  "status": zod.enum(['not_started', 'initiating', 'processing', 'paid', 'failed', 'cancelled']),
+  "amount": zod.number().int().min(startTicketPaymentResponseAmountMin),
+  "currency": zod.enum(['UGX']),
+  "reference": zod.string().nullable(),
+  "message": zod.string()
+})
+
+
 export const TransferTicketParams = zod.object({
   "id": zod.coerce.string()
 })

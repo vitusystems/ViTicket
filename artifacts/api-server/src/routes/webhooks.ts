@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request } from "express";
 import { pool } from "@workspace/db";
+import { recordTicketPaymentWebhook } from "../lib/ticket-payments";
+import type { MarzPayCollectionResult } from "../lib/marzpay";
 
 const router = Router();
 type RawBodyRequest = Request & { rawBody?: string };
@@ -11,8 +13,10 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
   const timestamp = req.get("x-marzpay-timestamp") ?? "";
   const signatureHeader = req.get("x-marzpay-signature") ?? "";
   const match = signatureHeader.match(/(?:^|,)v1=([a-f0-9]{64})(?:,|$)/i);
+  const signedTimestamp = signatureHeader.match(/(?:^|,)t=(\d+)(?:,|$)/i)?.[1];
   const seconds = Number(timestamp);
-  if (!secret || !rawBody || !match || !Number.isInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) {
+  if (!secret || !rawBody || !match || signedTimestamp !== timestamp ||
+    !Number.isInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) {
     res.status(401).json({ error: "Invalid payment callback." });
     return;
   }
@@ -25,12 +29,10 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
 
   const payload = req.body as {
     event_type?: string;
-    transaction?: {
-      reference?: string;
-      status?: string;
-      amount?: { raw?: number; currency?: string };
+    transaction?: MarzPayCollectionResult["transaction"];
+    collection?: MarzPayCollectionResult["collection"] & {
+      provider_transaction_id?: string;
     };
-    collection?: { provider_transaction_id?: string };
   };
   const reference = payload.transaction?.reference;
   if (!reference || !/^collection\.(completed|failed|cancelled)$/.test(payload.event_type ?? "")) {
@@ -42,7 +44,12 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
     [reference],
   );
   if (!payment.rows[0]) {
-    res.status(404).json({ error: "Payment reference not found." });
+    const found = await recordTicketPaymentWebhook(reference, payload as MarzPayCollectionResult);
+    if (!found) {
+      res.status(404).json({ error: "Payment reference not found." });
+      return;
+    }
+    res.sendStatus(200);
     return;
   }
   const completed = payload.event_type === "collection.completed" &&
