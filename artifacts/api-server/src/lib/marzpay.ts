@@ -22,7 +22,7 @@ function unavailable(message: string): PaymentConfig {
 
 export async function paymentConfig(): Promise<PaymentConfig> {
   if (readinessCache && readinessCache.until > Date.now()) return readinessCache.result;
-  if (!process.env.MARZPAY_API_KEY || !process.env.MARZPAY_API_SECRET || !process.env.MARZPAY_WEBHOOK_SECRET) {
+  if (!process.env.MARZPAY_API_KEY?.trim() || !process.env.MARZPAY_API_SECRET?.trim() || !process.env.MARZPAY_WEBHOOK_SECRET?.trim()) {
     const result = unavailable("MarzPay API credentials and a webhook signing secret are required.");
     readinessCache = { result, until: Date.now() + 30_000 };
     return result;
@@ -55,8 +55,8 @@ function readinessMessage(reasons: Array<ReadinessReason | undefined>) {
 }
 
 function credentials() {
-  const key = process.env.MARZPAY_API_KEY;
-  const secret = process.env.MARZPAY_API_SECRET;
+  const key = process.env.MARZPAY_API_KEY?.trim();
+  const secret = process.env.MARZPAY_API_SECRET?.trim();
   if (!key || !secret) fail(503, "Live MarzPay collections are not configured.");
   return `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`;
 }
@@ -122,7 +122,7 @@ async function liveCollectionsReady(provider: "mtn" | "airtel") {
 }
 
 export async function assertTicketCollectionReady(phone: string) {
-  if (!process.env.MARZPAY_WEBHOOK_SECRET) fail(503, "MarzPay webhook signing is not configured.");
+  if (!process.env.MARZPAY_WEBHOOK_SECRET?.trim()) fail(503, "MarzPay webhook signing is not configured.");
   const provider = providerFromUgPhone(phone);
   if (!provider) fail(400, "Enter a valid Ugandan MTN or Airtel mobile money number.");
   if (!(await liveCollectionsReady(provider))) {
@@ -132,7 +132,7 @@ export async function assertTicketCollectionReady(phone: string) {
 }
 
 export async function assertOrganizerFeeCollectionReady(phone: string) {
-  if (!process.env.MARZPAY_WEBHOOK_SECRET) fail(503, "MarzPay webhook signing is not configured.");
+  if (!process.env.MARZPAY_WEBHOOK_SECRET?.trim()) fail(503, "MarzPay webhook signing is not configured.");
   const provider = providerFromUgPhone(phone);
   if (!provider) fail(400, "Use an active Ugandan MTN or Airtel number for the application fee.");
   if (!(await liveCollectionsReady(provider))) {
