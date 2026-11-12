@@ -8,7 +8,7 @@ const router = Router();
 type RawBodyRequest = Request & { rawBody?: string };
 
 router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
-  const secret = process.env.MARZPAY_WEBHOOK_SECRET;
+  const secret = process.env.MARZPAY_WEBHOOK_SECRET?.trim();
   const rawBody = (req as RawBodyRequest).rawBody;
   const timestamp = req.get("x-marzpay-timestamp") ?? "";
   const signatureHeader = req.get("x-marzpay-signature") ?? "";
