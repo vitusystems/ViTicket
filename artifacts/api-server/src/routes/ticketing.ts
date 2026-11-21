@@ -18,7 +18,6 @@ import { clerkClient } from "@clerk/express";
 import accountsRouter from "./accounts";
 import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, categories, saveEvent, reserve, mutateOrder, findTicket, fail } from "../lib/ticketing";
 import { paymentConfig } from "../lib/marzpay";
-import { ugandaDay } from "../lib/travel";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import { createPrivateUploadUrl } from "../lib/objectStorage";
 import { randomUUID } from "node:crypto";
@@ -29,17 +28,8 @@ const router: IRouter = Router();
 router.use(accountContext);
 router.use(accountsRouter);
 router.get("/travel", async (req, res): Promise<void> => {
-  const query = ListTravelQueryParams.parse(req.query);
-  if (query.date && (Number.isNaN(Date.parse(`${query.date}T00:00:00Z`)) ||
-    new Date(`${query.date}T00:00:00Z`).toISOString().slice(0, 10) !== query.date)) {
-    fail(400, "Choose a valid travel date.");
-  }
-  let trips = (await getEvents(res.locals.owner)).filter(e => e.travel && Date.parse(e.startsAt) > Date.now());
-  if (query.kind) trips = trips.filter(e => e.travel?.kind === query.kind);
-  if (query.origin) trips = trips.filter(e => e.travel?.origin.toLowerCase() === query.origin!.trim().toLowerCase());
-  if (query.destination) trips = trips.filter(e => e.travel?.destination.toLowerCase() === query.destination!.trim().toLowerCase());
-  if (query.date) trips = trips.filter(e => ugandaDay(e.startsAt) === query.date);
-  res.json(ListTravelResponse.parse(trips));
+  ListTravelQueryParams.parse(req.query);
+  res.json(ListTravelResponse.parse([]));
 });
 router.get("/payments/config", async (_req, res): Promise<void> => {
   res.json(GetPaymentConfigResponse.parse(await paymentConfig()));

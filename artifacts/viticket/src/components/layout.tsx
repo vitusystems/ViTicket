@@ -6,7 +6,7 @@ import { useAccountState, allows } from '@/lib/auth';
 const NAV = [
   { href: '/', label: 'Discover', icon: Compass },
   { href: '/events', label: 'Events', icon: Search },
-  { href: '/travel', label: 'Travel', icon: Bus },
+  { href: '/travel', label: 'Travel', icon: Bus, comingSoon: true },
   { href: '/saved', label: 'Saved', icon: Heart },
   { href: '/tickets', label: 'Tickets', icon: Ticket },
   { href: '/organizer', label: 'Organize', icon: LayoutDashboard },
@@ -55,6 +55,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 className={`relative px-3 py-2 text-sm font-medium rounded-md transition-colors ${active(loc, n.href) ? 'text-[#E7EFE9]' : 'text-[#7E9A88] hover:text-[#E7EFE9]'}`}
               >
                 {n.label}
+                {n.comingSoon && <span className="ml-1.5 rounded-full border border-[#6b5b2f] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#d7c57a]">Soon</span>}
                 {active(loc, n.href) && <span className="absolute left-3 right-3 -bottom-[13px] h-[2px] rounded-full bg-[#22C35D] shadow-[0_0_10px_#22C35D]" />}
               </Link>
             ))}
@@ -86,7 +87,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-7xl px-8 py-10 flex items-start justify-between gap-8 text-sm text-[#7E9A88]">
           <div className="max-w-sm">
             <Logo />
-            <p className="mt-3 leading-relaxed">Discover events, travel and tours across Uganda.</p>
+            <p className="mt-3 leading-relaxed">Discover live events and nights out across Uganda.</p>
           </div>
           <div className="flex gap-12">
             <div className="flex flex-col gap-2">
@@ -94,7 +95,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link href="/events" className="hover:text-[#E7EFE9]">Browse events</Link>
               {signedIn && <Link href="/tickets" className="hover:text-[#E7EFE9]">My tickets</Link>}
               <Link href="/saved" className="hover:text-[#E7EFE9]">Saved</Link>
-              <Link href="/travel" className="hover:text-[#E7EFE9]">Travel and tours</Link>
+              <Link href="/travel" className="hover:text-[#E7EFE9]">Travel and tours · Coming soon</Link>
             </div>
             <div className="flex flex-col gap-2">
               <span className="vt-label">Organizers</span>
@@ -120,6 +121,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 {on && <span className="absolute top-0 w-8 h-[2px] rounded-full bg-[#22C35D] shadow-[0_0_10px_#22C35D]" />}
                 <Icon className={`w-5 h-5 transition-colors ${on ? 'text-[#22C35D]' : 'text-[#7E9A88]'}`} strokeWidth={on ? 2.4 : 2} />
                 <span className={`text-[10px] font-medium ${on ? 'text-[#E7EFE9]' : 'text-[#7E9A88]'}`}>{n.label}</span>
+                {n.comingSoon && <span className="text-[8px] leading-none text-[#d7c57a]">Soon</span>}
               </Link>
             );
           })}

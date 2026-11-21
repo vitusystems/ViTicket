@@ -18,7 +18,10 @@ const CAT_ICON: Record<string, typeof Music> = {
 
 export default function Home() {
   const siteContent = useGetSiteContent();
-  usePageMeta(siteContent.data?.title ?? 'Discover events across Uganda', siteContent.data?.subtitle ?? 'Find events, travel and tours across Uganda with viticket.');
+  const subtitle = siteContent.data?.subtitle === 'Discover live events, travel and tours across Uganda.'
+    ? 'Discover live events and nights out across Uganda.'
+    : siteContent.data?.subtitle;
+  usePageMeta(siteContent.data?.title ?? 'Discover events across Uganda', subtitle ?? 'Find live events across Uganda with viticket.');
   const discovery = useGetDiscovery();
   const events = useListEvents(undefined, { query: { refetchInterval: finitePoll(30000), queryKey: ['/api/events'] } });
 
@@ -33,7 +36,7 @@ export default function Home() {
   return (
     <div>
       {/* HERO */}
-      <section className="relative min-h-[88dvh] md:min-h-[86vh] flex items-end overflow-hidden">
+      <section className="relative min-h-[50dvh] md:min-h-[86vh] flex items-end overflow-hidden">
         {discovery.isLoading ? (
           <div className="absolute inset-0 bg-[#0f1a14] vt-pulse" />
         ) : (
@@ -51,7 +54,7 @@ export default function Home() {
           <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
             {siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D] [text-shadow:0_0_40px_rgba(34,195,93,.35)]">your night</span> is waiting.</>}
           </h1>
-          {siteContent.data?.subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed vt-rise" style={{ animationDelay: '130ms' }}>{siteContent.data.subtitle}</p>}
+          {subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed vt-rise" style={{ animationDelay: '130ms' }}>{subtitle}</p>}
           {hero ? (
             <div className="mt-8 vt-rise flex flex-col sm:flex-row sm:items-center gap-4" style={{ animationDelay: '180ms' }}>
               <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
@@ -103,10 +106,10 @@ export default function Home() {
           <Link href="/travel" className="group relative block overflow-hidden rounded-2xl border border-[#1f3328] bg-[#0f1a14] hover:border-[#22C35D]/50 transition-colors" data-testid="link-home-travel">
             <div className="grid md:grid-cols-[1.1fr_1fr]">
               <div className="relative z-10 p-6 md:p-10 flex flex-col justify-center">
-                <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="glow-dot" />New in viticket</div>
-                <h2 className="text-3xl md:text-[2.6rem] font-extrabold tracking-[-0.035em] leading-[1.02]">Going somewhere after?<br /><span className="text-[#7E9A88]">Book the ride too.</span></h2>
-                <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Browse scheduled coaches, shared taxis and guided tours, with trip details alongside your event tickets.</p>
-                <span className="mt-6 vt-btn vt-primary self-start">Search departures <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" /></span>
+                <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="glow-dot" />Coming soon</div>
+                <h2 className="text-3xl md:text-[2.6rem] font-extrabold tracking-[-0.035em] leading-[1.02]">Travel and tours<br /><span className="text-[#7E9A88]">are coming soon.</span></h2>
+                <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Bus, taxi and guided-tour bookings are being prepared. Ticket booking for events is available now.</p>
+                <span className="mt-6 vt-chip self-start text-[#d7c57a] border-[#6b5b2f]">Travel bookings coming soon</span>
               </div>
               <div className="grid grid-cols-3 h-40 md:h-auto">
                 {([['Bus', '/images/travel-bus.webp'], ['Taxi', '/images/travel-taxi.webp'], ['Tour', '/images/travel-tour.webp']] as const).map(([k, src], i) => (

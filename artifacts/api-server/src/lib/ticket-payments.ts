@@ -19,6 +19,7 @@ type OrderPaymentRow = {
     discount: number;
     fee: number;
     total: number;
+    travel?: unknown;
     currency: string;
     expiresAt: string;
     eventDate: string;
@@ -125,6 +126,7 @@ async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", m
 
 export async function startTicketPayment(owner: string, orderId: string, rawPhone: string, callbackUrl: string): Promise<TicketPaymentStatus> {
   const initialOrder = await ownedOrder(owner, orderId);
+  if (initialOrder.data.travel) fail(503, "Travel bookings are coming soon.");
   const initialSubtotal = Math.max(0, Number(initialOrder.data.subtotal) || 0);
   const initialDiscount = Math.min(initialSubtotal, Math.max(0, Number(initialOrder.data.discount) || 0));
   if (initialSubtotal - initialDiscount === 0) {
@@ -168,6 +170,7 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     );
     const order = orderResult.rows[0];
     if (!order) fail(404, "Booking not found in your account.");
+    if (order.data.travel) fail(503, "Travel bookings are coming soon.");
     const current = await client.query<PaymentRow>(
       `SELECT p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner
        FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id

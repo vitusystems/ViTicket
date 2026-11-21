@@ -29,6 +29,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
+  /account/delete:
+    post:
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountDeletionInput" }
+      responses:
+        "204":
+          description: Account, events and ticket records permanently deleted
   /account/organizer-application/upload-url:
     post:
       operationId: createOrganizerApplicationUpload
@@ -723,6 +734,11 @@ components:
         teamAssignments:
           type: array
           items: { $ref: "#/components/schemas/EventTeamMember" }
+    AccountDeletionInput:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: { type: string, enum: [DELETE] }
     GateAssignment:
       type: object
       required: [id, eventId, eventTitle, userId, email, gate]

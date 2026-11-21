@@ -7,10 +7,11 @@ import {
   RevokeGateParams, ListEventTeamResponse, AssignEventTeamBody, AssignEventTeamResponse,
   RemoveEventTeamParams, CreateOrganizerApplicationUploadBody,
   CreateOrganizerApplicationUploadResponse, SubmitOrganizerApplicationBody,
-  SubmitOrganizerApplicationResponse,
+  SubmitOrganizerApplicationResponse, DeleteAccountBody,
 } from "@workspace/api-zod";
 import { fail } from "../lib/ticketing";
-import { isPlatformAdmin } from "../lib/admin-auth";
+import { clearAdminSessionCookie, isPlatformAdmin } from "../lib/admin-auth";
+import { deleteAccountAndData } from "../lib/account-deletion";
 import { decryptKyc, encryptKyc } from "../lib/kyc";
 import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
 import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection } from "../lib/marzpay";
@@ -69,6 +70,15 @@ async function account(id: string) {
   };
 }
 router.get("/account", async (_req, res) => { res.json(GetAccountResponse.parse(await account(res.locals.owner))); });
+router.post("/account/delete", async (req, res): Promise<void> => {
+  const input = DeleteAccountBody.parse(req.body);
+  if (input.confirmation !== "DELETE") fail(400, "Type DELETE to confirm account removal.");
+  const owner = res.locals.owner as string | undefined;
+  if (!owner) fail(401, "Sign in to delete your account.");
+  await deleteAccountAndData(owner, (userId) => clerkClient.users.deleteUser(userId));
+  clearAdminSessionCookie(res);
+  res.sendStatus(204);
+});
 router.post("/account/organizer-application/upload-url", async (req, res): Promise<void> => {
   const input = CreateOrganizerApplicationUploadBody.parse(req.body);
   if (!["image/jpeg", "image/png", "image/webp"].includes(input.contentType) || input.size > 5 * 1024 * 1024) {

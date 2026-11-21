@@ -13,11 +13,12 @@ const FAQ = [
   { q: "Can I add tickets to Apple or Google Wallet?", a: "Wallet passes are not available yet. You can print or save a ticket page from your browser." },
   { q: "How do refunds work?", a: "Refund requests can be recorded for an eligible order, but they are not paid automatically. Contact the event organizer for the refund status." },
   { q: "Can the door scanner work offline?", a: "Organizers can prepare a signed ticket list while online. Assigned staff can scan it offline at the assigned event and gate. Offline scans are confirmed only after they sync with the server, and the list expires after 12 hours." },
-  { q: "Are travel departures listed?", a: "Travel listings appear when operators or organizers publish departures. No trips are listed at the moment." },
+  { q: "Can I book travel?", a: "Bus, shared-taxi and guided-tour bookings are coming soon. Travel seats cannot be reserved or paid for yet." },
 ];
 
 const CURRENT_LIMITS = [
   "Live MarzPay checkout is not available yet",
+  "Bus, taxi and tour bookings are coming soon",
   "Email and SMS notifications are not available",
   "Organizer settlements are not connected",
   "Apple and Google Wallet passes are not available",

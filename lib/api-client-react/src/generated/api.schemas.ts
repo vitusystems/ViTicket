@@ -216,6 +216,17 @@ export interface Account {
   teamAssignments: EventTeamMember[];
 }
 
+export type AccountDeletionInputConfirmation = typeof AccountDeletionInputConfirmation[keyof typeof AccountDeletionInputConfirmation];
+
+
+export const AccountDeletionInputConfirmation = {
+  DELETE: 'DELETE',
+} as const;
+
+export interface AccountDeletionInput {
+  confirmation: AccountDeletionInputConfirmation;
+}
+
 export interface GateInput {
   /** @minLength 1 */
   eventId: string;

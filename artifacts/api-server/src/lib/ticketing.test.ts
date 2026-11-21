@@ -3,6 +3,7 @@ import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
 import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView } from "./ticketing";
 import { decryptKyc, encryptKyc } from "./kyc";
+import { deleteAccountAndData } from "./account-deletion";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -31,6 +32,20 @@ try {
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
   await rejected(() => saveEvent(otherOrganizer, input, event.id), 404);
+  const travelEventId = `travel_${randomUUID()}`;
+  ids.push(travelEventId);
+  await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,$2,$3)", [
+    travelEventId,
+    organizer,
+    JSON.stringify({
+      ...input, id: travelEventId, image: "", featured: false, organizer: "Test operator",
+      travel: {
+        kind: "Bus", origin: "Kampala", destination: "Jinja", pickup: "Test stop", dropoff: "Test stop",
+        durationMinutes: 120, operator: "Test operator", amenities: [], itinerary: [],
+      },
+    }),
+  ]);
+  await rejected(() => reserve(buyers[0], { eventId: travelEventId, tier: "Regular", quantity: 1 }), 503);
   const races = await Promise.allSettled(buyers.map(owner => reserve(owner, { eventId: event.id, tier: "Regular", quantity: 1 })));
   assert.equal(races.filter(r => r.status === "fulfilled").length, 2, "Global capacity must admit only two concurrent holds.");
   const wins = races.flatMap((r, i) => r.status === "fulfilled" ? [{ owner: buyers[i], order: r.value }] : []);
@@ -92,7 +107,25 @@ try {
   await rejected(() => reserve(organizer, { eventId: legacyEventId, tier: "Regular", quantity: 1 }), 404);
   await rejected(() => checkIn(organizer, { eventId: legacyEventId, gate: "Main gate", code: "old-code" }), 404);
   await rejected(() => saveEvent(organizer, input, legacyEventId), 404);
-  process.stdout.write("PASS: account and event isolation, legacy inventory exclusion, payment-verified ticket visibility, signed offline lists, duplicate check-in protection, capacity/seat locks, expiry, gate revocation, and ticket identity.\n");
+  let deletedIdentity = "";
+  await deleteAccountAndData(organizer, async (id) => { deletedIdentity = id; });
+  assert.equal(deletedIdentity, organizer, "Account deletion must remove the matching sign-in identity.");
+  assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [organizer])).rowCount, 0);
+  assert.equal((await pool.query("SELECT id FROM viticket_events WHERE owner=$1", [organizer])).rowCount, 0);
+  assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE owner=ANY($1::text[]) OR event_id=ANY($2::text[])", [users, ids])).rowCount, 0);
+  assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [buyers[0]])).rowCount, 1, "Deleting an organizer must not remove other users' accounts.");
+  const rollbackOwner = `${prefix}_rollback`;
+  const rollbackEvent = `rollback_${randomUUID()}`;
+  users.push(rollbackOwner);
+  ids.push(rollbackEvent);
+  await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,'buyer')", [rollbackOwner]);
+  await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,$2,$3)", [
+    rollbackEvent, rollbackOwner, JSON.stringify({ ...input, id: rollbackEvent, image: "" }),
+  ]);
+  await rejected(() => deleteAccountAndData(rollbackOwner, async () => { throw new Error("identity provider unavailable"); }), 503);
+  assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [rollbackOwner])).rowCount, 1, "A sign-in deletion failure must roll back app data removal.");
+  assert.equal((await pool.query("SELECT id FROM viticket_events WHERE id=$1", [rollbackEvent])).rowCount, 1);
+  process.stdout.write("PASS: account/event isolation, transactional account deletion, travel checkout lockout, legacy inventory exclusion, payment-verified tickets, signed offline lists, duplicate scan protection, capacity/seat locks and expiry.\n");
 } finally {
   await pool.query("DELETE FROM viticket_gate_assignments WHERE event_id=ANY($1::text[])", [ids]);
   await pool.query("DELETE FROM viticket_orders WHERE owner=ANY($1::text[])", [users]);

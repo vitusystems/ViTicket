@@ -107,6 +107,13 @@ export const GetAccountResponse = zod.object({
 })
 
 
+export const DeleteAccountBody = zod.object({
+  "confirmation": zod.enum(['DELETE'])
+})
+
+export const DeleteAccountResponse = zod.void()
+
+
 export const createOrganizerApplicationUploadBodyNameMax = 255;
 
 export const createOrganizerApplicationUploadBodySizeMax = 5242880;

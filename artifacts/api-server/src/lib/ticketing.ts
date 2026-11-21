@@ -142,7 +142,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     const event = rows[0]?.data;
     if (!event) fail(404, "Event not found.");
     if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
-    if (event.travel && input.tier !== "Regular") fail(400, "Travel fares are per passenger. Select the standard fare.");
+    if (event.travel) fail(503, "Travel bookings are coming soon.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
     const holds = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [input.eventId]);
     const active = holds.rows.map(orderView);

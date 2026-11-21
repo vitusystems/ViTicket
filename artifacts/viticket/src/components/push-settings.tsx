@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, BellRing } from 'lucide-react';
+import { Bell, BellRing } from 'lucide-react';
 import { useGetPushConfig, useSavePushSubscription, useRemovePushSubscription } from '@workspace/api-client-react';
 import { errMsg } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
+import { Switch } from '@/components/ui/switch';
 
 function decodeKey(value: string) {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -20,26 +21,46 @@ export function PushSettings() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setSupported(!!(window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window));
-    if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.ready
-      .then(reg => reg.pushManager.getSubscription())
-      .then(subscription => setSubscribed(!!subscription))
-      .catch(() => setSubscribed(false));
+    const canUsePush = !!(window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window);
+    setSupported(canUsePush);
+    if (!canUsePush) return;
+
+    let active = true;
+    const sync = async () => {
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (active) setSubscribed(Notification.permission === 'granted' && !!subscription);
+      } catch {
+        if (active) setSubscribed(false);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void sync();
+    };
+    void sync();
+    window.addEventListener('focus', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   const enable = async () => {
     if (!config.data?.enabled || !config.data.publicKey) return;
     setBusy(true);
+    let createdSubscription: PushSubscription | undefined;
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Allow notifications in your browser settings to receive ticket updates.');
       const registration = await navigator.serviceWorker.ready;
       const existing = await registration.pushManager.getSubscription();
-      const subscription = existing ?? await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: decodeKey(config.data.publicKey) as BufferSource,
-      });
+      const subscription = existing ?? (createdSubscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeKey(config.data.publicKey) as BufferSource,
+        }));
       const value = subscription.toJSON();
       const keys = value.keys;
       if (!value.endpoint || !keys?.auth || !keys.p256dh) throw new Error('Your browser returned an incomplete push subscription.');
@@ -47,6 +68,8 @@ export function PushSettings() {
       setSubscribed(true);
       toast({ title: 'Push notifications enabled', description: 'Ticket updates can now appear in this browser.' });
     } catch (e) {
+      if (createdSubscription) await createdSubscription.unsubscribe().catch(() => false);
+      setSubscribed(false);
       toast({ title: 'Could not enable notifications', description: errMsg(e), variant: 'destructive' });
     } finally {
       setBusy(false);
@@ -55,17 +78,24 @@ export function PushSettings() {
 
   const disable = async () => {
     setBusy(true);
+    let removedFromViticket = false;
     try {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (subscription) {
         await remove.mutateAsync({ data: { endpoint: subscription.endpoint } });
-        await subscription.unsubscribe();
+        removedFromViticket = true;
+        await subscription.unsubscribe().catch(() => false);
       }
       setSubscribed(false);
       toast({ title: 'Push notifications turned off' });
     } catch (e) {
-      toast({ title: 'Could not turn off notifications', description: errMsg(e), variant: 'destructive' });
+      if (removedFromViticket) {
+        setSubscribed(false);
+        toast({ title: 'Push notifications turned off', description: 'Viticket has removed this browser subscription.' });
+      } else {
+        toast({ title: 'Could not turn off notifications', description: errMsg(e), variant: 'destructive' });
+      }
     } finally {
       setBusy(false);
     }
@@ -87,10 +117,21 @@ export function PushSettings() {
               'Get ticket updates in this browser. Nothing is sent until you opt in.'}
           </p>
           {supported && config.data?.enabled && (
-            <button className={`vt-btn ${subscribed ? 'vt-ghost' : 'vt-primary'} mt-3`} onClick={subscribed ? disable : enable} disabled={busy || config.isLoading} data-testid="button-push-toggle">
-              {subscribed ? <><BellOff className="w-4 h-4" />{busy ? 'Turning off…' : 'Turn off'}</> :
-                <><Bell className="w-4 h-4" />{busy ? 'Enabling…' : 'Enable push notifications'}</>}
-            </button>
+            <div className="mt-3 flex items-center gap-3">
+              <Switch
+                id="push-notifications-switch"
+                checked={subscribed}
+                onCheckedChange={(checked) => { if (checked) void enable(); else void disable(); }}
+                disabled={busy || config.isLoading}
+                aria-label="Push notifications"
+                data-testid="button-push-toggle"
+                className="data-[state=checked]:bg-[#22C35D] data-[state=unchecked]:bg-[#293b2f] data-[state=checked]:border-[#22C35D] data-[state=unchecked]:border-[#45604e] focus-visible:ring-[#22C35D]"
+              />
+              <span className="text-xs font-semibold text-[#B9CCBF]" aria-live="polite">
+                {busy ? 'Updating…' : subscribed ? 'On' : 'Off'}
+              </span>
+              {busy && <span className="sr-only" role="status">Updating push notification preference</span>}
+            </div>
           )}
           {config.isError && <p className="text-xs text-[#f0857a] mt-2">Could not check notification setup. Refresh your account page and try again.</p>}
         </div>

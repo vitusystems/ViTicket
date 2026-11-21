@@ -7,6 +7,8 @@
  */
 
 export * from './account';
+export * from './accountDeletionInput';
+export * from './accountDeletionInputConfirmation';
 export * from './accountRole';
 export * from './adminEvent';
 export * from './adminEventUpdate';

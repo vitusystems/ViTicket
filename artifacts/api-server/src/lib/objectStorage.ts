@@ -75,6 +75,13 @@ export async function eventFlyerFile(objectPath: string): Promise<File> {
   return file;
 }
 
+export async function deletePrivateObject(objectPath: string): Promise<void> {
+  if (!/^\/objects\/(?:organizer-kyc|event-flyers)\/[0-9a-f-]{36}$/i.test(objectPath)) return;
+  const relative = objectPath.slice("/objects/".length);
+  const { bucket, key } = splitBucketPath(`${privateDir()}/${relative}`);
+  await storage.bucket(bucket).file(key).delete({ ignoreNotFound: true });
+}
+
 export async function streamPrivateFile(file: File) {
   const [metadata] = await file.getMetadata();
   return {
