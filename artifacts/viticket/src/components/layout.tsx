@@ -27,13 +27,14 @@ function active(loc: string, href: string) {
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 group" data-testid="link-home">
-      <span className="relative grid place-items-center w-8 h-8 rounded-[7px] bg-[#1E3A24] border border-[#22C35D]/40 shadow-[0_0_18px_-4px_rgba(34,195,93,.7)] transition-transform group-hover:-rotate-6">
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="#22C35D" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 6l8 13 8-13" />
-        </svg>
-      </span>
-      <span className="font-extrabold text-[1.15rem] tracking-[-0.04em]">viticket</span>
+    <Link href="/" className="flex items-center group" data-testid="link-home" aria-label="ViTickets home">
+      <img
+        src="/images/vitickets-header.png"
+        alt="ViTickets"
+        width={600}
+        height={364}
+        className="h-12 w-[90px] object-contain transition-transform group-hover:scale-[1.03]"
+      />
     </Link>
   );
 }

@@ -52,7 +52,7 @@ router.get("/share/events/:id", async (req, res): Promise<void> => {
   const eventUrl = `${origin}/events/${encodeURIComponent(event.id)}`;
   const imagePath = event.data.image.startsWith("/objects/event-flyers/")
     ? `/api/share/events/${encodeURIComponent(event.id)}/image`
-    : event.data.image || "/images/viticket-og.png";
+    : event.data.image || "/images/vitickets-neon-orbit.png";
   const imageUrl = new URL(imagePath, origin).href;
   const title = `${event.data.title} · tickets on viticket`;
   const description = `${event.data.category} in ${event.data.city} at ${event.data.venue}. ${new Date(event.data.startsAt).toLocaleString("en-UG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Kampala" })}. Find tickets on viticket.`;
@@ -95,7 +95,7 @@ router.get("/share/events/:id/image", async (req, res): Promise<void> => {
   const { id } = GetEventShareImageParams.parse(req.params);
   const event = await publicEvent(id, getAuth(req).userId);
   if (!event.data.image.startsWith("/objects/event-flyers/")) {
-    res.redirect(302, event.data.image || "/images/viticket-og.png");
+    res.redirect(302, event.data.image || "/images/vitickets-neon-orbit.png");
     return;
   }
   const file = await eventFlyerFile(event.data.image);

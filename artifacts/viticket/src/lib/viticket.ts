@@ -67,7 +67,7 @@ export function usePageMeta(title: string, description?: string, image?: string)
     set('name', 'twitter:title', full);
     set('property', 'og:url', window.location.href);
     if (description) { set('property', 'og:description', description); set('name', 'twitter:description', description); }
-    const abs = new URL(image || '/images/viticket-og.png', window.location.origin).href;
+    const abs = new URL(image || '/images/vitickets-neon-orbit.png', window.location.origin).href;
     set('property', 'og:image', abs);
     set('name', 'twitter:image', abs);
     let canonical = document.querySelector('link[rel="canonical"]');
