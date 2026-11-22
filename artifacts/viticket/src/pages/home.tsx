@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { ArrowRight, MapPin, Music, Drama, Moon, Trophy, Sparkles, Briefcase, Ticket, ScanLine } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Music, Drama, Moon, Trophy, Sparkles, Briefcase, Ticket, ScanLine } from 'lucide-react';
 import { useGetDiscovery, useGetSiteContent, useListEvents } from '@workspace/api-client-react';
 import { EventCard, EventCardSkeleton, EventImage, SaveButton } from '@/components/event-card';
 import { ErrorState, Sk } from '@/components/layout';
@@ -25,11 +25,35 @@ export default function Home() {
   const discovery = useGetDiscovery();
   const events = useListEvents(undefined, { query: { refetchInterval: finitePoll(30000), queryKey: ['/api/events'] } });
 
-  const hero = discovery.data?.featured?.[0];
   const upcoming = useMemo(
     () => [...(events.data ?? [])].sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt)),
     [events.data],
   );
+  const [heroIndex, setHeroIndex] = useState(0);
+  const heroEvents = useMemo(() => {
+    const available = upcoming.filter((event) =>
+      event.visibility !== 'hidden' &&
+      event.remaining > 0 &&
+      Date.parse(event.startsAt) > Date.now(),
+    );
+    const featuredIds = new Set((discovery.data?.featured ?? []).map((event) => event.id));
+    return [
+      ...available.filter((event) => featuredIds.has(event.id)),
+      ...available.filter((event) => !featuredIds.has(event.id)),
+    ];
+  }, [upcoming, discovery.data?.featured]);
+  useEffect(() => {
+    if (heroEvents.length < 2) return;
+    const timer = window.setInterval(() => {
+      setHeroIndex((index) => (index + 1) % heroEvents.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [heroEvents.length]);
+  const hero = heroEvents.length ? heroEvents[heroIndex % heroEvents.length] : undefined;
+  const moveHero = (direction: number) => {
+    if (heroEvents.length < 2) return;
+    setHeroIndex((index) => (index + direction + heroEvents.length) % heroEvents.length);
+  };
   const thisWeekend = upcoming.slice(0, 8);
   const kampala = upcoming.filter((e) => e.city.toLowerCase() === 'kampala').slice(0, 4);
 
@@ -37,10 +61,10 @@ export default function Home() {
     <div>
       {/* HERO */}
       <section className="relative min-h-[50dvh] md:min-h-[86vh] flex items-end overflow-hidden">
-        {discovery.isLoading ? (
+        {events.isLoading && !hero ? (
           <div className="absolute inset-0 bg-[#0f1a14] vt-pulse" />
         ) : (
-          <div className="absolute inset-0">
+          <div key={hero?.id ?? 'empty-hero'} className="absolute inset-0">
             <EventImage src={hero?.image} alt={hero?.title ?? 'Live event'} className="vt-kenburns" />
           </div>
         )}
@@ -49,24 +73,33 @@ export default function Home() {
         <div className="relative mx-auto max-w-7xl w-full px-4 md:px-8 pb-12 md:pb-20">
           <div className="vt-rise flex items-center gap-2.5 mb-5">
             <span className="status-dot" />
-            <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} event${discovery.data.eventCount === 1 ? '' : 's'} across Uganda` : 'Across Uganda'}</span>
+            <span className="vt-eyebrow">{events.data ? `${heroEvents.length} available event${heroEvents.length === 1 ? '' : 's'} across Uganda` : 'Discover events across Uganda'}</span>
           </div>
-          <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
-            {siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D]">your night</span> is waiting.</>}
-          </h1>
-          {subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed vt-rise" style={{ animationDelay: '130ms' }}>{subtitle}</p>}
+          <div key={hero?.id ?? 'empty-copy'} className="vt-rise">
+            <h1 className="vt-h1 max-w-4xl" style={{ animationDelay: '80ms' }}>
+              {hero ? hero.title : siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D]">your night</span> is waiting.</>}
+            </h1>
+            {subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed" style={{ animationDelay: '130ms' }}>{subtitle}</p>}
+          </div>
           {hero ? (
-            <div className="mt-8 vt-rise flex flex-col sm:flex-row sm:items-center gap-4" style={{ animationDelay: '180ms' }}>
-              <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
-                Get tickets for {hero.title.split(':')[0]} <ArrowRight className="w-4 h-4" />
-              </Link>
-              <div className="text-sm text-[#B9CCBF]">
-                <span className="font-semibold text-[#E7EFE9]">{eventDate(hero.startsAt, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-                <span className="mx-2 text-[#5b7465]">/</span>
-                {hero.venue}, {hero.city}
-                <span className="mx-2 text-[#5b7465]">/</span>
-                from {ugx(hero.price)}
+            <div className="mt-8 vt-rise flex flex-col gap-4" style={{ animationDelay: '180ms' }}>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
+                  Get tickets <ArrowRight className="w-4 h-4" />
+                </Link>
+                <div className="text-sm text-[#B9CCBF]">
+                  <span className="font-semibold text-[#E7EFE9]">{eventDate(hero.startsAt, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                  <span className="mx-2 text-[#5b7465]">/</span>
+                  {hero.venue}, {hero.city}
+                  <span className="mx-2 text-[#5b7465]">/</span>
+                  from {ugx(hero.price)}
+                </div>
               </div>
+              {heroEvents.length > 1 && <div className="flex items-center gap-2" aria-label={`Event ${heroIndex % heroEvents.length + 1} of ${heroEvents.length}`}>
+                <button type="button" onClick={() => moveHero(-1)} className="grid h-8 w-8 place-items-center rounded-md border border-white/20 bg-black/30 text-white" aria-label="Previous featured event" data-testid="button-hero-previous"><ChevronLeft className="h-4 w-4" /></button>
+                {heroEvents.map((event, index) => <button key={event.id} type="button" onClick={() => setHeroIndex(index)} className={`h-2.5 rounded-sm transition-colors ${index === heroIndex % heroEvents.length ? 'w-6 bg-[#22C35D]' : 'w-2.5 bg-white/45 hover:bg-white/75'}`} aria-label={`Show ${event.title}`} aria-current={index === heroIndex % heroEvents.length ? 'true' : undefined} data-testid={`button-hero-event-${index}`} />)}
+                <button type="button" onClick={() => moveHero(1)} className="grid h-8 w-8 place-items-center rounded-md border border-white/20 bg-black/30 text-white" aria-label="Next featured event" data-testid="button-hero-next"><ChevronRight className="h-4 w-4" /></button>
+              </div>}
             </div>
           ) : (
             <div className="mt-8 flex gap-4">

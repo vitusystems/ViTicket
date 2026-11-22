@@ -60,6 +60,7 @@ export const ListTravelResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -214,6 +215,57 @@ export const GetAdminOverviewResponse = zod.object({
 })
 
 
+export const listAdminUsersQueryQMax = 100;
+
+export const listAdminUsersQueryLimitDefault = 25;
+export const listAdminUsersQueryLimitMax = 100;
+
+export const listAdminUsersQueryOffsetDefault = 0;
+export const listAdminUsersQueryOffsetMin = 0;
+
+
+
+export const ListAdminUsersQueryParams = zod.object({
+  "q": zod.coerce.string().max(listAdminUsersQueryQMax).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listAdminUsersQueryLimitMax).default(listAdminUsersQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(listAdminUsersQueryOffsetMin).default(listAdminUsersQueryOffsetDefault)
+})
+
+export const ListAdminUsersResponse = zod.object({
+  "users": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().email().nullable(),
+  "role": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number().int()
+})
+
+
+export const getAdminPerformanceQueryDaysDefault = 30;
+
+export const GetAdminPerformanceQueryParams = zod.object({
+  "days": zod.union([zod.literal(7),zod.literal(30),zod.literal(90)]).default(getAdminPerformanceQueryDaysDefault)
+})
+
+export const GetAdminPerformanceResponse = zod.object({
+  "daily": zod.array(zod.object({
+  "date": zod.coerce.date(),
+  "paidTickets": zod.number().int()
+})),
+  "events": zod.array(zod.object({
+  "eventId": zod.string(),
+  "title": zod.string(),
+  "paidTickets": zod.number().int()
+})),
+  "categories": zod.array(zod.object({
+  "category": zod.string(),
+  "paidTickets": zod.number().int()
+}))
+})
+
+
 export const getAdminSiteContentResponseTitleMax = 140;
 
 export const getAdminSiteContentResponseSubtitleMax = 500;
@@ -329,6 +381,7 @@ export const ListAdminEventsResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -398,6 +451,7 @@ export const UpdateAdminEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -720,6 +774,7 @@ export const ListEventsResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -812,6 +867,7 @@ export const CreateEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -897,6 +953,7 @@ export const GetEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -992,6 +1049,7 @@ export const UpdateEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1059,6 +1117,7 @@ export const GetDiscoveryResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1439,6 +1498,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),

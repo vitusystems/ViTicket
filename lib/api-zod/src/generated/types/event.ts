@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EventInput } from './eventInput';
+import type { EventVisibility } from './eventVisibility';
 import type { TravelDetails } from './travelDetails';
 
 export type Event = EventInput & {
@@ -16,5 +17,6 @@ export type Event = EventInput & {
   remaining: number;
   reservedSeats: string[];
   isOwned: boolean;
+  visibility?: EventVisibility;
   travel?: TravelDetails;
 };

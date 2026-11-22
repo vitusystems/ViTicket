@@ -345,6 +345,14 @@ export interface EventInput {
   image?: string;
 }
 
+export type EventVisibility = typeof EventVisibility[keyof typeof EventVisibility];
+
+
+export const EventVisibility = {
+  published: 'published',
+  hidden: 'hidden',
+} as const;
+
 export type Event = EventInput & {
   id: string;
   image: string;
@@ -353,6 +361,7 @@ export type Event = EventInput & {
   remaining: number;
   reservedSeats: string[];
   isOwned: boolean;
+  visibility?: EventVisibility;
   travel?: TravelDetails;
 };
 
@@ -608,6 +617,42 @@ export interface AdminOverview {
   serviceFees: number;
 }
 
+export interface AdminUser {
+  id: string;
+  name: string;
+  /** @nullable */
+  email: string | null;
+  role: string;
+  createdAt: string;
+}
+
+export interface AdminUserPage {
+  users: AdminUser[];
+  total: number;
+}
+
+export interface AdminPerformanceDay {
+  date: string;
+  paidTickets: number;
+}
+
+export interface AdminPerformanceEvent {
+  eventId: string;
+  title: string;
+  paidTickets: number;
+}
+
+export interface AdminPerformanceCategory {
+  category: string;
+  paidTickets: number;
+}
+
+export interface AdminPerformance {
+  daily: AdminPerformanceDay[];
+  events: AdminPerformanceEvent[];
+  categories: AdminPerformanceCategory[];
+}
+
 export type AdminOrganizerApplicationFeeStatus = typeof AdminOrganizerApplicationFeeStatus[keyof typeof AdminOrganizerApplicationFeeStatus];
 
 
@@ -733,6 +778,35 @@ export const ListTravelKind = {
   Bus: 'Bus',
   Taxi: 'Taxi',
   Tour: 'Tour',
+} as const;
+
+export type ListAdminUsersParams = {
+/**
+ * @maxLength 100
+ */
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type GetAdminPerformanceParams = {
+days?: GetAdminPerformanceDays;
+};
+
+export type GetAdminPerformanceDays = typeof GetAdminPerformanceDays[keyof typeof GetAdminPerformanceDays];
+
+
+export const GetAdminPerformanceDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
 } as const;
 
 export type GetOfflineManifestParams = {

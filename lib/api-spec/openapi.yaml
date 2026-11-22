@@ -122,6 +122,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminOverview" }
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Paginated directory of ViTicket accounts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserPage" }
+  /admin/performance:
+    get:
+      operationId: getAdminPerformance
+      parameters:
+        - { name: days, in: query, schema: { type: integer, enum: [7, 30, 90], default: 30 } }
+      responses:
+        "200":
+          description: Verified ticket sales over the last 30 days
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPerformance" }
   /admin/site-content:
     get:
       operationId: getAdminSiteContent
@@ -809,6 +833,7 @@ components:
             remaining: { type: integer }
             reservedSeats: { type: array, items: { type: string } }
             isOwned: { type: boolean }
+            visibility: { type: string, enum: [published, hidden] }
             travel: { $ref: "#/components/schemas/TravelDetails" }
     Discovery:
       type: object
@@ -976,6 +1001,47 @@ components:
         paidTicketCount: { type: integer }
         ticketRevenue: { type: integer }
         serviceFees: { type: integer }
+    AdminUser:
+      type: object
+      required: [id, name, email, role, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: ["string", "null"], format: email }
+        role: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminUserPage:
+      type: object
+      required: [users, total]
+      properties:
+        users: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+        total: { type: integer }
+    AdminPerformanceDay:
+      type: object
+      required: [date, paidTickets]
+      properties:
+        date: { type: string, format: date }
+        paidTickets: { type: integer }
+    AdminPerformanceEvent:
+      type: object
+      required: [eventId, title, paidTickets]
+      properties:
+        eventId: { type: string }
+        title: { type: string }
+        paidTickets: { type: integer }
+    AdminPerformanceCategory:
+      type: object
+      required: [category, paidTickets]
+      properties:
+        category: { type: string }
+        paidTickets: { type: integer }
+    AdminPerformance:
+      type: object
+      required: [daily, events, categories]
+      properties:
+        daily: { type: array, items: { $ref: "#/components/schemas/AdminPerformanceDay" } }
+        events: { type: array, items: { $ref: "#/components/schemas/AdminPerformanceEvent" } }
+        categories: { type: array, items: { $ref: "#/components/schemas/AdminPerformanceCategory" } }
     AdminOrganizerApplication:
       type: object
       required: [id, ownerId, applicantName, email, nin, phonePrimary, phoneSecondary, status, feeStatus, feeAmount, adminNote, submittedAt]

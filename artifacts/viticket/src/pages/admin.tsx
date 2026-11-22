@@ -9,8 +9,9 @@ import {
   Users, Wallet,
 } from 'lucide-react';
 import {
-  getGetAdminOverviewQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
+  getGetAdminOverviewQueryKey, getGetAdminPerformanceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
   getGetSiteContentQueryKey, getListAdminEventsQueryKey, getListAdminOrganizerApplicationsQueryKey,
+  getListAdminUsersQueryKey,
   useGetAccount, useGetAdminOverview, useGetAdminSession, useGetAdminSiteContent,
   useListAdminEvents, useListAdminOrganizerApplications, useLockAdminDashboard,
   useReviewAdminOrganizerApplication, useUnlockAdminDashboard, useUpdateAdminEvent,
@@ -19,15 +20,19 @@ import {
 import { useForm } from 'react-hook-form';
 import type { SiteContent } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
+import { AdminPerformance } from '@/components/admin-performance';
+import { AdminUsers } from '@/components/admin-users';
 import { errMsg, usePageMeta } from '@/lib/viticket';
 
 const money = (n: number) => `UGX ${new Intl.NumberFormat('en-UG').format(n)}`;
 const stamp = (value: string) => new Intl.DateTimeFormat('en-UG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const clearAdminData = (client: QueryClient) => {
   client.removeQueries({ queryKey: getGetAdminOverviewQueryKey() });
+  client.removeQueries({ queryKey: getGetAdminPerformanceQueryKey() });
   client.removeQueries({ queryKey: getGetAdminSiteContentQueryKey() });
   client.removeQueries({ queryKey: getListAdminEventsQueryKey() });
   client.removeQueries({ queryKey: getListAdminOrganizerApplicationsQueryKey() });
+  client.removeQueries({ queryKey: getListAdminUsersQueryKey() });
 };
 
 function Metric({ label, value, icon: Icon, note }: { label: string; value: string; icon: typeof Users; note?: string }) {
@@ -48,6 +53,8 @@ function Status({ value }: { value: string }) {
 
 const ADMIN_SECTIONS = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'performance', label: 'Performance', icon: Activity },
+  { id: 'users', label: 'Users', icon: Users },
   { id: 'applications', label: 'Applications', icon: FileCheck2 },
   { id: 'events', label: 'Events', icon: Globe2 },
   { id: 'homepage', label: 'Homepage CMS', icon: Save },
@@ -219,6 +226,22 @@ export default function AdminPage() {
             <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#1b2b21] pt-4 sm:grid-cols-4">
               {activity.map((item) => <div key={item.label} className="rounded-md bg-[#0b1710] px-3 py-2.5"><div className="truncate text-[9px] text-[#779080]">{item.label}</div><div className="mt-1 text-lg font-bold tabular-nums" style={{ color: item.color }}>{new Intl.NumberFormat('en-UG').format(item.value)}</div></div>)}
             </div>
+          </section>
+
+          <section id="performance" className="mt-6 scroll-mt-5" aria-labelledby="admin-performance-heading">
+            <div className="mb-3">
+              <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Performance</div>
+              <h2 id="admin-performance-heading" className="mt-1 text-[18px] font-bold">Ticket sales analytics</h2>
+            </div>
+            <AdminPerformance />
+          </section>
+
+          <section id="users" className="mt-6 scroll-mt-5" aria-labelledby="admin-users-heading">
+            <div className="mb-3">
+              <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Accounts</div>
+              <h2 id="admin-users-heading" className="mt-1 text-[18px] font-bold">Users</h2>
+            </div>
+            <AdminUsers />
           </section>
 
           <section id="applications" className="mt-6 scroll-mt-5" aria-labelledby="admin-applications-heading">

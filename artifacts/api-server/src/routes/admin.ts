@@ -6,6 +6,7 @@ import {
   GetAdminOverviewResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
   UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams,
   UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
+  ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
   ReviewAdminOrganizerApplicationBody, ReviewAdminOrganizerApplicationResponse,
 } from "@workspace/api-zod";
@@ -68,6 +69,98 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     ),
   ]);
   res.json(GetAdminOverviewResponse.parse({ ...counts.rows[0], ...sales.rows[0] }));
+});
+
+router.get("/admin/users", async (req, res): Promise<void> => {
+  const { q, limit, offset } = ListAdminUsersQueryParams.parse(req.query);
+  const result = await clerkClient.users.getUserList({
+    limit,
+    offset,
+    ...(q ? { query: q } : {}),
+  });
+  const ids = result.data.map((user) => user.id);
+  const accounts = ids.length
+    ? await pool.query<{ id: string; role: string }>(
+      "SELECT id,role FROM viticket_accounts WHERE id=ANY($1::text[])",
+      [ids],
+    )
+    : { rows: [] as { id: string; role: string }[] };
+  const roleById = new Map(accounts.rows.map((account) => [account.id, account.role]));
+  const users = result.data.map((user) => {
+    const primaryEmail = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId);
+    return {
+      id: user.id,
+      name: user.fullName?.trim() || user.username?.trim() || primaryEmail?.emailAddress?.split("@")[0] || "Unnamed user",
+      email: primaryEmail?.emailAddress ?? null,
+      role: roleById.get(user.id) ?? "buyer",
+      createdAt: new Date(user.createdAt).toISOString(),
+    };
+  });
+  res.json(ListAdminUsersResponse.parse({ users, total: result.totalCount }));
+});
+
+router.get("/admin/performance", async (req, res): Promise<void> => {
+  const { days } = GetAdminPerformanceQueryParams.parse(req.query);
+  const paidOrderFilter = `
+    o.status IN ('confirmed','refund_requested')
+    AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
+    AND o.data->'marzpay'->>'state'='paid'
+    AND o.created_at >= NOW() - ($1::integer * INTERVAL '1 day')`;
+  const [daily, events, categories] = await Promise.all([
+    pool.query(
+      `WITH paid AS (
+         SELECT (o.created_at AT TIME ZONE 'Africa/Kampala')::date AS sale_date,
+           GREATEST(COALESCE((o.data->>'quantity')::integer,0),0) AS quantity
+         FROM viticket_orders o
+         JOIN viticket_accounts a ON a.id=o.owner
+         JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
+         WHERE ${paidOrderFilter}
+       ),
+       days AS (
+         SELECT generate_series(
+           ((NOW() AT TIME ZONE 'Africa/Kampala')::date - ($1::integer - 1))::timestamp,
+           (NOW() AT TIME ZONE 'Africa/Kampala')::date::timestamp,
+           INTERVAL '1 day'
+         ) AS day
+       )
+       SELECT to_char(days.day::date,'YYYY-MM-DD') AS date,
+         COALESCE(SUM(paid.quantity),0)::integer AS "paidTickets"
+       FROM days
+       LEFT JOIN paid ON paid.sale_date=days.day::date
+       GROUP BY days.day::date
+       ORDER BY days.day::date`,
+      [days],
+    ),
+    pool.query(
+      `SELECT e.id AS "eventId",
+         COALESCE(NULLIF(e.data->>'title',''),'Untitled event') AS title,
+         SUM(GREATEST(COALESCE((o.data->>'quantity')::integer,0),0))::integer AS "paidTickets"
+       FROM viticket_orders o
+       JOIN viticket_accounts a ON a.id=o.owner
+       JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
+       WHERE ${paidOrderFilter}
+       GROUP BY e.id,e.data->>'title'
+       ORDER BY "paidTickets" DESC,title ASC
+       LIMIT 8`,
+      [days],
+    ),
+    pool.query(
+      `SELECT COALESCE(NULLIF(e.data->>'category',''),'Other') AS category,
+         SUM(GREATEST(COALESCE((o.data->>'quantity')::integer,0),0))::integer AS "paidTickets"
+       FROM viticket_orders o
+       JOIN viticket_accounts a ON a.id=o.owner
+       JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
+       WHERE ${paidOrderFilter}
+       GROUP BY COALESCE(NULLIF(e.data->>'category',''),'Other')
+       ORDER BY "paidTickets" DESC,category ASC`,
+      [days],
+    ),
+  ]);
+  res.json(GetAdminPerformanceResponse.parse({
+    daily: daily.rows,
+    events: events.rows,
+    categories: categories.rows,
+  }));
 });
 
 router.get("/admin/site-content", async (_req, res): Promise<void> => {
