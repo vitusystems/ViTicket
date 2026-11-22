@@ -34,7 +34,7 @@ export default function Organizer() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover only events you created with this account. Automatic organizer payouts are not connected yet."
+      <PageHeader eyebrow="Organizer" title="Your nights, at a glance" sub="Figures cover only events you created with this account. Verified organizer shares are sent automatically through Nylon Pay once they reach UGX 5,000."
         action={<button className="vt-btn vt-primary" onClick={() => { setEditing(null); setOpen(true); }} data-testid="button-new-event"><Plus className="w-4 h-4" />New event</button>} />
 
       <div className="flex gap-2 mt-6 overflow-x-auto no-scrollbar">

@@ -13,6 +13,7 @@ import {
   getTicketCollectionStatus,
   type MarzPayCollectionResult,
 } from "./marzpay";
+import { attemptAutomaticOrganizerPayout } from "./organizer-payouts";
 
 type OrderPaymentRow = {
   id: string;
@@ -141,6 +142,20 @@ async function updatePendingPayment(payment: PaymentRow, message: string) {
   );
   if (changed.rows[0]) {
     await updateOrderPaymentMeta(payment.owner, payment.order_id, changed.rows[0]);
+  }
+}
+
+async function tryAutomaticPayoutForOrder(orderId: string) {
+  try {
+    const event = await pool.query<{ owner: string | null }>(
+      `SELECT e.owner FROM viticket_orders o
+       JOIN viticket_events e ON e.id=o.event_id WHERE o.id=$1`,
+      [orderId],
+    );
+    const organizerId = event.rows[0]?.owner;
+    if (organizerId) await attemptAutomaticOrganizerPayout(organizerId);
+  } catch {
+    console.error("Automatic organizer payout could not be reconciled.");
   }
 }
 
@@ -352,6 +367,7 @@ async function applyPaymentUpdate(
     await complete(payment.owner, payment.order_id, {
       name: identity.name, email: identity.email, phone: "",
     }, async () => identity, settlement);
+    void tryAutomaticPayoutForOrder(payment.order_id);
     return;
   }
 

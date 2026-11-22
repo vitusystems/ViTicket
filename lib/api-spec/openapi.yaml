@@ -337,7 +337,7 @@ paths:
             schema: { $ref: "#/components/schemas/PayoutRequestInput" }
       responses:
         "201":
-          description: Payout request accepted only when organizer transfers are enabled
+          description: Manual payout requests are rejected because organizer transfers run automatically
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PayoutRequest" }
@@ -673,8 +673,8 @@ components:
         available: { type: integer }
         currency: { type: string }
         requests: { type: array, items: { $ref: "#/components/schemas/PayoutRequest" } }
-        enabled: { type: boolean }
-        message: { type: string }
+        enabled: { type: boolean, description: Whether Nylon Pay can currently process automated organizer transfers }
+        message: { type: string, description: Wallet-verification and payout-minimum requirements }
     PayoutRequestInput:
       type: object
       required: [phone]

@@ -8,6 +8,7 @@ const FAQ = [
   { q: "Who can see my bookings and events?", a: "Bookings and tickets are linked to your account. Organizer tools cover only events you own. Organizers can assign event managers, box-office staff and finance users to specific events." },
   { q: "How can I become an organizer?", a: "Sign in, open Account, and switch on organizer tools. You can then create and manage your own events." },
   { q: "How will payment work?", a: "Nylon Pay handles mobile-money collections. A ticket is issued only after the full UGX amount is verified; never share your mobile-money PIN." },
+  { q: "How are organizer payouts handled?", a: "ViTicket keeps 6% as its system fee and Nylon Pay sends the remaining 94% to the verified organizer mobile-money account when the accrued balance reaches UGX 5,000. Smaller balances carry forward." },
   { q: "Will I get notifications?", a: "Push notifications are available when enabled and you opt in from your account. Email and SMS delivery are not available." },
   { q: "What does verified identity mean?", a: "A verified ticket is linked to a viticket account with a verified email address. It does not mean government ID or legal identity verification." },
   { q: "Can I add tickets to Apple or Google Wallet?", a: "Wallet passes are not available yet. You can print or save a ticket page from your browser." },
@@ -20,7 +21,7 @@ const CURRENT_LIMITS = [
   "Production checkout requires live Nylon Pay credentials",
   "Bus, taxi and tour bookings are coming soon",
   "Email and SMS notifications are not available",
-  "Organizer settlements are not connected",
+  "Organizer payouts require a verified Nylon Pay phone and UGX 5,000 balance",
   "Apple and Google Wallet passes are not available",
   "Venue seating uses the A1–H10 grid",
 ];

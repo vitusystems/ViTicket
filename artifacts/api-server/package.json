@@ -11,6 +11,7 @@
     "test:accounts": "tsx src/lib/ticketing.test.ts",
     "test:payments": "tsx src/lib/ticket-payments.test.ts",
     "test:organizer-fees": "tsx src/lib/organizer-fee-payments.test.ts",
+    "test:payouts": "tsx src/lib/organizer-payouts.test.ts",
     "test:nylonpay": "tsx src/lib/nylonpay.test.ts"
   },
   "dependencies": {

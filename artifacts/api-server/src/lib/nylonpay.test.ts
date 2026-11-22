@@ -45,4 +45,26 @@ assert.equal(update.currency, "UGX");
 assert.equal(update.event, "transaction.successful");
 assert.equal(update.mode, "test");
 
-process.stdout.write("PASS: Nylon Pay raw-body signatures, freshness and normalized payment events.\n");
+const payoutUpdate = normalizeNylonWebhook({
+  delivery_id: "delivery-payout-test",
+  event: "transaction.successful",
+  payload: {
+    transactionId: "nylon-payout-1",
+    reference: "payout-reference-1",
+    amount: "12000",
+    currency: "UGX",
+    status: "successful",
+    previousStatus: "processing",
+    type: "payout",
+    method: "mobileMoney",
+    mode: "live",
+    failureReason: null,
+    operatorTid: null,
+  },
+  timestamp,
+});
+assert.equal(payoutUpdate.type, "payout");
+assert.equal(payoutUpdate.reference, "payout-reference-1");
+assert.equal(payoutUpdate.transactionId, "nylon-payout-1");
+
+process.stdout.write("PASS: Nylon Pay raw-body signatures, freshness, and collection/payout event normalization.\n");

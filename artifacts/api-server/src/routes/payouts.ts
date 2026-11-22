@@ -2,11 +2,13 @@ import { Router } from "express";
 import { pool } from "@workspace/db";
 import { GetOrganizerPayoutsResponse, RequestOrganizerPayoutBody } from "@workspace/api-zod";
 import { fail } from "../lib/ticketing";
+import { paymentConfig } from "../lib/nylonpay";
+import { reconcileOrganizerPayouts } from "../lib/organizer-payouts";
 
 const router = Router();
-const unavailableMessage = "Automatic organizer payouts are not connected yet. The organizer share is still calculated below.";
 
 router.get("/organizer/payouts", async (_req, res): Promise<void> => {
+  await reconcileOrganizerPayouts(res.locals.owner);
   const [requests, sales, sent] = await Promise.all([
     pool.query(
     "SELECT id,amount,currency,status,reference,created_at AS \"createdAt\" FROM viticket_payout_requests WHERE organizer_id=$1 ORDER BY created_at DESC LIMIT 50",
@@ -31,17 +33,19 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
   const paidSales = Number(sales.rows[0]?.gross ?? 0);
   const systemFees = Number(sales.rows[0]?.fees ?? 0);
   const alreadySent = Number(sent.rows[0]?.amount ?? 0);
+  const payments = await paymentConfig();
+  const message = payments.configured
+    ? "Nylon Pay verifies the primary mobile-money account name and automatically transfers accrued organizer shares from UGX 5,000. Smaller balances carry forward."
+    : payments.message;
   res.json(GetOrganizerPayoutsResponse.parse({
     paidSales, available: Math.max(0, paidSales - systemFees - alreadySent), currency: "UGX", requests: requests.rows,
-    enabled: false, message: unavailableMessage,
+    enabled: payments.configured, message,
   }));
 });
 
 router.post("/organizer/payouts/request", async (req, res): Promise<void> => {
   RequestOrganizerPayoutBody.parse(req.body);
-  // Fail closed: payout transfers have not been enabled in ViTicket.
-  // Only verified payments are eligible for organizer payouts.
-  return fail(503, unavailableMessage);
+  return fail(409, "Organizer payouts are automatic. Nylon Pay transfers eligible balances after recipient verification and when the UGX 5,000 minimum is reached.");
 });
 
 export default router;

@@ -57,7 +57,9 @@ export interface PayoutSummary {
   available: number;
   currency: string;
   requests: PayoutRequest[];
+  /** Whether Nylon Pay can currently process automated organizer transfers */
   enabled: boolean;
+  /** Wallet-verification and payout-minimum requirements */
   message: string;
 }
 

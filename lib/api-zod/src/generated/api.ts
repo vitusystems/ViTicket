@@ -693,8 +693,8 @@ export const GetOrganizerPayoutsResponse = zod.object({
   "reference": zod.string().nullish(),
   "createdAt": zod.string()
 })),
-  "enabled": zod.boolean(),
-  "message": zod.string()
+  "enabled": zod.boolean().describe('Whether Nylon Pay can currently process automated organizer transfers'),
+  "message": zod.string().describe('Wallet-verification and payout-minimum requirements')
 })
 
 

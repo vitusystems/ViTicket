@@ -11,6 +11,7 @@ import {
   type NylonPaymentUpdate,
 } from "../lib/nylonpay";
 import { recordOrganizerFeePaymentUpdate } from "../lib/organizer-fee-payments";
+import { recordOrganizerPayoutUpdate } from "../lib/organizer-payouts";
 
 const router = Router();
 type RawBodyRequest = Request & { rawBody?: string };
@@ -52,7 +53,7 @@ router.post("/webhooks/nylonpay", async (req, res): Promise<void> => {
   }
 
   let update = normalizeNylonWebhook(decoded as Parameters<typeof normalizeNylonWebhook>[0]);
-  if (update.type !== "collection" && update.type !== "charge") {
+  if (update.type !== "payout" && update.type !== "collection" && update.type !== "charge") {
     res.sendStatus(200);
     return;
   }
@@ -64,6 +65,15 @@ router.post("/webhooks/nylonpay", async (req, res): Promise<void> => {
       return;
     }
     update = updateFromNylonTransaction(transaction);
+  }
+  if (update.type === "payout") {
+    const payout = await pool.query(
+      "SELECT 1 FROM viticket_payout_requests WHERE reference=$1",
+      [update.reference],
+    );
+    if (payout.rowCount) await recordOrganizerPayoutUpdate(update);
+    res.sendStatus(200);
+    return;
   }
 
   const organizerPayment = await pool.query(
