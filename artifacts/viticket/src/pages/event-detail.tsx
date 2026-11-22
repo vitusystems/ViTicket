@@ -9,8 +9,14 @@ import { SEAT_COLS, SEAT_ROWS, errMsg, eventDate, eventTime, pricing, refreshAll
 import { finitePoll } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@clerk/react';
+import type { TicketTypeName } from '@workspace/api-client-react';
 
-type Tier = 'Regular' | 'VIP';
+const TIER_DESCRIPTIONS: Record<TicketTypeName, string> = {
+  Regular: 'General admission',
+  VIP: 'Premium entry',
+  VVIP: 'Top-tier access',
+  Table: 'Price per table booking',
+};
 
 export default function EventDetail() {
   const params = useParams<{ id: string }>();
@@ -23,12 +29,17 @@ export default function EventDetail() {
   });
   usePageMeta(event?.title ?? 'Event', event ? `${event.title} at ${event.venue}, ${event.city}. Tickets from ${ugx(event.price)}.` : undefined, event?.image);
 
-  const [tier, setTier] = useState<Tier>('Regular');
+  const [tier, setTier] = useState<TicketTypeName>('Regular');
   const [qty, setQty] = useState(1);
   const [seats, setSeats] = useState<string[]>([]);
   const reserve = useReserveTickets();
   const payment = useGetPaymentConfig();
   const { isSignedIn } = useAuth();
+  useEffect(() => {
+    if (event?.ticketTypes.length && !event.ticketTypes.some((ticket) => ticket.name === tier)) {
+      setTier(event.ticketTypes[0].name);
+    }
+  }, [event?.id, event?.ticketTypes, tier]);
   const shareEvent = async () => {
     if (!event) return;
     const url = new URL(`/api/share/events/${encodeURIComponent(event.id)}`, window.location.origin).toString();
@@ -75,12 +86,13 @@ export default function EventDetail() {
     );
   }
 
-  const unit = tier === 'VIP' ? event.vipPrice : event.price;
+  const chosenTier = event.ticketTypes.find((ticket) => ticket.name === tier) ?? event.ticketTypes[0];
+  const unit = chosenTier?.price ?? event.price;
   const count = event.seated ? seats.length : qty;
   const maxQty = Math.min(8, event.remaining);
   const p = pricing(unit, count);
   const soldOut = event.remaining <= 0;
-  const canReserve = !soldOut && count >= 1 && count <= 8 && payment.data?.mode === 'live';
+  const canReserve = !!chosenTier && !soldOut && count >= 1 && count <= 8 && payment.data?.mode === 'live';
 
   const toggleSeat = (s: string) => {
     if (reserved.has(s)) return;
@@ -97,12 +109,13 @@ export default function EventDetail() {
   };
 
   const submit = () => {
+    if (!chosenTier) return;
     if (!isSignedIn) { navigate('/sign-in'); return; }
     reserve.mutate(
       {
         data: {
           eventId: event.id,
-          tier,
+          tier: chosenTier.name,
           quantity: count,
           ...(event.seated ? { seats } : {}),
         },
@@ -233,14 +246,14 @@ export default function EventDetail() {
           <div className="vt-surface p-5 md:p-6 shadow-[0_30px_60px_-30px_rgba(0,0,0,.6)]">
             <div className="vt-label">Ticket type</div>
             <div className="grid grid-cols-2 gap-2">
-              {(['Regular', 'VIP'] as Tier[]).map((t) => {
-                const on = tier === t;
+              {event.ticketTypes.map((ticket) => {
+                const on = chosenTier?.name === ticket.name;
                 return (
-                  <button key={t} onClick={() => setTier(t)} data-testid={`button-tier-${t}`} className={`relative text-left rounded-md border p-3.5 transition-all active:scale-[.98] ${on ? 'border-[#22C35D] bg-[#1E3A24]' : 'border-[#213528] hover:border-[#2f5a3a]'}`}>
+                  <button key={ticket.name} onClick={() => setTier(ticket.name)} aria-pressed={on} data-testid={`button-tier-${ticket.name}`} className={`relative text-left rounded-md border p-3.5 transition-all active:scale-[.98] ${on ? 'border-[#22C35D] bg-[#1E3A24]' : 'border-[#213528] hover:border-[#2f5a3a]'}`}>
                     {on && <Check className="absolute top-3 right-3 w-4 h-4 text-[#22C35D]" />}
-                    <div className="text-sm font-semibold">{t}</div>
-                    <div className="text-[15px] font-bold mt-1">{ugx(t === 'VIP' ? event.vipPrice : event.price)}</div>
-                    <div className="text-[11px] text-[#7E9A88] mt-0.5">{t === 'VIP' ? 'Best spots, faster entry' : 'General admission'}</div>
+                    <div className="text-sm font-semibold">{ticket.name}</div>
+                    <div className="text-[15px] font-bold mt-1">{ugx(ticket.price)}</div>
+                    <div className="text-[11px] text-[#7E9A88] mt-0.5">{TIER_DESCRIPTIONS[ticket.name]}</div>
                   </button>
                 );
               })}
@@ -273,14 +286,14 @@ export default function EventDetail() {
             )}
 
             <div className="mt-5 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm">
-              <Row l={`${count} x ${tier}`} v={ugx(p.subtotal)} />
+              <Row l={`${count} x ${chosenTier?.name ?? 'ticket'}`} v={ugx(p.subtotal)} />
               <Row l="Viticket system fee (6%, from sale)" v={ugx(p.fee)} />
               <div className="flex justify-between pt-2 text-base font-bold"><span>Total due</span><span data-testid="text-total">{ugx(p.total)}</span></div>
               <p className="text-[11px] leading-relaxed text-[#7E9A88]">The 6% fee is deducted from the ticket sale, not added to your price. The organizer receives the remaining 94%.</p>
             </div>
 
             <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve">
-              {payment.isLoading ? 'Checking checkout...' : payment.data?.mode !== 'live' || payment.isError ? 'Checkout unavailable' : reserve.isPending ? 'Holding your tickets...' : soldOut ? 'Sold out' : event.seated && !seats.length ? 'Select seats to continue' : 'Hold tickets for 10 minutes'}
+              {payment.isLoading ? 'Checking checkout...' : payment.data?.mode !== 'live' || payment.isError ? 'Checkout unavailable' : reserve.isPending ? 'Holding your tickets...' : soldOut ? 'Sold out' : event.seated && !seats.length ? 'Select seats to continue' : !chosenTier ? 'No tickets available' : 'Hold tickets for 10 minutes'}
             </button>
             <p className="text-[11px] text-[#7E9A88] text-center mt-3 leading-relaxed">
               {payment.isError ? 'Payment availability could not be confirmed.' : payment.data?.mode !== 'live' ? 'Live checkout is temporarily unavailable. No payment has been taken.' : 'Tickets are issued only after payment is verified.'}

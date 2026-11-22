@@ -97,6 +97,8 @@ export * from './ticketPaymentInput';
 export * from './ticketPaymentStatus';
 export * from './ticketPaymentStatusCurrency';
 export * from './ticketPaymentStatusStatus';
+export * from './ticketType';
+export * from './ticketTypeName';
 export * from './transferInput';
 export * from './travelDetails';
 export * from './travelDetailsKind';

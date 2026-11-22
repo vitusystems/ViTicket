@@ -12,4 +12,6 @@ export type ReservationInputTier = typeof ReservationInputTier[keyof typeof Rese
 export const ReservationInputTier = {
   Regular: 'Regular',
   VIP: 'VIP',
+  VVIP: 'VVIP',
+  Table: 'Table',
 } as const;

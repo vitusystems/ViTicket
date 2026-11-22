@@ -3,12 +3,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, ImagePlus, Upload, X } from 'lucide-react';
 import { useCreateEvent, useCreateEventFlyerUpload, useUpdateEvent, EventInputCategory } from '@workspace/api-client-react';
 import type { Event, EventInput } from '@workspace/api-client-react';
+import type { TicketTypeName } from '@workspace/api-client-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { PRESET_IMAGES, errMsg, refreshAll } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 
 const CATS = Object.values(EventInputCategory);
+const TIER_OPTIONS: { name: TicketTypeName; description: string }[] = [
+  { name: 'Regular', description: 'General admission' },
+  { name: 'VIP', description: 'Premium entry' },
+  { name: 'VVIP', description: 'Top-tier access' },
+  { name: 'Table', description: 'Price per table booking' },
+];
 
 function toLocal(iso: string) {
   const d = new Date(iso);
@@ -19,7 +26,9 @@ function toLocal(iso: string) {
 
 const blank = {
   title: '', description: '', category: 'Music' as EventInput['category'], city: 'Kampala', venue: '',
-  startsAt: '', price: '50000', vipPrice: '120000', capacity: '80', seated: false, image: PRESET_IMAGES[0].src,
+  startsAt: '', enabledTiers: ['Regular', 'VIP'] as TicketTypeName[],
+  ticketPrices: { Regular: '50000', VIP: '120000', VVIP: '', Table: '' } as Record<TicketTypeName, string>,
+  capacity: '80', seated: false, image: PRESET_IMAGES[0].src,
 };
 
 export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; onOpenChange: (o: boolean) => void; event: Event | null }) {
@@ -45,14 +54,27 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     if (!open) return;
     setErrs({});
     setFlyerFile(null);
-    setF(event ? {
-      title: event.title, description: event.description, category: event.category, city: event.city, venue: event.venue,
-      startsAt: toLocal(event.startsAt), price: String(event.price), vipPrice: String(event.vipPrice), capacity: String(event.capacity),
-      seated: event.seated, image: event.image || PRESET_IMAGES[0].src,
-    } : blank);
+    if (event) {
+      const ticketTypes = event.ticketTypes?.length ? event.ticketTypes : [
+        { name: 'Regular' as const, price: event.price },
+        { name: 'VIP' as const, price: event.vipPrice },
+      ];
+      const ticketPrices = { Regular: '', VIP: '', VVIP: '', Table: '' } as Record<TicketTypeName, string>;
+      ticketTypes.forEach((ticket) => { ticketPrices[ticket.name] = String(ticket.price); });
+      setF({
+        title: event.title, description: event.description, category: event.category, city: event.city, venue: event.venue,
+        startsAt: toLocal(event.startsAt), enabledTiers: ticketTypes.map((ticket) => ticket.name), ticketPrices,
+        capacity: String(event.capacity), seated: event.seated, image: event.image || PRESET_IMAGES[0].src,
+      });
+    } else setF(blank);
   }, [open, event]);
 
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((p) => ({ ...p, [k]: v }));
+  const setTicketPrice = (name: TicketTypeName, value: string) => setF((p) => ({ ...p, ticketPrices: { ...p.ticketPrices, [name]: value } }));
+  const toggleTier = (name: TicketTypeName) => setF((p) => ({
+    ...p,
+    enabledTiers: p.enabledTiers.includes(name) ? p.enabledTiers.filter((tier) => tier !== name) : [...p.enabledTiers, name],
+  }));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,9 +84,17 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     if (f.city.trim().length < 2) x.city = 'Required.';
     if (f.venue.trim().length < 2) x.venue = 'Required.';
     if (!f.startsAt || isNaN(new Date(f.startsAt).getTime())) x.startsAt = 'Pick a date and time.';
-    const price = Number(f.price), vip = Number(f.vipPrice), cap = Number(f.capacity);
-    if (!(price >= 0)) x.price = 'Enter a price in UGX.';
-    if (!(vip >= 0)) x.vipPrice = 'Enter a VIP price in UGX.';
+    if (!f.enabledTiers.length) x.ticketTypes = 'Choose at least one ticket type to sell.';
+    if (f.seated && f.enabledTiers.includes('Table')) x.ticketTypes = 'Table bookings are available for general-admission events only.';
+    const ticketTypes = f.enabledTiers.map((name) => ({ name, price: Number(f.ticketPrices[name]) }));
+    for (const name of f.enabledTiers) {
+      const rawPrice = f.ticketPrices[name].trim();
+      const value = Number(rawPrice);
+      if (!rawPrice || !Number.isInteger(value) || value < 0 || value > 10_000_000) {
+        x[`ticket-${name}`] = 'Enter a whole-number price from 0 to 10,000,000 UGX.';
+      }
+    }
+    const cap = Number(f.capacity);
     if (!(cap >= 10 && cap <= 10000)) x.capacity = 'Between 10 and 10,000.';
     if (f.seated && cap > 80) x.capacity = 'Seated events use the A1 to H10 grid: 80 seats max.';
     setErrs(x);
@@ -93,7 +123,10 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     }
     const data: EventInput = {
       title: f.title.trim(), description: f.description.trim(), category: f.category, city: f.city.trim(), venue: f.venue.trim(),
-      startsAt: new Date(f.startsAt).toISOString(), price, vipPrice: vip, capacity: cap, seated: f.seated, image,
+      startsAt: new Date(f.startsAt).toISOString(),
+      price: Math.min(...ticketTypes.map((ticket) => ticket.price)),
+      vipPrice: ticketTypes.find((ticket) => ticket.name === 'VIP')?.price ?? Math.min(...ticketTypes.map((ticket) => ticket.price)),
+      ticketTypes, capacity: cap, seated: f.seated, image,
     };
     const opts = {
       onSuccess: () => { refreshAll(qc); toast({ title: event ? 'Event updated' : 'Event published', description: data.title }); onOpenChange(false); },
@@ -130,15 +163,31 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
             </div>
             <div><label className="vt-label">Venue</label><input className="vt-input" value={f.venue} onChange={(e) => set('venue', e.target.value)} placeholder="Kololo Airstrip" data-testid="input-event-venue" /><E k="venue" /></div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div><label className="vt-label">Regular UGX</label><input inputMode="numeric" className="vt-input" value={f.price} onChange={(e) => set('price', e.target.value.replace(/\D/g, ''))} data-testid="input-event-price" /><E k="price" /></div>
-            <div><label className="vt-label">VIP UGX</label><input inputMode="numeric" className="vt-input" value={f.vipPrice} onChange={(e) => set('vipPrice', e.target.value.replace(/\D/g, ''))} data-testid="input-event-vip" /><E k="vipPrice" /></div>
-            <div><label className="vt-label">Capacity</label><input inputMode="numeric" className="vt-input" value={f.capacity} onChange={(e) => set('capacity', e.target.value.replace(/\D/g, ''))} data-testid="input-event-capacity" /><E k="capacity" /></div>
+          <div>
+            <div className="flex items-end justify-between gap-3 mb-2">
+              <div><label className="vt-label mb-0">Ticket types and prices</label><p className="text-xs text-[#7E9A88] mt-1">Choose the options buyers can book. Capacity is shared across the event.</p></div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {TIER_OPTIONS.map(({ name, description }) => {
+                const enabled = f.enabledTiers.includes(name);
+                return <div key={name} className={`rounded-lg border p-3 ${enabled ? 'border-[#31523b] bg-[#101d15]' : 'border-[#213528] bg-[#0b1410]'}`}>
+                  <button type="button" aria-pressed={enabled} onClick={() => toggleTier(name)} className="flex w-full items-center gap-2 text-left" data-testid={`button-event-tier-${name}`}>
+                    <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${enabled ? 'border-[#22C35D] bg-[#22C35D] text-[#06110A]' : 'border-[#536b5b]'}`}>{enabled && <Check className="h-3 w-3" />}</span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{name}</span><span className="block text-[10px] text-[#7E9A88]">{description}</span></span>
+                  </button>
+                  {enabled && <div className="mt-3"><label className="vt-label">{name} price · UGX</label><input inputMode="numeric" className="vt-input" value={f.ticketPrices[name]} onChange={(e) => setTicketPrice(name, e.target.value.replace(/\D/g, ''))} data-testid={`input-event-tier-price-${name}`} /><E k={`ticket-${name}`} /></div>}
+                </div>;
+              })}
+            </div>
+            <E k="ticketTypes" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="vt-label">Total capacity</label><input inputMode="numeric" className="vt-input" value={f.capacity} onChange={(e) => set('capacity', e.target.value.replace(/\D/g, ''))} data-testid="input-event-capacity" /><E k="capacity" /></div>
           </div>
           <label className="flex items-center justify-between gap-4 rounded-lg border border-[#213528] p-4 cursor-pointer">
             <div>
               <div className="text-sm font-semibold">Seated event</div>
-              <div className="text-xs text-[#7E9A88] mt-0.5">Fans pick seats from rows A to H, 10 per row (up to 80).</div>
+              <div className="text-xs text-[#7E9A88] mt-0.5">Fans pick seats from rows A to H, 10 per row (up to 80). Table bookings use general admission.</div>
             </div>
             <Switch checked={f.seated} onCheckedChange={(v) => set('seated', v)} data-testid="switch-event-seated" />
           </label>

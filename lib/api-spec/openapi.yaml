@@ -857,7 +857,7 @@ components:
       properties: { status: { type: string } }
     EventInput:
       type: object
-      required: [title, description, category, city, venue, startsAt, price, vipPrice, capacity, seated]
+      required: [title, description, category, city, venue, startsAt, price, vipPrice, ticketTypes, capacity, seated]
       properties:
         title: { type: string, minLength: 3, maxLength: 160 }
         description: { type: string, minLength: 10, maxLength: 4000 }
@@ -867,6 +867,11 @@ components:
         startsAt: { type: string, format: date-time }
         price: { type: integer, minimum: 0, maximum: 10000000 }
         vipPrice: { type: integer, minimum: 0, maximum: 10000000 }
+        ticketTypes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/TicketType" }
         capacity: { type: integer, minimum: 10, maximum: 10000 }
         seated: { type: boolean }
         image: { type: string }
@@ -898,9 +903,15 @@ components:
       required: [eventId, tier, quantity]
       properties:
         eventId: { type: string }
-        tier: { type: string, enum: [Regular, VIP] }
+        tier: { type: string, enum: [Regular, VIP, VVIP, Table] }
         quantity: { type: integer, minimum: 1, maximum: 8 }
         seats: { type: array, items: { type: string }, maxItems: 8 }
+    TicketType:
+      type: object
+      required: [name, price]
+      properties:
+        name: { type: string, enum: [Regular, VIP, VVIP, Table] }
+        price: { type: integer, minimum: 0, maximum: 10000000 }
     TransferInput:
       type: object
       required: [name, email]

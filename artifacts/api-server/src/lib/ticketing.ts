@@ -14,15 +14,18 @@ type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number] & {
   offlineScanId?: string;
 };
 type StoredTicket = Ticket & { checkedInBy?: string; checkedInGate?: string; offlineScanId?: string };
-type StoredEventInput = Omit<EventInput, "startsAt"> & { startsAt: string };
+export type TicketTierName = "Regular" | "VIP" | "VVIP" | "Table";
+export type EventTicketType = { name: TicketTierName; price: number };
+type StoredEventInput = Omit<EventInput, "startsAt" | "ticketTypes"> & { startsAt: string; ticketTypes?: EventTicketType[] };
 
 export const categories = ["Music", "Arts & Theatre", "Nightlife", "Sports", "Experiences", "Business"];
 export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
-export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
-type EventRow = { id: string; owner: string | null; data: EventData };
+export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
+type StoredEventData = Omit<EventData, "ticketTypes"> & { ticketTypes?: EventTicketType[] };
+type EventRow = { id: string; owner: string | null; data: StoredEventData };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "nylonpay" | "marzpay" | "free" };
 type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null }> };
@@ -47,6 +50,22 @@ export function publicEventImage(id: string, image: string) {
     ? `/api/share/events/${encodeURIComponent(id)}/image`
     : image;
 }
+function legacyTicketTypes(event: Pick<EventInput, "price" | "vipPrice">): EventTicketType[] {
+  return [
+    { name: "Regular", price: Number(event.price) },
+    { name: "VIP", price: Number(event.vipPrice) },
+  ];
+}
+function normalizeEventData(data: StoredEventData): EventData {
+  const ticketTypes = data.ticketTypes?.length ? data.ticketTypes : legacyTicketTypes(data);
+  const lowestPrice = Math.min(...ticketTypes.map((ticket) => ticket.price));
+  return {
+    ...data,
+    ticketTypes,
+    price: lowestPrice,
+    vipPrice: ticketTypes.find((ticket) => ticket.name === "VIP")?.price ?? lowestPrice,
+  };
+}
 export async function getOrders(owner: string) {
   const result = await pool.query<OrderRow>("SELECT o.id,o.data,o.status,o.expires_at FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.owner=$1 AND (o.status='held' OR (COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid')) ORDER BY o.created_at DESC", [owner]);
   return result.rows.map(orderView);
@@ -58,11 +77,12 @@ export async function getEvents(owner: string | null) {
   const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE (o.status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (o.status='held' AND o.expires_at>NOW())");
   const orders = held.rows.map(orderView);
   return events.rows.map(row => {
+    const event = normalizeEventData(row.data);
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
     return {
-      ...row.data, id: row.id, isOwned: Boolean(owner && row.owner === owner),
-      image: publicEventImage(row.id, row.data.image),
-      remaining: Math.max(0, row.data.capacity - active.reduce((sum, o) => sum + o.quantity, 0)),
+      ...event, id: row.id, isOwned: Boolean(owner && row.owner === owner),
+      image: publicEventImage(row.id, event.image),
+      remaining: Math.max(0, event.capacity - active.reduce((sum, o) => sum + o.quantity, 0)),
       reservedSeats: active.flatMap(o => o.seats),
     };
   });
@@ -73,7 +93,24 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   await requireOrganizer(owner);
   if (!Number.isFinite(Date.parse(data.startsAt)) || Date.parse(data.startsAt) <= Date.now()) fail(400, "Choose an event date in the future.");
   if (data.seated && data.capacity > 80) fail(400, "The seat map supports up to 80 seats. Set capacity to 80 or fewer.");
-  if (data.vipPrice < data.price) fail(400, "VIP price must be at least the regular price.");
+  const ticketTypes = data.ticketTypes?.length ? data.ticketTypes : legacyTicketTypes(data);
+  if (ticketTypes.length > 4 || new Set(ticketTypes.map((ticket) => ticket.name)).size !== ticketTypes.length) {
+    fail(400, "Choose each ticket type only once.");
+  }
+  if (!ticketTypes.length || ticketTypes.some((ticket) => !["Regular", "VIP", "VVIP", "Table"].includes(ticket.name) ||
+    !Number.isInteger(ticket.price) || ticket.price < 0 || ticket.price > 10_000_000)) {
+    fail(400, "Add at least one ticket type with a valid price in UGX.");
+  }
+  if (data.seated && ticketTypes.some((ticket) => ticket.name === "Table")) {
+    fail(400, "Table bookings are available for general-admission events, not row-and-seat events.");
+  }
+  const lowestPrice = Math.min(...ticketTypes.map((ticket) => ticket.price));
+  const normalizedInput: StoredEventInput = {
+    ...data,
+    ticketTypes,
+    price: lowestPrice,
+    vipPrice: ticketTypes.find((ticket) => ticket.name === "VIP")?.price ?? lowestPrice,
+  };
   const eventId = id ?? randomUUID();
   let adminVisibility: EventData["visibility"] = "published";
   let adminFeatured = false;
@@ -123,7 +160,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
       fail(400, "Choose a preset image or upload an event flyer.");
     }
     const event: EventData = {
-      ...data, id: eventId, image: savedImage,
+      ...normalizedInput, ticketTypes, id: eventId, image: savedImage,
       featured: adminFeatured, visibility: adminVisibility, organizer: "Your events",
     };
     await client.query("INSERT INTO viticket_events(id, owner, data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data", [eventId, owner, JSON.stringify(event)]);
@@ -132,16 +169,17 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   return (await getEvents(owner)).find(e => e.id === eventId)!;
 }
 
-export async function reserve(owner: string, input: { eventId: string; tier: "Regular" | "VIP"; quantity: number; seats?: string[] }) {
+export async function reserve(owner: string, input: { eventId: string; tier: TicketTierName; quantity: number; seats?: string[] }) {
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 8) fail(400, "Choose between 1 and 8 tickets.");
-  if (!["Regular", "VIP"].includes(input.tier)) fail(400, "Invalid ticket tier.");
+  if (!["Regular", "VIP", "VVIP", "Table"].includes(input.tier)) fail(400, "Invalid ticket type.");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.eventId]);
     const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND owner IS NOT NULL AND EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner)", [input.eventId]);
-    const event = rows[0]?.data;
-    if (!event) fail(404, "Event not found.");
+    const storedEvent = rows[0]?.data;
+    if (!storedEvent) fail(404, "Event not found.");
+    const event = normalizeEventData(storedEvent);
     if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
     if (event.travel) fail(503, "Travel bookings are coming soon.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
@@ -160,7 +198,9 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
         if (occupied.has(seat)) fail(409, "One of those seats was just reserved. Select another.");
       }
     } else if (seats.length) fail(400, "This event has general admission, not assigned seats.");
-    const subtotal = (input.tier === "VIP" ? event.vipPrice : event.price) * input.quantity;
+    const chosenTicketType = event.ticketTypes.find((ticket) => ticket.name === input.tier);
+    if (!chosenTicketType) fail(400, "This ticket type is not available for this event.");
+    const subtotal = chosenTicketType.price * input.quantity;
     const discount = 0;
     const fee = Math.round((subtotal - discount) * 0.06);
     const now = new Date();

@@ -252,7 +252,7 @@ export default function Home() {
             <Ticket className="w-6 h-6 text-[#22C35D]" />
             <h3 className="mt-5 text-2xl font-bold tracking-tight">Pick seats. Hold them. Breathe.</h3>
             <ol className="mt-5 space-y-3 text-sm text-[#B9CCBF]">
-              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">01</span>Choose Regular or VIP, and your exact seats for seated shows.</li>
+              <li className="flex gap-3"><span className="font-mono text-[#22C35D]">01</span>Choose an available ticket type and, for seated shows, your exact seats.</li>
               <li className="flex gap-3"><span className="font-mono text-[#22C35D]">02</span>We hold them for ten minutes while you fill in your details.</li>
               <li className="flex gap-3"><span className="font-mono text-[#22C35D]">03</span>Your ticket is issued after payment is verified.</li>
             </ol>

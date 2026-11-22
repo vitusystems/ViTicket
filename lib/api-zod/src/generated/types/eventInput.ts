@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EventInputCategory } from './eventInputCategory';
+import type { TicketType } from './ticketType';
 
 export interface EventInput {
   /**
@@ -34,6 +35,11 @@ export interface EventInput {
      * @maximum 10000000
      */
   vipPrice: number;
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  ticketTypes: TicketType[];
   /**
      * @minimum 10
      * @maximum 10000

@@ -310,6 +310,25 @@ export const EventInputCategory = {
   Tour: 'Tour',
 } as const;
 
+export type TicketTypeName = typeof TicketTypeName[keyof typeof TicketTypeName];
+
+
+export const TicketTypeName = {
+  Regular: 'Regular',
+  VIP: 'VIP',
+  VVIP: 'VVIP',
+  Table: 'Table',
+} as const;
+
+export interface TicketType {
+  name: TicketTypeName;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  price: number;
+}
+
 export interface EventInput {
   /**
      * @minLength 3
@@ -337,6 +356,11 @@ export interface EventInput {
      * @maximum 10000000
      */
   vipPrice: number;
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  ticketTypes: TicketType[];
   /**
      * @minimum 10
      * @maximum 10000
@@ -379,6 +403,8 @@ export type ReservationInputTier = typeof ReservationInputTier[keyof typeof Rese
 export const ReservationInputTier = {
   Regular: 'Regular',
   VIP: 'VIP',
+  VVIP: 'VVIP',
+  Table: 'Table',
 } as const;
 
 export interface ReservationInput {

@@ -32,6 +32,25 @@ try {
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
   await rejected(() => saveEvent(otherOrganizer, input, event.id), 404);
+  const tiered = await saveEvent(organizer, {
+    ...input,
+    price: 5000,
+    vipPrice: 5000,
+    capacity: 20,
+    ticketTypes: [{ name: "VVIP", price: 5000 }, { name: "Table", price: 25000 }],
+  });
+  ids.push(tiered.id);
+  assert.deepEqual(tiered.ticketTypes, [{ name: "VVIP", price: 5000 }, { name: "Table", price: 25000 }]);
+  await rejected(() => reserve(buyers[0], { eventId: tiered.id, tier: "Regular", quantity: 1 }), 400);
+  const vvipOrder = await reserve(buyers[0], { eventId: tiered.id, tier: "VVIP", quantity: 2 });
+  assert.equal(vvipOrder.subtotal, 10_000, "VVIP orders use the event's configured tier price.");
+  const tableOrder = await reserve(buyers[1], { eventId: tiered.id, tier: "Table", quantity: 1 });
+  assert.equal(tableOrder.subtotal, 25_000, "Table orders use the event's configured table price.");
+  await rejected(() => saveEvent(organizer, {
+    ...input,
+    seated: true,
+    ticketTypes: [{ name: "Table", price: 25_000 }],
+  }), 400);
   const travelEventId = `travel_${randomUUID()}`;
   ids.push(travelEventId);
   await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,$2,$3)", [
@@ -66,7 +85,7 @@ try {
   await pool.query("UPDATE viticket_orders SET data=data || $1::jsonb WHERE id=$2", [JSON.stringify({ marzpay: { state: "paid", transactionId: `test-${confirmed.id}` } }), confirmed.id]);
   assert.equal((await getOrders(wins[0].owner))[0].tickets[0].id, confirmed.tickets[0].id, "Same account recovers its ticket without a browser cookie.");
   assert.equal(confirmed.tickets[0].identityVerified, true, "Issued tickets are linked to an account with a verified email.");
-  assert.equal((await getOrganizerOrders(organizer)).length, 2);
+  assert.equal((await getOrganizerOrders(organizer)).length, 4, "Organizer orders include the two new tiered test holds.");
   assert.equal((await getOrganizerOrders(otherOrganizer)).length, 0);
   await rejected(() => getOrganizerOrders(buyers[0]), 403);
   const scan = { eventId: event.id, gate: "North", code: confirmed.tickets[0].code };
