@@ -122,6 +122,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminOverview" }
+  /admin/payments:
+    get:
+      operationId: getAdminPayments
+      responses:
+        "200":
+          description: Platform-wide ticket and organizer activation-fee payment status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPayments" }
   /admin/users:
     get:
       operationId: listAdminUsers
@@ -1022,6 +1031,30 @@ components:
         paidTicketCount: { type: integer }
         ticketRevenue: { type: integer }
         serviceFees: { type: integer }
+    AdminPayment:
+      type: object
+      required: [id, reference, transactionId, source, title, accountId, amount, currency, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        reference: { type: string }
+        transactionId: { type: ["string", "null"] }
+        source: { type: string, enum: [ticket, organizer_activation] }
+        title: { type: string }
+        accountId: { type: string }
+        amount: { type: integer, minimum: 0 }
+        currency: { type: string, enum: [UGX] }
+        status: { type: string, enum: [paid, pending, failed] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminPayments:
+      type: object
+      required: [paidAmount, successfulCount, pendingCount, failedCount, payments]
+      properties:
+        paidAmount: { type: integer, minimum: 0 }
+        successfulCount: { type: integer, minimum: 0 }
+        pendingCount: { type: integer, minimum: 0 }
+        failedCount: { type: integer, minimum: 0 }
+        payments: { type: array, items: { $ref: "#/components/schemas/AdminPayment" } }
     AdminUser:
       type: object
       required: [id, name, email, phone, role, createdAt, lastActiveAt, paidTickets, paidOrders, organizerStatus, organizerFeeStatus, organizerFeeAmount, hasActiveFeePayment, feeAdjustments]

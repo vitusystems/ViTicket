@@ -4,12 +4,12 @@ import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import {
-  Activity, ArrowUpRight, Eye, EyeOff, FileCheck2, Globe2,
+  Activity, ArrowUpRight, CreditCard, Eye, EyeOff, FileCheck2, Globe2,
   LayoutDashboard, LockKeyhole, LogOut, Save, ShieldCheck, Star, UnlockKeyhole,
   Users, Wallet,
 } from 'lucide-react';
 import {
-  getGetAdminOverviewQueryKey, getGetAdminPerformanceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
+  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
   getGetSiteContentQueryKey, getListAdminEventsQueryKey, getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
   useGetAccount, useGetAdminOverview, useGetAdminSession, useGetAdminSiteContent,
@@ -21,6 +21,7 @@ import { useForm } from 'react-hook-form';
 import type { SiteContent } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
 import { AdminPerformance } from '@/components/admin-performance';
+import { AdminPayments } from '@/components/admin-payments';
 import { AdminUsers } from '@/components/admin-users';
 import { errMsg, usePageMeta } from '@/lib/viticket';
 
@@ -28,6 +29,7 @@ const money = (n: number) => `UGX ${new Intl.NumberFormat('en-UG').format(n)}`;
 const stamp = (value: string) => new Intl.DateTimeFormat('en-UG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const clearAdminData = (client: QueryClient) => {
   client.removeQueries({ queryKey: getGetAdminOverviewQueryKey() });
+  client.removeQueries({ queryKey: getGetAdminPaymentsQueryKey() });
   client.removeQueries({ queryKey: getGetAdminPerformanceQueryKey() });
   client.removeQueries({ queryKey: getGetAdminSiteContentQueryKey() });
   client.removeQueries({ queryKey: getListAdminEventsQueryKey() });
@@ -54,6 +56,7 @@ function Status({ value }: { value: string }) {
 const ADMIN_SECTIONS = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'performance', label: 'Performance', icon: Activity },
+  { id: 'payments', label: 'Payments', icon: CreditCard },
   { id: 'users', label: 'Users', icon: Users },
   { id: 'applications', label: 'Applications', icon: FileCheck2 },
   { id: 'events', label: 'Events', icon: Globe2 },
@@ -234,6 +237,14 @@ export default function AdminPage() {
               <h2 id="admin-performance-heading" className="mt-1 text-[18px] font-bold">Ticket sales analytics</h2>
             </div>
             <AdminPerformance />
+          </section>
+
+          <section id="payments" className="mt-6 scroll-mt-5" aria-labelledby="admin-payments-heading">
+            <div className="mb-3">
+              <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Transactions</div>
+              <h2 id="admin-payments-heading" className="mt-1 text-[18px] font-bold">Payments</h2>
+            </div>
+            <AdminPayments />
           </section>
 
           <section id="users" className="mt-6 scroll-mt-5" aria-labelledby="admin-users-heading">

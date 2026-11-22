@@ -615,6 +615,58 @@ export interface AdminOverview {
   serviceFees: number;
 }
 
+export type AdminPaymentSource = typeof AdminPaymentSource[keyof typeof AdminPaymentSource];
+
+
+export const AdminPaymentSource = {
+  ticket: 'ticket',
+  organizer_activation: 'organizer_activation',
+} as const;
+
+export type AdminPaymentCurrency = typeof AdminPaymentCurrency[keyof typeof AdminPaymentCurrency];
+
+
+export const AdminPaymentCurrency = {
+  UGX: 'UGX',
+} as const;
+
+export type AdminPaymentStatus = typeof AdminPaymentStatus[keyof typeof AdminPaymentStatus];
+
+
+export const AdminPaymentStatus = {
+  paid: 'paid',
+  pending: 'pending',
+  failed: 'failed',
+} as const;
+
+export interface AdminPayment {
+  id: string;
+  reference: string;
+  /** @nullable */
+  transactionId: string | null;
+  source: AdminPaymentSource;
+  title: string;
+  accountId: string;
+  /** @minimum 0 */
+  amount: number;
+  currency: AdminPaymentCurrency;
+  status: AdminPaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPayments {
+  /** @minimum 0 */
+  paidAmount: number;
+  /** @minimum 0 */
+  successfulCount: number;
+  /** @minimum 0 */
+  pendingCount: number;
+  /** @minimum 0 */
+  failedCount: number;
+  payments: AdminPayment[];
+}
+
 export interface AdminOrganizerActivationFeeAdjustmentLog {
   id: string;
   previousAmount: number;

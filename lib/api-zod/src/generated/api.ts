@@ -229,6 +229,39 @@ export const GetAdminOverviewResponse = zod.object({
 })
 
 
+export const getAdminPaymentsResponsePaidAmountMin = 0;
+
+export const getAdminPaymentsResponseSuccessfulCountMin = 0;
+
+export const getAdminPaymentsResponsePendingCountMin = 0;
+
+export const getAdminPaymentsResponseFailedCountMin = 0;
+
+export const getAdminPaymentsResponsePaymentsItemAmountMin = 0;
+
+
+
+export const GetAdminPaymentsResponse = zod.object({
+  "paidAmount": zod.number().int().min(getAdminPaymentsResponsePaidAmountMin),
+  "successfulCount": zod.number().int().min(getAdminPaymentsResponseSuccessfulCountMin),
+  "pendingCount": zod.number().int().min(getAdminPaymentsResponsePendingCountMin),
+  "failedCount": zod.number().int().min(getAdminPaymentsResponseFailedCountMin),
+  "payments": zod.array(zod.object({
+  "id": zod.string(),
+  "reference": zod.string(),
+  "transactionId": zod.string().nullable(),
+  "source": zod.enum(['ticket', 'organizer_activation']),
+  "title": zod.string(),
+  "accountId": zod.string(),
+  "amount": zod.number().int().min(getAdminPaymentsResponsePaymentsItemAmountMin),
+  "currency": zod.enum(['UGX']),
+  "status": zod.enum(['paid', 'pending', 'failed']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
 export const listAdminUsersQueryQMax = 100;
 
 export const listAdminUsersQueryLimitDefault = 25;

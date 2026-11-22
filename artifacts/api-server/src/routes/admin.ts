@@ -4,7 +4,7 @@ import { clerkClient } from "@clerk/express";
 import { pool } from "@workspace/db";
 import {
   GetAdminSessionResponse, UnlockAdminDashboardBody, UnlockAdminDashboardResponse,
-  GetAdminOverviewResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
+  GetAdminOverviewResponse, GetAdminPaymentsResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
   UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams,
   UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
@@ -71,6 +71,63 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     ),
   ]);
   res.json(GetAdminOverviewResponse.parse({ ...counts.rows[0], ...sales.rows[0] }));
+});
+
+router.get("/admin/payments", async (_req, res): Promise<void> => {
+  const paymentRows = `
+    SELECT p.id,p.reference,p.provider_transaction_id AS "transactionId",
+      'ticket'::text AS source,
+      COALESCE(NULLIF(o.data->>'eventTitle',''),NULLIF(e.data->>'title',''),'Ticket purchase') AS title,
+      o.owner AS "accountId",p.amount,p.currency,
+      CASE WHEN p.status='paid' THEN 'paid'
+        WHEN p.status IN ('initiating','processing','pending') THEN 'pending'
+        ELSE 'failed' END AS status,
+      p.created_at AS "createdAt",p.updated_at AS "updatedAt"
+    FROM viticket_ticket_payments p
+    JOIN viticket_orders o ON o.id=p.order_id
+    JOIN viticket_events e ON e.id=o.event_id
+    UNION ALL
+    SELECT p.id,p.reference,p.provider_transaction_id AS "transactionId",
+      'organizer_activation'::text AS source,'Organizer activation fee'::text AS title,
+      a.owner AS "accountId",p.amount,'UGX'::text AS currency,
+      CASE WHEN p.status='paid' THEN 'paid'
+        WHEN p.status IN ('initiating','processing','pending') THEN 'pending'
+        ELSE 'failed' END AS status,
+      p.created_at AS "createdAt",p.created_at AS "updatedAt"
+    FROM viticket_organizer_fee_payments p
+    JOIN viticket_organizer_applications a ON a.id=p.application_id
+  `;
+  const [summary, latest] = await Promise.all([
+    pool.query<{ paidAmount: string; successfulCount: number; pendingCount: number; failedCount: number }>(
+      `WITH payments AS (${paymentRows})
+       SELECT
+         COALESCE(SUM(amount) FILTER (WHERE status='paid'),0)::text AS "paidAmount",
+         COUNT(*) FILTER (WHERE status='paid')::integer AS "successfulCount",
+         COUNT(*) FILTER (WHERE status='pending')::integer AS "pendingCount",
+         COUNT(*) FILTER (WHERE status='failed')::integer AS "failedCount"
+       FROM payments`,
+    ),
+    pool.query<{
+      id: string; reference: string; transactionId: string | null; source: string;
+      title: string; accountId: string; amount: number; currency: string;
+      status: string; createdAt: Date; updatedAt: Date;
+    }>(
+      `WITH payments AS (${paymentRows})
+       SELECT * FROM payments ORDER BY "createdAt" DESC LIMIT 100`,
+    ),
+  ]);
+  const metrics = summary.rows[0]!;
+  res.json(GetAdminPaymentsResponse.parse({
+    paidAmount: Number(metrics.paidAmount),
+    successfulCount: metrics.successfulCount,
+    pendingCount: metrics.pendingCount,
+    failedCount: metrics.failedCount,
+    payments: latest.rows.map((payment) => ({
+      ...payment,
+      createdAt: new Date(payment.createdAt).toISOString(),
+      updatedAt: new Date(payment.updatedAt).toISOString(),
+    })),
+  }));
 });
 
 router.get("/admin/users", async (req, res): Promise<void> => {
