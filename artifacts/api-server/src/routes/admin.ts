@@ -4,7 +4,7 @@ import { clerkClient } from "@clerk/express";
 import { pool } from "@workspace/db";
 import {
   GetAdminSessionResponse, UnlockAdminDashboardBody, UnlockAdminDashboardResponse,
-  GetAdminOverviewResponse, GetAdminPaymentsResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
+  GetAdminOverviewResponse, GetAdminPaymentsResponse, GetAdminPresenceResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
   UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams,
   UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
@@ -20,6 +20,7 @@ import { fail, getEvents } from "../lib/ticketing";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import type { EventData } from "../lib/ticketing";
 import { Readable } from "node:stream";
+import { getLivePresenceCounts, PRESENCE_TTL_SECONDS } from "../lib/presence";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -47,6 +48,14 @@ router.post("/admin/lock", async (_req, res): Promise<void> => {
 });
 
 router.use(requireUnlockedAdmin);
+
+router.get("/admin/presence", async (_req, res): Promise<void> => {
+  res.json(GetAdminPresenceResponse.parse({
+    ...await getLivePresenceCounts(),
+    observedAt: new Date().toISOString(),
+    expiresInSeconds: PRESENCE_TTL_SECONDS,
+  }));
+});
 
 router.get("/admin/overview", async (_req, res): Promise<void> => {
   const [counts, sales] = await Promise.all([

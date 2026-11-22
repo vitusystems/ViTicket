@@ -35,6 +35,7 @@ import type {
   AdminOverview,
   AdminPayments,
   AdminPerformance,
+  AdminPresence,
   AdminSession,
   AdminUnlockInput,
   AdminUserPage,
@@ -70,6 +71,8 @@ import type {
   PayoutRequest,
   PayoutRequestInput,
   PayoutSummary,
+  PresenceHeartbeatInput,
+  PresenceHeartbeatResponse,
   PushConfig,
   PushSubscriptionDeleteInput,
   PushSubscriptionInput,
@@ -306,6 +309,88 @@ export function useGetAccount<TData = Awaited<ReturnType<typeof getAccount>>, TE
 
 
 
+
+export const getRecordPresenceHeartbeatUrl = () => {
+
+
+
+
+  return `/api/presence/heartbeat`
+}
+
+export const recordPresenceHeartbeat = async (presenceHeartbeatInput: PresenceHeartbeatInput, options?: Parameters<typeof customFetch>[1]): Promise<PresenceHeartbeatResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PresenceHeartbeatResponse>(getRecordPresenceHeartbeatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(presenceHeartbeatInput)
+  }
+);}
+
+
+
+
+
+export const getRecordPresenceHeartbeatMutationKey = () => ['recordPresenceHeartbeat'] as const;
+
+export const getRecordPresenceHeartbeatMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPresenceHeartbeat>>, TError,RecordPresenceHeartbeatMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordPresenceHeartbeat>>, TError,RecordPresenceHeartbeatMutationVariables, TContext> => {
+
+const mutationKey = getRecordPresenceHeartbeatMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordPresenceHeartbeat>>, RecordPresenceHeartbeatMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordPresenceHeartbeat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordPresenceHeartbeatMutationResult = NonNullable<Awaited<ReturnType<typeof recordPresenceHeartbeat>>>
+    export type RecordPresenceHeartbeatMutationBody = BodyType<PresenceHeartbeatInput>
+    export type RecordPresenceHeartbeatMutationError = ErrorType<unknown>
+    export type RecordPresenceHeartbeatMutationVariables = {data: BodyType<PresenceHeartbeatInput>}
+
+    export const useRecordPresenceHeartbeat = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPresenceHeartbeat>>, TError,RecordPresenceHeartbeatMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordPresenceHeartbeat>>,
+        TError,
+        RecordPresenceHeartbeatMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordPresenceHeartbeatMutationOptions(options), queryClient);
+    }
 
 export const getDeleteAccountUrl = () => {
 
@@ -1044,6 +1129,101 @@ export function useGetAdminPayments<TData = Awaited<ReturnType<typeof getAdminPa
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAdminPaymentsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminPresenceUrl = () => {
+
+
+
+
+  return `/api/admin/presence`
+}
+
+export const getAdminPresence = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminPresence> => {
+
+  return customFetch<AdminPresence>(getGetAdminPresenceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminPresenceQueryKey = () => {
+    return [
+    `/api/admin/presence`
+    ] as const;
+    }
+
+
+export const getGetAdminPresenceQueryOptions = <TData = Awaited<ReturnType<typeof getAdminPresence>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminPresenceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminPresence>>> = ({ signal }) => getAdminPresence({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminPresenceQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminPresence>>>
+export type GetAdminPresenceQueryError = ErrorType<unknown>
+
+
+export function useGetAdminPresence<TData = Awaited<ReturnType<typeof getAdminPresence>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminPresence>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminPresence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminPresence<TData = Awaited<ReturnType<typeof getAdminPresence>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminPresence>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminPresence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminPresence<TData = Awaited<ReturnType<typeof getAdminPresence>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAdminPresence<TData = Awaited<ReturnType<typeof getAdminPresence>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPresence>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminPresenceQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

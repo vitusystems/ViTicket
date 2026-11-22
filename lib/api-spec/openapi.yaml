@@ -29,6 +29,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
+  /presence/heartbeat:
+    post:
+      operationId: recordPresenceHeartbeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PresenceHeartbeatInput" }
+      responses:
+        "200":
+          description: Short-lived online presence recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresenceHeartbeatResponse" }
   /account/delete:
     post:
       operationId: deleteAccount
@@ -131,6 +145,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminPayments" }
+  /admin/presence:
+    get:
+      operationId: getAdminPresence
+      responses:
+        "200":
+          description: Current signed-in account and anonymous visitor counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminPresence" }
   /admin/users:
     get:
       operationId: listAdminUsers
@@ -1055,6 +1078,25 @@ components:
         pendingCount: { type: integer, minimum: 0 }
         failedCount: { type: integer, minimum: 0 }
         payments: { type: array, items: { $ref: "#/components/schemas/AdminPayment" } }
+    PresenceHeartbeatInput:
+      type: object
+      required: [sessionId]
+      properties:
+        sessionId: { type: string, format: uuid }
+    PresenceHeartbeatResponse:
+      type: object
+      required: [accepted, expiresInSeconds]
+      properties:
+        accepted: { type: boolean, const: true }
+        expiresInSeconds: { type: integer, const: 120 }
+    AdminPresence:
+      type: object
+      required: [accountsOnline, guestsOnline, observedAt, expiresInSeconds]
+      properties:
+        accountsOnline: { type: integer, minimum: 0 }
+        guestsOnline: { type: integer, minimum: 0 }
+        observedAt: { type: string, format: date-time }
+        expiresInSeconds: { type: integer, const: 120 }
     AdminUser:
       type: object
       required: [id, name, email, phone, role, createdAt, lastActiveAt, paidTickets, paidOrders, organizerStatus, organizerFeeStatus, organizerFeeAmount, hasActiveFeePayment, feeAdjustments]

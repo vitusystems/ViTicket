@@ -6,10 +6,10 @@ import type { QueryClient } from '@tanstack/react-query';
 import {
   Activity, ArrowUpRight, CreditCard, Eye, EyeOff, FileCheck2, Globe2,
   LayoutDashboard, LockKeyhole, LogOut, Save, ShieldCheck, Star, UnlockKeyhole,
-  Users, Wallet,
+  Users, Wallet, Wifi,
 } from 'lucide-react';
 import {
-  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
+  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminPresenceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
   getGetSiteContentQueryKey, getListAdminEventsQueryKey, getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
   useGetAccount, useGetAdminOverview, useGetAdminSession, useGetAdminSiteContent,
@@ -22,6 +22,7 @@ import type { SiteContent } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
 import { AdminPerformance } from '@/components/admin-performance';
 import { AdminPayments } from '@/components/admin-payments';
+import { AdminLiveUsers } from '@/components/admin-live-users';
 import { AdminUsers } from '@/components/admin-users';
 import { errMsg, usePageMeta } from '@/lib/viticket';
 
@@ -30,6 +31,7 @@ const stamp = (value: string) => new Intl.DateTimeFormat('en-UG', { dateStyle: '
 const clearAdminData = (client: QueryClient) => {
   client.removeQueries({ queryKey: getGetAdminOverviewQueryKey() });
   client.removeQueries({ queryKey: getGetAdminPaymentsQueryKey() });
+  client.removeQueries({ queryKey: getGetAdminPresenceQueryKey() });
   client.removeQueries({ queryKey: getGetAdminPerformanceQueryKey() });
   client.removeQueries({ queryKey: getGetAdminSiteContentQueryKey() });
   client.removeQueries({ queryKey: getListAdminEventsQueryKey() });
@@ -55,6 +57,7 @@ function Status({ value }: { value: string }) {
 
 const ADMIN_SECTIONS = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'live-users', label: 'Live users', icon: Wifi },
   { id: 'performance', label: 'Performance', icon: Activity },
   { id: 'payments', label: 'Payments', icon: CreditCard },
   { id: 'users', label: 'Users', icon: Users },
@@ -229,6 +232,14 @@ export default function AdminPage() {
             <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#1b2b21] pt-4 sm:grid-cols-4">
               {activity.map((item) => <div key={item.label} className="rounded-md bg-[#0b1710] px-3 py-2.5"><div className="truncate text-[9px] text-[#779080]">{item.label}</div><div className="mt-1 text-lg font-bold tabular-nums" style={{ color: item.color }}>{new Intl.NumberFormat('en-UG').format(item.value)}</div></div>)}
             </div>
+          </section>
+
+          <section id="live-users" className="mt-6 scroll-mt-5" aria-labelledby="admin-live-users-heading">
+            <div className="mb-3">
+              <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Realtime</div>
+              <h2 id="admin-live-users-heading" className="mt-1 text-[18px] font-bold">Users online</h2>
+            </div>
+            <AdminLiveUsers />
           </section>
 
           <section id="performance" className="mt-6 scroll-mt-5" aria-labelledby="admin-performance-heading">

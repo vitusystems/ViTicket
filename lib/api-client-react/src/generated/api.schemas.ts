@@ -667,6 +667,25 @@ export interface AdminPayments {
   payments: AdminPayment[];
 }
 
+export interface PresenceHeartbeatInput {
+  sessionId: string;
+}
+
+export const PresenceHeartbeatResponseValue = {
+  accepted: true,
+  expiresInSeconds: 120,
+} as const;
+export type PresenceHeartbeatResponse = typeof PresenceHeartbeatResponseValue;
+
+export interface AdminPresence {
+  /** @minimum 0 */
+  accountsOnline: number;
+  /** @minimum 0 */
+  guestsOnline: number;
+  observedAt: string;
+  expiresInSeconds: 120;
+}
+
 export interface AdminOrganizerActivationFeeAdjustmentLog {
   id: string;
   previousAmount: number;

@@ -10,6 +10,7 @@ const FAQ = [
   { q: "How will payment work?", a: "Nylon Pay handles mobile-money collections. A ticket is issued only after the full UGX amount is verified; never share your mobile-money PIN." },
   { q: "How are organizer payouts handled?", a: "ViTicket keeps 6% as its system fee and Nylon Pay sends the remaining 94% to the verified organizer mobile-money account when the accrued balance reaches UGX 5,000. Smaller balances carry forward." },
   { q: "Will I get notifications?", a: "Push notifications are available when enabled and you opt in from your account. Email and SMS delivery are not available." },
+  { q: "What data is used for live visitor counts?", a: "ViTicket uses a temporary browser-session identifier and, when you are signed in, your account ID to count active visitors. Presence expires after two minutes; the app does not store browsing history or IP addresses for these counts." },
   { q: "What does verified identity mean?", a: "A verified ticket is linked to a viticket account with a verified email address. It does not mean government ID or legal identity verification." },
   { q: "Can I add tickets to Apple or Google Wallet?", a: "Wallet passes are not available yet. You can print or save a ticket page from your browser." },
   { q: "How do refunds work?", a: "Refund requests can be recorded for an eligible order, but they are not paid automatically. Contact the event organizer for the refund status." },

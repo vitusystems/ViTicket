@@ -113,6 +113,16 @@ export const GetAccountResponse = zod.object({
 })
 
 
+export const RecordPresenceHeartbeatBody = zod.object({
+  "sessionId": zod.string().uuid()
+})
+
+export const RecordPresenceHeartbeatResponse = zod.object({
+  "accepted": zod.literal(true),
+  "expiresInSeconds": zod.literal(120)
+})
+
+
 export const DeleteAccountBody = zod.object({
   "confirmation": zod.enum(['DELETE'])
 })
@@ -259,6 +269,20 @@ export const GetAdminPaymentsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }))
+})
+
+
+export const getAdminPresenceResponseAccountsOnlineMin = 0;
+
+export const getAdminPresenceResponseGuestsOnlineMin = 0;
+
+
+
+export const GetAdminPresenceResponse = zod.object({
+  "accountsOnline": zod.number().int().min(getAdminPresenceResponseAccountsOnlineMin),
+  "guestsOnline": zod.number().int().min(getAdminPresenceResponseGuestsOnlineMin),
+  "observedAt": zod.coerce.date(),
+  "expiresInSeconds": zod.literal(120)
 })
 
 

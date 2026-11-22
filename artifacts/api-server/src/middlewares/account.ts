@@ -35,7 +35,8 @@ export const accountContext: RequestHandler = async (req, res, next) => {
     req.path === "/events" || /^\/events\/[^/]+$/.test(req.path) ||
     req.path === "/discovery" || req.path === "/site-content" || req.path === "/payments/config" || req.path === "/travel" || req.path === "/notifications/push/config"
   );
-  if (!owner && !publicRead) { res.status(401).json({ error: "Sign in to continue." }); return; }
+  const publicPresenceHeartbeat = req.method === "POST" && req.path === "/presence/heartbeat";
+  if (!owner && !publicRead && !publicPresenceHeartbeat) { res.status(401).json({ error: "Sign in to continue." }); return; }
   const organizerOnly = req.path.startsWith("/organizer") || (["POST", "PUT"].includes(req.method) && req.path.startsWith("/events"));
   if (organizerOnly && res.locals.role !== "organizer") {
     const eventId = typeof req.query.eventId === "string" ? req.query.eventId : "";

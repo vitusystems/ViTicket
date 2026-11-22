@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Layout } from '@/components/layout';
+import { PresenceHeartbeat } from '@/components/presence-heartbeat';
 import { Protected } from '@/lib/auth';
 import NotFound from '@/pages/not-found';
 import Home from '@/pages/home';
@@ -214,6 +215,7 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
+        <PresenceHeartbeat />
         <TooltipProvider>
           <Router />
           <Toaster />
