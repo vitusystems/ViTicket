@@ -102,15 +102,16 @@ router.post("/account/organizer-application", async (req, res): Promise<void> =>
   if (new Set(paths).size !== paths.length) fail(400, "Upload a separate image for each required document.");
   await Promise.all(paths.map((path) => checkedUpload(res.locals.owner, path)));
 
-  const existing = await pool.query<{ id: string; status: string; fee_status: string; payment_reference: string | null }>(
-    "SELECT id,status,fee_status,payment_reference FROM viticket_organizer_applications WHERE owner=$1",
+  const existing = await pool.query<{ id: string; status: string; fee_status: string; fee_amount: number; payment_reference: string | null }>(
+    "SELECT id,status,fee_status,fee_amount,payment_reference FROM viticket_organizer_applications WHERE owner=$1",
     [res.locals.owner],
   );
   const current = existing.rows[0];
   if (current?.status === "approved") fail(409, "Your organizer account is already approved.");
   if (current?.payment_reference) fail(409, "Finish or wait for your current organizer activation fee payment before changing documents.");
   const id = current?.id ?? randomUUID();
-  const status = current?.fee_status === "paid" ? "pending_review" : "pending_payment";
+  const feeSatisfied = current?.fee_status === "paid" || current?.fee_status === "waived";
+  const status = feeSatisfied ? "pending_review" : "pending_payment";
   const data = encryptKyc({
     nin,
     phonePrimary,
@@ -122,9 +123,14 @@ router.post("/account/organizer-application", async (req, res): Promise<void> =>
   const saved = await pool.query(
     `INSERT INTO viticket_organizer_applications(id,owner,status,fee_status,fee_amount,data)
      VALUES($1,$2,$3,$4,$5,$6)
-     ON CONFLICT(owner) DO UPDATE SET status=EXCLUDED.status,data=EXCLUDED.data,admin_note=NULL,updated_at=NOW()
+     ON CONFLICT(owner) DO UPDATE SET
+       status=CASE
+         WHEN viticket_organizer_applications.fee_status IN ('paid','waived') THEN 'pending_review'
+         ELSE EXCLUDED.status
+       END,
+       data=EXCLUDED.data,admin_note=NULL,updated_at=NOW()
      RETURNING id,status,fee_amount AS "feeAmount",fee_status AS "feeStatus",admin_note AS "adminNote",created_at AS "submittedAt"`,
-    [id, res.locals.owner, status, current?.fee_status ?? "pending", APPLICATION_FEE, JSON.stringify({ encryptedKyc: data })],
+    [id, res.locals.owner, status, current?.fee_status ?? "pending", current?.fee_amount ?? APPLICATION_FEE, JSON.stringify({ encryptedKyc: data })],
   );
   await pool.query("DELETE FROM viticket_organizer_uploads WHERE owner=$1 AND object_path=ANY($2::text[])", [res.locals.owner, paths]);
   res.status(current ? 200 : 201).json(SubmitOrganizerApplicationResponse.parse({
@@ -135,20 +141,22 @@ router.post("/account/organizer-application", async (req, res): Promise<void> =>
 });
 router.post("/account/organizer-application/payment", async (req, res): Promise<void> => {
   const existing = await pool.query<{
-    id: string; status: string; fee_status: string; payment_reference: string | null;
+    id: string; status: string; fee_status: string; fee_amount: number; payment_reference: string | null;
     data: { encryptedKyc?: string };
   }>(
-    "SELECT id,status,fee_status,payment_reference,data FROM viticket_organizer_applications WHERE owner=$1",
+    "SELECT id,status,fee_status,fee_amount,payment_reference,data FROM viticket_organizer_applications WHERE owner=$1",
     [res.locals.owner],
   );
   const application = existing.rows[0];
   if (!application) fail(404, "Submit your organizer application documents first.");
   if (application.fee_status === "paid") fail(409, "Your organizer activation fee is already paid.");
+  if (application.fee_status === "waived") fail(409, "Your organizer activation fee has been waived; no payment is due.");
   if (application.status === "approved") fail(409, "This organizer application is already approved.");
   if (application.status === "rejected") fail(409, "Update and resubmit your application before paying the fee.");
+  let chargeAmount = Number(application.fee_amount);
   if (application.payment_reference) {
     res.json({
-      amount: APPLICATION_FEE,
+      amount: chargeAmount,
       currency: "UGX",
       status: "processing",
       message: "A fee payment request is already active. Approve it on your phone or wait for its final status; a second request was not created.",
@@ -167,17 +175,18 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const locked = await client.query<{ status: string; fee_status: string; payment_reference: string | null }>(
-      "SELECT status,fee_status,payment_reference FROM viticket_organizer_applications WHERE id=$1 FOR UPDATE",
+    const locked = await client.query<{ status: string; fee_status: string; fee_amount: number; payment_reference: string | null }>(
+      "SELECT status,fee_status,fee_amount,payment_reference FROM viticket_organizer_applications WHERE id=$1 FOR UPDATE",
       [application.id],
     );
     const latest = locked.rows[0];
     if (!latest) fail(404, "Organizer application not found.");
     if (latest.fee_status === "paid") fail(409, "Your organizer activation fee is already paid.");
+    if (latest.fee_status === "waived") fail(409, "Your organizer activation fee has been waived; no payment is due.");
     if (latest.payment_reference) {
       await client.query("ROLLBACK");
       res.json({
-        amount: APPLICATION_FEE,
+        amount: Number(latest.fee_amount),
         currency: "UGX",
         status: "processing",
         message: "A fee payment request is already active. Approve it on your phone or wait for its final status; a second request was not created.",
@@ -185,9 +194,13 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
       });
       return;
     }
+    chargeAmount = Number(latest.fee_amount);
+    if (!Number.isInteger(chargeAmount) || chargeAmount < 1 || chargeAmount > APPLICATION_FEE) {
+      fail(409, "This organizer activation fee is not available for payment.");
+    }
     await client.query(
       "INSERT INTO viticket_organizer_fee_payments(id,application_id,reference,status,amount) VALUES($1,$2,$3,'pending',$4)",
-      [randomUUID(), application.id, reference, APPLICATION_FEE],
+      [randomUUID(), application.id, reference, chargeAmount],
     );
     await client.query(
       "UPDATE viticket_organizer_applications SET payment_reference=$1,updated_at=NOW() WHERE id=$2",
@@ -200,7 +213,7 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
   } finally {
     client.release();
   }
-  const payment = await createOrganizerFeeCollection({ phone: kyc.phonePrimary, reference, callbackUrl, provider });
+  const payment = await createOrganizerFeeCollection({ amount: chargeAmount, phone: kyc.phonePrimary, reference, callbackUrl, provider });
   await pool.query(
     "UPDATE viticket_organizer_fee_payments SET provider_transaction_id=$1 WHERE reference=$2",
     [payment.transactionId, reference],
@@ -210,10 +223,10 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
     [payment.transactionId, application.id, reference],
   );
   res.json({
-    amount: APPLICATION_FEE,
+    amount: chargeAmount,
     currency: "UGX",
     status: "processing",
-    message: "Approve the UGX 50,000 organizer activation fee request on your primary phone. Your application moves to review only after MarzPay verifies payment.",
+    message: `Approve the UGX ${new Intl.NumberFormat("en-UG").format(chargeAmount)} organizer activation fee request on your primary phone. Your application moves to review only after payment is verified.`,
     redirectUrl: null,
   });
 });

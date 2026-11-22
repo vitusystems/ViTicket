@@ -76,6 +76,11 @@ export const ListTravelResponseItem = zod.object({
 export const ListTravelResponse = zod.array(ListTravelResponseItem)
 
 
+export const getAccountResponseOrganizerApplicationOneFeeAmountMin = 0;
+export const getAccountResponseOrganizerApplicationOneFeeAmountMax = 50000;
+
+
+
 export const GetAccountResponse = zod.object({
   "id": zod.string(),
   "role": zod.enum(['buyer', 'organizer']),
@@ -83,8 +88,8 @@ export const GetAccountResponse = zod.object({
   "organizerApplication": zod.union([zod.object({
   "id": zod.string(),
   "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
-  "feeAmount": zod.literal(50000),
-  "feeStatus": zod.enum(['pending', 'paid']),
+  "feeAmount": zod.number().int().min(getAccountResponseOrganizerApplicationOneFeeAmountMin).max(getAccountResponseOrganizerApplicationOneFeeAmountMax),
+  "feeStatus": zod.enum(['pending', 'paid', 'waived']),
   "submittedAt": zod.coerce.date(),
   "adminNote": zod.string().nullable()
 }),zod.null()]),
@@ -162,18 +167,27 @@ export const SubmitOrganizerApplicationBody = zod.object({
   "organizerPhotoPath": zod.string().min(submitOrganizerApplicationBodyOrganizerPhotoPathMin).max(submitOrganizerApplicationBodyOrganizerPhotoPathMax)
 })
 
+export const submitOrganizerApplicationResponseFeeAmountMin = 0;
+export const submitOrganizerApplicationResponseFeeAmountMax = 50000;
+
+
+
 export const SubmitOrganizerApplicationResponse = zod.object({
   "id": zod.string(),
   "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
-  "feeAmount": zod.literal(50000),
-  "feeStatus": zod.enum(['pending', 'paid']),
+  "feeAmount": zod.number().int().min(submitOrganizerApplicationResponseFeeAmountMin).max(submitOrganizerApplicationResponseFeeAmountMax),
+  "feeStatus": zod.enum(['pending', 'paid', 'waived']),
   "submittedAt": zod.coerce.date(),
   "adminNote": zod.string().nullable()
 })
 
 
+export const startOrganizerApplicationPaymentResponseAmountMax = 50000;
+
+
+
 export const StartOrganizerApplicationPaymentResponse = zod.object({
-  "amount": zod.literal(50000),
+  "amount": zod.number().int().min(1).max(startOrganizerApplicationPaymentResponseAmountMax),
   "currency": zod.enum(['UGX']),
   "status": zod.enum(['processing']),
   "message": zod.string(),
@@ -231,6 +245,11 @@ export const ListAdminUsersQueryParams = zod.object({
   "offset": zod.coerce.number().int().min(listAdminUsersQueryOffsetMin).default(listAdminUsersQueryOffsetDefault)
 })
 
+export const listAdminUsersResponseUsersItemOrganizerFeeAmountMin = 0;
+export const listAdminUsersResponseUsersItemOrganizerFeeAmountMax = 50000;
+
+
+
 export const ListAdminUsersResponse = zod.object({
   "users": zod.array(zod.object({
   "id": zod.string(),
@@ -243,9 +262,48 @@ export const ListAdminUsersResponse = zod.object({
   "paidTickets": zod.number().int(),
   "paidOrders": zod.number().int(),
   "organizerStatus": zod.string().nullable(),
-  "organizerFeeStatus": zod.string().nullable()
+  "organizerFeeStatus": zod.union([zod.enum(['pending', 'paid', 'waived']),zod.null()]),
+  "organizerFeeAmount": zod.number().int().min(listAdminUsersResponseUsersItemOrganizerFeeAmountMin).max(listAdminUsersResponseUsersItemOrganizerFeeAmountMax).nullable(),
+  "hasActiveFeePayment": zod.boolean(),
+  "feeAdjustments": zod.array(zod.object({
+  "id": zod.string(),
+  "previousAmount": zod.number().int(),
+  "newAmount": zod.number().int(),
+  "adjustedBy": zod.string(),
+  "adjustedAt": zod.coerce.date()
+}))
 })),
   "total": zod.number().int()
+})
+
+
+export const AdjustAdminOrganizerActivationFeeParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const adjustAdminOrganizerActivationFeeBodyAmountMin = 0;
+export const adjustAdminOrganizerActivationFeeBodyAmountMax = 49999;
+
+
+
+export const AdjustAdminOrganizerActivationFeeBody = zod.object({
+  "amount": zod.number().int().min(adjustAdminOrganizerActivationFeeBodyAmountMin).max(adjustAdminOrganizerActivationFeeBodyAmountMax)
+})
+
+export const adjustAdminOrganizerActivationFeeResponseFeeAmountMin = 0;
+export const adjustAdminOrganizerActivationFeeResponseFeeAmountMax = 50000;
+
+
+
+export const AdjustAdminOrganizerActivationFeeResponse = zod.object({
+  "applicationId": zod.string(),
+  "userId": zod.string(),
+  "previousAmount": zod.number().int(),
+  "feeAmount": zod.number().int().min(adjustAdminOrganizerActivationFeeResponseFeeAmountMin).max(adjustAdminOrganizerActivationFeeResponseFeeAmountMax),
+  "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
+  "feeStatus": zod.enum(['pending', 'paid', 'waived']),
+  "adjustedBy": zod.string(),
+  "adjustedAt": zod.coerce.date()
 })
 
 
@@ -479,6 +537,11 @@ export const UpdateAdminEventResponse = zod.object({
 }))
 
 
+export const listAdminOrganizerApplicationsResponseFeeAmountMin = 0;
+export const listAdminOrganizerApplicationsResponseFeeAmountMax = 50000;
+
+
+
 export const ListAdminOrganizerApplicationsResponseItem = zod.object({
   "id": zod.string(),
   "ownerId": zod.string(),
@@ -488,8 +551,8 @@ export const ListAdminOrganizerApplicationsResponseItem = zod.object({
   "phonePrimary": zod.string(),
   "phoneSecondary": zod.string(),
   "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
-  "feeStatus": zod.enum(['pending', 'paid']),
-  "feeAmount": zod.literal(50000),
+  "feeStatus": zod.enum(['pending', 'paid', 'waived']),
+  "feeAmount": zod.number().int().min(listAdminOrganizerApplicationsResponseFeeAmountMin).max(listAdminOrganizerApplicationsResponseFeeAmountMax),
   "adminNote": zod.string().nullable(),
   "submittedAt": zod.coerce.date()
 })
@@ -517,6 +580,11 @@ export const ReviewAdminOrganizerApplicationBody = zod.object({
   "adminNote": zod.string().max(reviewAdminOrganizerApplicationBodyAdminNoteMax).nullable()
 })
 
+export const reviewAdminOrganizerApplicationResponseFeeAmountMin = 0;
+export const reviewAdminOrganizerApplicationResponseFeeAmountMax = 50000;
+
+
+
 export const ReviewAdminOrganizerApplicationResponse = zod.object({
   "id": zod.string(),
   "ownerId": zod.string(),
@@ -526,8 +594,8 @@ export const ReviewAdminOrganizerApplicationResponse = zod.object({
   "phonePrimary": zod.string(),
   "phoneSecondary": zod.string(),
   "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
-  "feeStatus": zod.enum(['pending', 'paid']),
-  "feeAmount": zod.literal(50000),
+  "feeStatus": zod.enum(['pending', 'paid', 'waived']),
+  "feeAmount": zod.number().int().min(reviewAdminOrganizerApplicationResponseFeeAmountMin).max(reviewAdminOrganizerApplicationResponseFeeAmountMax),
   "adminNote": zod.string().nullable(),
   "submittedAt": zod.coerce.date()
 })

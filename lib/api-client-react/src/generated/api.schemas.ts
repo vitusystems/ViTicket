@@ -173,26 +173,24 @@ export const OrganizerApplicationStatus = {
   rejected: 'rejected',
 } as const;
 
-export type OrganizerApplicationStateFeeAmount = typeof OrganizerApplicationStateFeeAmount[keyof typeof OrganizerApplicationStateFeeAmount];
+export type OrganizerApplicationFeeStatus = typeof OrganizerApplicationFeeStatus[keyof typeof OrganizerApplicationFeeStatus];
 
 
-export const OrganizerApplicationStateFeeAmount = {
-  NUMBER_50000: 50000,
-} as const;
-
-export type OrganizerApplicationStateFeeStatus = typeof OrganizerApplicationStateFeeStatus[keyof typeof OrganizerApplicationStateFeeStatus];
-
-
-export const OrganizerApplicationStateFeeStatus = {
+export const OrganizerApplicationFeeStatus = {
   pending: 'pending',
   paid: 'paid',
+  waived: 'waived',
 } as const;
 
 export interface OrganizerApplicationState {
   id: string;
   status: OrganizerApplicationStatus;
-  feeAmount: OrganizerApplicationStateFeeAmount;
-  feeStatus: OrganizerApplicationStateFeeStatus;
+  /**
+     * @minimum 0
+     * @maximum 50000
+     */
+  feeAmount: number;
+  feeStatus: OrganizerApplicationFeeStatus;
   submittedAt: string;
   /** @nullable */
   adminNote: string | null;
@@ -564,13 +562,6 @@ export interface EventFlyerUploadInput {
   contentType: EventFlyerUploadInputContentType;
 }
 
-export type OrganizerPaymentAmount = typeof OrganizerPaymentAmount[keyof typeof OrganizerPaymentAmount];
-
-
-export const OrganizerPaymentAmount = {
-  NUMBER_50000: 50000,
-} as const;
-
 export type OrganizerPaymentCurrency = typeof OrganizerPaymentCurrency[keyof typeof OrganizerPaymentCurrency];
 
 
@@ -586,7 +577,11 @@ export const OrganizerPaymentStatus = {
 } as const;
 
 export interface OrganizerPayment {
-  amount: OrganizerPaymentAmount;
+  /**
+     * @minimum 1
+     * @maximum 50000
+     */
+  amount: number;
   currency: OrganizerPaymentCurrency;
   status: OrganizerPaymentStatus;
   message: string;
@@ -617,6 +612,14 @@ export interface AdminOverview {
   serviceFees: number;
 }
 
+export interface AdminOrganizerActivationFeeAdjustmentLog {
+  id: string;
+  previousAmount: number;
+  newAmount: number;
+  adjustedBy: string;
+  adjustedAt: string;
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -632,8 +635,38 @@ export interface AdminUser {
   paidOrders: number;
   /** @nullable */
   organizerStatus: string | null;
-  /** @nullable */
-  organizerFeeStatus: string | null;
+  organizerFeeStatus: OrganizerApplicationFeeStatus | null;
+  /**
+     * @minimum 0
+     * @maximum 50000
+     * @nullable
+     */
+  organizerFeeAmount: number | null;
+  hasActiveFeePayment: boolean;
+  feeAdjustments: AdminOrganizerActivationFeeAdjustmentLog[];
+}
+
+export interface AdminOrganizerActivationFeeAdjustmentInput {
+  /**
+     * @minimum 0
+     * @maximum 49999
+     */
+  amount: number;
+}
+
+export interface AdminOrganizerActivationFeeAdjustment {
+  applicationId: string;
+  userId: string;
+  previousAmount: number;
+  /**
+     * @minimum 0
+     * @maximum 50000
+     */
+  feeAmount: number;
+  status: OrganizerApplicationStatus;
+  feeStatus: OrganizerApplicationFeeStatus;
+  adjustedBy: string;
+  adjustedAt: string;
 }
 
 export interface AdminUserPage {
@@ -663,21 +696,6 @@ export interface AdminPerformance {
   categories: AdminPerformanceCategory[];
 }
 
-export type AdminOrganizerApplicationFeeStatus = typeof AdminOrganizerApplicationFeeStatus[keyof typeof AdminOrganizerApplicationFeeStatus];
-
-
-export const AdminOrganizerApplicationFeeStatus = {
-  pending: 'pending',
-  paid: 'paid',
-} as const;
-
-export type AdminOrganizerApplicationFeeAmount = typeof AdminOrganizerApplicationFeeAmount[keyof typeof AdminOrganizerApplicationFeeAmount];
-
-
-export const AdminOrganizerApplicationFeeAmount = {
-  NUMBER_50000: 50000,
-} as const;
-
 export interface AdminOrganizerApplication {
   id: string;
   ownerId: string;
@@ -687,8 +705,12 @@ export interface AdminOrganizerApplication {
   phonePrimary: string;
   phoneSecondary: string;
   status: OrganizerApplicationStatus;
-  feeStatus: AdminOrganizerApplicationFeeStatus;
-  feeAmount: AdminOrganizerApplicationFeeAmount;
+  feeStatus: OrganizerApplicationFeeStatus;
+  /**
+     * @minimum 0
+     * @maximum 50000
+     */
+  feeAmount: number;
   /** @nullable */
   adminNote: string | null;
   submittedAt: string;

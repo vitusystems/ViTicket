@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, Users } from 'lucide-react';
-import { getListAdminUsersQueryKey, useListAdminUsers } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import {
+  getListAdminOrganizerApplicationsQueryKey,
+  getListAdminUsersQueryKey,
+  useAdjustAdminOrganizerActivationFee,
+  useListAdminUsers,
+} from '@workspace/api-client-react';
 import type { AdminUser } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -56,7 +62,13 @@ function UserDetails({ user, onClose }: { user: AdminUser | null; onClose: () =>
             <Detail label="Phone" value={user.phone ?? 'No phone number'} />
             <Detail label="Role" value={user.role.replaceAll('_', ' ')} />
             <Detail label="Organizer application" value={organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)} />
-            <Detail label="Organizer activation fee" value={user.organizerFeeStatus ?? 'Not applicable'} />
+            <Detail
+              label="Organizer activation fee"
+              value={user.organizerFeeAmount === null
+                ? 'Not applicable'
+                : `UGX ${number.format(user.organizerFeeAmount)} · ${user.organizerFeeStatus ?? 'unknown'}`}
+            />
+            {user.hasActiveFeePayment && <Detail label="Fee payment" value="Payment already started; amount is locked" />}
             <Detail label="Paid tickets" value={number.format(user.paidTickets)} />
             <Detail label="Paid orders" value={number.format(user.paidOrders)} />
             <Detail label="Joined" value={dateTime.format(new Date(user.createdAt))} />
@@ -64,6 +76,19 @@ function UserDetails({ user, onClose }: { user: AdminUser | null; onClose: () =>
             <Detail label="Account ID" value={user.id} mono />
           </div>
         )}
+        {user?.feeAdjustments.length ? (
+          <section className="mt-5 border-t border-[#203126] pt-4">
+            <h3 className="text-sm font-semibold text-[#dce8df]">Activation fee history</h3>
+            <ul className="mt-2 space-y-2">
+              {user.feeAdjustments.map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9ab1a0]">
+                  <span>UGX {number.format(entry.previousAmount)} → {entry.newAmount === 0 ? 'Waived' : `UGX ${number.format(entry.newAmount)}`}</span>
+                  <span>{dateTime.format(new Date(entry.adjustedAt))} · admin {entry.adjustedBy}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -79,10 +104,15 @@ function Detail({ label, value, mono = false }: { label: string; value: string; 
 }
 
 export function AdminUsers() {
+  const queryClient = useQueryClient();
+  const adjustActivationFee = useAdjustAdminOrganizerActivationFee();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<AdminUser | null>(null);
+  const [feeUser, setFeeUser] = useState<AdminUser | null>(null);
+  const [feeAmount, setFeeAmount] = useState('');
+  const [feeError, setFeeError] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setQuery(search.trim());
@@ -102,6 +132,30 @@ export function AdminUsers() {
   });
   const total = users.data?.total ?? 0;
   const countLabel = `${number.format(total)} ${total === 1 ? 'user' : 'users'}`;
+  const currentFee = feeUser?.organizerFeeAmount ?? 0;
+  const requestedFee = feeAmount === '' ? Number.NaN : Number(feeAmount);
+  const feeIsValid = Number.isInteger(requestedFee) && requestedFee >= 0 && requestedFee < currentFee;
+
+  const openFeeEditor = (user: AdminUser) => {
+    setFeeUser(user);
+    setFeeAmount('');
+    setFeeError('');
+  };
+
+  const saveFee = async () => {
+    if (!feeUser || !feeIsValid) return;
+    setFeeError('');
+    try {
+      await adjustActivationFee.mutateAsync({ userId: feeUser.id, data: { amount: requestedFee } });
+      setFeeUser(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListAdminUsersQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListAdminOrganizerApplicationsQueryKey() }),
+      ]);
+    } catch (error) {
+      setFeeError(error instanceof Error ? error.message : 'The fee could not be changed. Try again.');
+    }
+  };
 
   return (
     <div className="rounded-lg border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" data-testid="panel-admin-users">
@@ -142,11 +196,12 @@ export function AdminUsers() {
       ) : (
         <>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#1b2b21] text-[10px] font-semibold uppercase tracking-wide text-[#718679]">
                   <th scope="col" className="px-3 py-2.5">Contact</th>
                   <th scope="col" className="px-3 py-2.5">Role / organizer</th>
+                  <th scope="col" className="px-3 py-2.5">Activation fee</th>
                   <th scope="col" className="px-3 py-2.5">Paid tickets</th>
                   <th scope="col" className="px-3 py-2.5">Paid orders</th>
                   <th scope="col" className="px-3 py-2.5">Last active</th>
@@ -168,19 +223,35 @@ export function AdminUsers() {
                         {organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)}
                       </span>
                     </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {user.organizerFeeAmount === null
+                        ? <span className="text-xs text-[#718679]">—</span>
+                        : <>
+                            <div className="font-medium tabular-nums text-[#dce8df]">UGX {number.format(user.organizerFeeAmount)}</div>
+                            <div className="mt-0.5 text-[10px] capitalize text-[#829889]">{user.organizerFeeStatus}</div>
+                          </>}
+                    </td>
                     <td className="px-3 py-3 font-semibold tabular-nums text-[#dce8df]">{number.format(user.paidTickets)}</td>
                     <td className="px-3 py-3 tabular-nums text-[#b9ccbf]">{number.format(user.paidOrders)}</td>
                     <td className="px-3 py-3 whitespace-nowrap text-xs text-[#829889]">{lastActiveLabel(user.lastActiveAt)}</td>
                     <td className="px-3 py-3 whitespace-nowrap text-xs text-[#829889]">{dateTime.format(new Date(user.createdAt))}</td>
                     <td className="px-3 py-3 text-right">
-                      <button type="button" onClick={() => setSelected(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-xs text-[#a6b8ac] hover:border-[#386447] hover:text-[#e7efe9]" aria-label={`View ${user.name}`} data-testid={`button-view-admin-user-${user.id}`}>
-                        <Eye className="h-3.5 w-3.5" />View
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        {user.organizerStatus === 'pending_payment' && user.organizerFeeStatus === 'pending' && user.organizerFeeAmount !== null && !user.hasActiveFeePayment && (
+                          <button type="button" onClick={() => openFeeEditor(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2b6840] px-2.5 text-xs text-[#91dba4] hover:bg-[#173322]" aria-label={`Reduce activation fee for ${user.name}`} data-testid={`button-adjust-organizer-fee-${user.id}`}>
+                            <SlidersHorizontal className="h-3.5 w-3.5" />Adjust fee
+                          </button>
+                        )}
+                        {user.organizerStatus === 'pending_payment' && user.hasActiveFeePayment && <span className="text-[10px] text-[#829889]">Payment started</span>}
+                        <button type="button" onClick={() => setSelected(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-xs text-[#a6b8ac] hover:border-[#386447] hover:text-[#e7efe9]" aria-label={`View ${user.name}`} data-testid={`button-view-admin-user-${user.id}`}>
+                          <Eye className="h-3.5 w-3.5" />View
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
                 {!users.data?.users.length && (
-                  <tr><td colSpan={7} className="px-3 py-10 text-center text-sm text-[#829889]">No accounts match this search.</td></tr>
+                  <tr><td colSpan={8} className="px-3 py-10 text-center text-sm text-[#829889]">No accounts match this search.</td></tr>
                 )}
               </tbody>
             </table>
@@ -195,6 +266,44 @@ export function AdminUsers() {
         </>
       )}
       <UserDetails user={selected} onClose={() => setSelected(null)} />
+      <Dialog open={!!feeUser} onOpenChange={(open) => { if (!open && !adjustActivationFee.isPending) setFeeUser(null); }}>
+        <DialogContent className="border-[#213528] bg-[#111D17] sm:rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Reduce organizer activation fee</DialogTitle>
+            <DialogDescription className="text-[#7E9A88]">
+              {feeUser?.name} currently has a UGX {number.format(currentFee)} fee. You can only lower it while no payment is active.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="mt-2 block text-xs font-medium text-[#a6b8ac]" htmlFor="admin-organizer-fee-amount">New fee amount (UGX)</label>
+          <input
+            id="admin-organizer-fee-amount"
+            type="number"
+            min={0}
+            max={Math.max(0, currentFee - 1)}
+            step={1}
+            inputMode="numeric"
+            value={feeAmount}
+            onChange={(event) => setFeeAmount(event.target.value)}
+            className="vt-input mt-1"
+            placeholder={`0–${Math.max(0, currentFee - 1)}`}
+            aria-describedby="admin-organizer-fee-help"
+          />
+          <div id="admin-organizer-fee-help" className="mt-2 rounded-md border border-[#203126] bg-[#0e1812] p-3 text-xs leading-relaxed text-[#9ab1a0]">
+            {requestedFee === 0
+              ? 'Setting UGX 0 waives the activation fee and moves the application to admin review.'
+              : Number.isInteger(requestedFee) && requestedFee > 0
+                ? `The organizer will pay UGX ${number.format(requestedFee)} through the configured payment provider.`
+                : 'Enter a whole UGX amount below the current fee. A payment already started cannot be changed.'}
+          </div>
+          {feeError && <p role="alert" className="text-xs text-[#f0a89c]">{feeError}</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setFeeUser(null)} disabled={adjustActivationFee.isPending} className="vt-btn vt-ghost">Cancel</button>
+            <button type="button" onClick={() => void saveFee()} disabled={!feeIsValid || adjustActivationFee.isPending} className="vt-btn vt-primary disabled:opacity-50" data-testid="button-save-organizer-fee">
+              {adjustActivationFee.isPending ? 'Saving…' : requestedFee === 0 ? 'Waive fee and send to review' : 'Apply reduced fee'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

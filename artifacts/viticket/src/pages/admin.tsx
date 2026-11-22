@@ -43,7 +43,7 @@ function Metric({ label, value, icon: Icon, note }: { label: string; value: stri
 }
 
 function Status({ value }: { value: string }) {
-  const tone = value === 'approved' || value === 'paid' || value === 'published'
+  const tone = value === 'approved' || value === 'paid' || value === 'waived' || value === 'published'
     ? 'border-[#2b6840] bg-[#173322] text-[#8ee0a5]'
     : value === 'rejected' || value === 'hidden'
       ? 'border-[#5a3731] bg-[#2b1c19] text-[#e5a79d]'
@@ -288,12 +288,13 @@ function ApplicationReview({ app, onReview, busy }: { app: import('@workspace/ap
   const [note, setNote] = useState(app.adminNote ?? '');
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
-  const canReview = app.status === 'pending_review' && app.feeStatus === 'paid';
+  const feeCleared = app.feeStatus === 'paid' || app.feeStatus === 'waived';
+  const canReview = app.status === 'pending_review' && feeCleared;
   const submit = async (status: 'approved' | 'rejected') => {
     setWorking(true); setError('');
     try { await onReview(status, note.trim() || null); } catch (e) { setError(errMsg(e)); } finally { setWorking(false); }
   };
-  if (app.feeStatus !== 'paid') return <article className="vt-surface p-4 md:p-5">
+  if (!feeCleared) return <article className="vt-surface p-4 md:p-5">
     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-lg">{app.applicantName}</h3><Status value={app.status} /><Status value={app.feeStatus} /></div>
     <p className="mt-3 rounded-lg border border-[#5b5130] bg-[#2a2718] px-3 py-2.5 text-sm text-[#e4d58d]">Application details are locked until the UGX 50,000 organizer activation fee is paid to Viticket. NIN, phone numbers and identity documents are hidden.</p>
     <div className="mt-2 text-xs text-[#7E9A88]">{app.email} · Submitted {stamp(app.submittedAt)}</div>

@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { randomUUID } from "node:crypto";
 import { clerkClient } from "@clerk/express";
 import { pool } from "@workspace/db";
 import {
@@ -7,6 +8,7 @@ import {
   UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams,
   UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
+  AdjustAdminOrganizerActivationFeeParams, AdjustAdminOrganizerActivationFeeBody, AdjustAdminOrganizerActivationFeeResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
   ReviewAdminOrganizerApplicationBody, ReviewAdminOrganizerApplicationResponse,
 } from "@workspace/api-zod";
@@ -82,13 +84,17 @@ router.get("/admin/users", async (req, res): Promise<void> => {
   const accounts = ids.length
     ? await pool.query<{
       id: string; role: string; paidTickets: number; paidOrders: number;
-      organizerStatus: string | null; organizerFeeStatus: string | null;
+      organizerApplicationId: string | null; organizerStatus: string | null;
+      organizerFeeStatus: string | null; organizerFeeAmount: number | null; hasActiveFeePayment: boolean;
     }>(
       `SELECT a.id,a.role,
         COALESCE(paid.paid_tickets,0)::integer AS "paidTickets",
         COALESCE(paid.paid_orders,0)::integer AS "paidOrders",
+        app.id AS "organizerApplicationId",
         app.status AS "organizerStatus",
-        app.fee_status AS "organizerFeeStatus"
+        app.fee_status AS "organizerFeeStatus",
+        app.fee_amount AS "organizerFeeAmount",
+        (app.payment_reference IS NOT NULL) AS "hasActiveFeePayment"
        FROM viticket_accounts a
        LEFT JOIN viticket_organizer_applications app ON app.owner=a.id
        LEFT JOIN LATERAL (
@@ -106,9 +112,36 @@ router.get("/admin/users", async (req, res): Promise<void> => {
     )
     : { rows: [] as {
       id: string; role: string; paidTickets: number; paidOrders: number;
-      organizerStatus: string | null; organizerFeeStatus: string | null;
+      organizerApplicationId: string | null; organizerStatus: string | null;
+      organizerFeeStatus: string | null; organizerFeeAmount: number | null; hasActiveFeePayment: boolean;
     }[] };
   const accountById = new Map(accounts.rows.map((account) => [account.id, account]));
+  const applicationIds = accounts.rows.flatMap((account) => account.organizerApplicationId ? [account.organizerApplicationId] : []);
+  const feeAdjustments = applicationIds.length
+    ? await pool.query<{
+      applicationId: string; id: string; previousAmount: number; newAmount: number; adjustedBy: string; adjustedAt: Date;
+    }>(
+      `WITH ranked AS (
+         SELECT application_id AS "applicationId",id,previous_amount AS "previousAmount",
+           new_amount AS "newAmount",adjusted_by AS "adjustedBy",created_at AS "adjustedAt",
+           ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC) AS row_number
+         FROM viticket_organizer_fee_adjustments
+         WHERE application_id=ANY($1::text[])
+       )
+       SELECT "applicationId",id,"previousAmount","newAmount","adjustedBy","adjustedAt"
+       FROM ranked WHERE row_number<=10
+       ORDER BY "applicationId","adjustedAt" DESC`,
+      [applicationIds],
+    )
+    : { rows: [] as {
+      applicationId: string; id: string; previousAmount: number; newAmount: number; adjustedBy: string; adjustedAt: Date;
+    }[] };
+  const adjustmentsByApplication = new Map<string, typeof feeAdjustments.rows>();
+  for (const adjustment of feeAdjustments.rows) {
+    const history = adjustmentsByApplication.get(adjustment.applicationId) ?? [];
+    history.push(adjustment);
+    adjustmentsByApplication.set(adjustment.applicationId, history);
+  }
   const users = result.data.map((user) => {
     const primaryEmail = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId);
     const phone = user.phoneNumbers.find((entry) => entry.id === user.primaryPhoneNumberId) ?? user.phoneNumbers[0];
@@ -123,11 +156,80 @@ router.get("/admin/users", async (req, res): Promise<void> => {
       lastActiveAt: user.lastActiveAt ? new Date(user.lastActiveAt).toISOString() : null,
       paidTickets: account?.paidTickets ?? 0,
       paidOrders: account?.paidOrders ?? 0,
+      organizerFeeAmount: account?.organizerFeeAmount ?? null,
+      hasActiveFeePayment: account?.hasActiveFeePayment ?? false,
       organizerStatus: account?.organizerStatus ?? null,
       organizerFeeStatus: account?.organizerFeeStatus ?? null,
+      feeAdjustments: account?.organizerApplicationId
+        ? (adjustmentsByApplication.get(account.organizerApplicationId) ?? []).map(({ applicationId: _applicationId, ...entry }) => entry)
+        : [],
     };
   });
   res.json(ListAdminUsersResponse.parse({ users, total: result.totalCount }));
+});
+
+router.post("/admin/users/:userId/activation-fee", async (req, res): Promise<void> => {
+  const { userId } = AdjustAdminOrganizerActivationFeeParams.parse(req.params);
+  const { amount } = AdjustAdminOrganizerActivationFeeBody.parse(req.body);
+  const adjustedBy = res.locals.owner as string;
+  const client = await pool.connect();
+  let adjustment: {
+    applicationId: string; userId: string; previousAmount: number; feeAmount: number;
+    status: string; feeStatus: string; adjustedBy: string; adjustedAt: Date;
+  };
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{
+      id: string; status: string; feeStatus: string; feeAmount: number; paymentReference: string | null;
+    }>(
+      `SELECT id,status,fee_status AS "feeStatus",fee_amount AS "feeAmount",payment_reference AS "paymentReference"
+       FROM viticket_organizer_applications WHERE owner=$1 FOR UPDATE`,
+      [userId],
+    );
+    const application = result.rows[0];
+    if (!application) fail(404, "This user has no organizer application.");
+    if (application.status === "approved" || application.status === "rejected" ||
+      application.feeStatus !== "pending" || application.paymentReference) {
+      fail(409, "Only an unpaid organizer activation fee with no active payment can be reduced.");
+    }
+    const previousAmount = Number(application.feeAmount);
+    if (!Number.isInteger(amount) || amount < 0 || amount >= previousAmount || amount > 50000) {
+      fail(400, "Enter a whole UGX amount lower than the current activation fee.");
+    }
+    const feeStatus = amount === 0 ? "waived" : "pending";
+    const status = amount === 0 ? "pending_review" : "pending_payment";
+    const updated = await client.query(
+      `UPDATE viticket_organizer_applications
+       SET fee_amount=$1,fee_status=$2,status=$3,updated_at=NOW()
+       WHERE id=$4
+       RETURNING id,status,fee_status AS "feeStatus",fee_amount AS "feeAmount",updated_at AS "adjustedAt"`,
+      [amount, feeStatus, status, application.id],
+    );
+    const saved = updated.rows[0];
+    await client.query(
+      `INSERT INTO viticket_organizer_fee_adjustments
+       (id,application_id,previous_amount,new_amount,adjusted_by)
+       VALUES($1,$2,$3,$4,$5)`,
+      [randomUUID(), application.id, previousAmount, amount, adjustedBy],
+    );
+    await client.query("COMMIT");
+    adjustment = {
+      applicationId: application.id,
+      userId,
+      previousAmount,
+      feeAmount: Number(saved.feeAmount),
+      status: saved.status,
+      feeStatus: saved.feeStatus,
+      adjustedBy,
+      adjustedAt: saved.adjustedAt,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  res.json(AdjustAdminOrganizerActivationFeeResponse.parse(adjustment));
 });
 
 router.get("/admin/performance", async (req, res): Promise<void> => {
@@ -273,7 +375,7 @@ async function adminApplication(id: string) {
     nin: string; phonePrimary: string; phoneSecondary: string;
     idFrontPath: string; idBackPath: string; organizerPhotoPath: string;
   }>(row.data.encryptedKyc ?? "");
-  const paid = row.feeStatus === "paid";
+  const feeCleared = row.feeStatus === "paid" || row.feeStatus === "waived";
   const user = await clerkClient.users.getUser(row.owner);
   const email = user.emailAddresses.find((entry) =>
     entry.id === user.primaryEmailAddressId && entry.verification?.status === "verified",
@@ -284,15 +386,15 @@ async function adminApplication(id: string) {
     ownerId: row.owner,
     applicantName: user.fullName?.trim() || user.username?.trim() || email.split("@")[0],
     email,
-    nin: paid ? kyc.nin : "Locked until fee payment",
-    phonePrimary: paid ? kyc.phonePrimary : "Locked until fee payment",
-    phoneSecondary: paid ? kyc.phoneSecondary : "Locked until fee payment",
+    nin: feeCleared ? kyc.nin : "Locked until fee payment",
+    phonePrimary: feeCleared ? kyc.phonePrimary : "Locked until fee payment",
+    phoneSecondary: feeCleared ? kyc.phoneSecondary : "Locked until fee payment",
     status: row.status,
     feeStatus: row.feeStatus,
     feeAmount: Number(row.feeAmount),
     adminNote: row.adminNote,
     submittedAt: new Date(row.submittedAt).toISOString(),
-    documents: paid ? {
+    documents: feeCleared ? {
       idFront: kyc.idFrontPath,
       idBack: kyc.idBackPath,
       organizerPhoto: kyc.organizerPhotoPath,
@@ -311,7 +413,7 @@ router.get("/admin/organizer-applications", async (_req, res): Promise<void> => 
 router.get("/admin/organizer-applications/:id/documents/:kind", async (req, res): Promise<void> => {
   const { id, kind } = GetAdminOrganizerDocumentParams.parse(req.params);
   const app = await adminApplication(id);
-  if (app.feeStatus !== "paid" || !app.documents) fail(403, "Documents are locked until the organizer fee is verified.");
+  if (!["paid", "waived"].includes(app.feeStatus) || !app.documents) fail(403, "Documents are locked until the organizer fee is verified or waived.");
   const objectPath = app.documents[kind];
   const file = await privateFile(objectPath);
   const { stream, contentType, size } = await streamPrivateFile(file);
@@ -336,8 +438,8 @@ router.post("/admin/organizer-applications/:id/review", async (req, res): Promis
     const row = app.rows[0];
     if (!row) fail(404, "Organizer application not found.");
     if (row.status === "approved") fail(409, "This organizer application is already approved.");
-    if (input.status === "approved" && row.fee_status !== "paid") {
-      fail(409, "The UGX 50,000 organizer activation fee must be verified before approval.");
+    if (input.status === "approved" && !["paid", "waived"].includes(row.fee_status)) {
+      fail(409, "The organizer activation fee must be paid or waived before approval.");
     }
     await client.query(
       "UPDATE viticket_organizer_applications SET status=$1,admin_note=$2,updated_at=NOW() WHERE id=$3",

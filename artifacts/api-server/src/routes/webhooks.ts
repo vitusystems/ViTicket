@@ -39,8 +39,8 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Unsupported payment callback." });
     return;
   }
-  const payment = await pool.query<{ id: string; application_id: string; status: string }>(
-    "SELECT id,application_id,status FROM viticket_organizer_fee_payments WHERE reference=$1 AND amount=50000",
+  const payment = await pool.query<{ id: string; application_id: string; status: string; amount: number }>(
+    "SELECT id,application_id,status,amount FROM viticket_organizer_fee_payments WHERE reference=$1",
     [reference],
   );
   if (!payment.rows[0]) {
@@ -54,7 +54,7 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
   }
   const completed = payload.event_type === "collection.completed" &&
     payload.transaction?.status === "completed" &&
-    Number(payload.transaction.amount?.raw) === 50000 &&
+    Number(payload.transaction.amount?.raw) === Number(payment.rows[0].amount) &&
     payload.transaction.amount?.currency === "UGX";
   if (payload.event_type === "collection.completed" && !completed) {
     res.status(400).json({ error: "Payment amount or currency did not match." });
@@ -64,11 +64,21 @@ router.post("/webhooks/marzpay", async (req, res): Promise<void> => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const locked = await client.query<{ status: string; fee_status: string }>(
-      "SELECT p.status,a.fee_status FROM viticket_organizer_fee_payments p JOIN viticket_organizer_applications a ON a.id=p.application_id WHERE p.id=$1 FOR UPDATE OF p,a",
+    const locked = await client.query<{ status: string; amount: number; fee_status: string; fee_amount: number }>(
+      `SELECT p.status,p.amount,a.fee_status,a.fee_amount
+       FROM viticket_organizer_fee_payments p
+       JOIN viticket_organizer_applications a ON a.id=p.application_id
+       WHERE p.id=$1 FOR UPDATE OF p,a`,
       [payment.rows[0].id],
     );
     if (locked.rows[0]?.status === "pending") {
+      if (completed && (locked.rows[0].fee_status !== "pending" ||
+        Number(locked.rows[0].amount) !== Number(locked.rows[0].fee_amount))) {
+        req.log.error({ applicationId: payment.rows[0].application_id }, "Organizer fee payment amount no longer matches the application");
+        await client.query("ROLLBACK");
+        res.status(409).json({ error: "Payment no longer matches the organizer application." });
+        return;
+      }
       const paymentStatus = completed ? "paid" : "failed";
       await client.query(
         "UPDATE viticket_organizer_fee_payments SET status=$1,provider_transaction_id=$2 WHERE id=$3",

@@ -19,6 +19,17 @@ export const organizerApplicationsTable = pgTable("viticket_organizer_applicatio
   index("viticket_organizer_application_status_idx").on(table.status, table.createdAt),
 ]);
 
+export const organizerFeeAdjustmentsTable = pgTable("viticket_organizer_fee_adjustments", {
+  id: text("id").primaryKey(),
+  applicationId: text("application_id").notNull(),
+  previousAmount: integer("previous_amount").notNull(),
+  newAmount: integer("new_amount").notNull(),
+  adjustedBy: text("adjusted_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("viticket_organizer_fee_adjustment_application_idx").on(table.applicationId, table.createdAt),
+]);
+
 export const organizerUploadsTable = pgTable("viticket_organizer_uploads", {
   id: text("id").primaryKey(),
   owner: text("owner").notNull(),
@@ -52,11 +63,13 @@ export const organizerFeePaymentsTable = pgTable("viticket_organizer_fee_payment
 ]);
 
 export const insertOrganizerApplicationSchema = createInsertSchema(organizerApplicationsTable);
+export const insertOrganizerFeeAdjustmentSchema = createInsertSchema(organizerFeeAdjustmentsTable);
 export const insertOrganizerUploadSchema = createInsertSchema(organizerUploadsTable);
 export const insertSiteContentSchema = createInsertSchema(siteContentTable);
 export const insertOrganizerFeePaymentSchema = createInsertSchema(organizerFeePaymentsTable);
 
 export type OrganizerApplication = typeof organizerApplicationsTable.$inferSelect;
+export type OrganizerFeeAdjustment = typeof organizerFeeAdjustmentsTable.$inferSelect;
 export type OrganizerUpload = typeof organizerUploadsTable.$inferSelect;
 export type SiteContent = typeof siteContentTable.$inferSelect;
 export type OrganizerFeePayment = typeof organizerFeePaymentsTable.$inferSelect;

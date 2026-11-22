@@ -5,8 +5,7 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
-import type { AdminOrganizerApplicationFeeAmount } from './adminOrganizerApplicationFeeAmount';
-import type { AdminOrganizerApplicationFeeStatus } from './adminOrganizerApplicationFeeStatus';
+import type { OrganizerApplicationFeeStatus } from './organizerApplicationFeeStatus';
 import type { OrganizerApplicationStatus } from './organizerApplicationStatus';
 
 export interface AdminOrganizerApplication {
@@ -18,8 +17,12 @@ export interface AdminOrganizerApplication {
   phonePrimary: string;
   phoneSecondary: string;
   status: OrganizerApplicationStatus;
-  feeStatus: AdminOrganizerApplicationFeeStatus;
-  feeAmount: AdminOrganizerApplicationFeeAmount;
+  feeStatus: OrganizerApplicationFeeStatus;
+  /**
+     * @minimum 0
+     * @maximum 50000
+     */
+  feeAmount: number;
   /** @nullable */
   adminNote: string | null;
   submittedAt: Date;

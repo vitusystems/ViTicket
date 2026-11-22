@@ -5,12 +5,15 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
-import type { OrganizerPaymentAmount } from './organizerPaymentAmount';
 import type { OrganizerPaymentCurrency } from './organizerPaymentCurrency';
 import type { OrganizerPaymentStatus } from './organizerPaymentStatus';
 
 export interface OrganizerPayment {
-  amount: OrganizerPaymentAmount;
+  /**
+     * @minimum 1
+     * @maximum 50000
+     */
+  amount: number;
   currency: OrganizerPaymentCurrency;
   status: OrganizerPaymentStatus;
   message: string;

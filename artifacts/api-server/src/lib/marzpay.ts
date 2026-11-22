@@ -215,11 +215,13 @@ export async function getTicketCollectionStatus(reference: string): Promise<Marz
 }
 
 export async function createOrganizerFeeCollection({
+  amount,
   phone,
   reference,
   callbackUrl,
   provider: requestedProvider,
 }: {
+  amount: number;
   phone: string;
   reference: string;
   callbackUrl: string;
@@ -227,7 +229,10 @@ export async function createOrganizerFeeCollection({
 }) {
   const provider = requestedProvider ?? await assertOrganizerFeeCollectionReady(phone);
   const form = new FormData();
-  form.set("amount", "50000");
+  if (!Number.isInteger(amount) || amount < 1 || amount > 50000) {
+    fail(400, "The organizer activation fee must be between UGX 1 and UGX 50,000.");
+  }
+  form.set("amount", String(amount));
   form.set("phone_number", phone);
   form.set("country", "UG");
   form.set("reference", reference);
