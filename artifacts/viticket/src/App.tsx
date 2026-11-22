@@ -73,7 +73,7 @@ const clerkAppearance = {
   },
   elements: {
     rootBox: 'w-full flex justify-center',
-    cardBox: 'bg-[#0f1a14] border border-[#1f3527] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-[0_30px_80px_-30px_rgba(34,195,93,.35)]',
+    cardBox: 'bg-[#0f1a14] border border-[#1f3527] rounded-xl w-[440px] max-w-full overflow-hidden shadow-xl',
     card: '!shadow-none !border-0 !bg-transparent !rounded-none',
     footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
     headerTitle: 'text-[#E7EFE9] font-extrabold tracking-tight',

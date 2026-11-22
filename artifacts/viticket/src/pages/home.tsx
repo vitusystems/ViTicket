@@ -48,11 +48,11 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#0B1410]/85 via-transparent to-transparent" />
         <div className="relative mx-auto max-w-7xl w-full px-4 md:px-8 pb-12 md:pb-20">
           <div className="vt-rise flex items-center gap-2.5 mb-5">
-            <span className="glow-dot" />
+            <span className="status-dot" />
             <span className="vt-eyebrow">{discovery.data ? `${discovery.data.eventCount} event${discovery.data.eventCount === 1 ? '' : 's'} across Uganda` : 'Across Uganda'}</span>
           </div>
           <h1 className="vt-h1 max-w-4xl vt-rise" style={{ animationDelay: '80ms' }}>
-            {siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D] [text-shadow:0_0_40px_rgba(34,195,93,.35)]">your night</span> is waiting.</>}
+            {siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D]">your night</span> is waiting.</>}
           </h1>
           {subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed vt-rise" style={{ animationDelay: '130ms' }}>{subtitle}</p>}
           {hero ? (
@@ -92,8 +92,8 @@ export default function Home() {
               : (discovery.data?.categories ?? []).filter((c) => !['Bus', 'Taxi', 'Tour'].includes(c)).map((c) => {
                   const Icon = CAT_ICON[c] ?? Sparkles;
                   return (
-                    <Link key={c} href={`/events?category=${encodeURIComponent(c)}`} data-testid={`link-category-${c}`} className="group shrink-0 flex items-center gap-2.5 h-12 pl-2 pr-5 rounded-full bg-[#111D17] border border-[#1a2b21] hover:border-[#22C35D]/60 transition-all active:scale-95">
-                      <span className="grid place-items-center w-8 h-8 rounded-full bg-[#1E3A24] text-[#22C35D] group-hover:shadow-[0_0_14px_rgba(34,195,93,.5)] transition-shadow"><Icon className="w-4 h-4" /></span>
+                    <Link key={c} href={`/events?category=${encodeURIComponent(c)}`} data-testid={`link-category-${c}`} className="group shrink-0 flex items-center gap-2.5 h-12 pl-2 pr-5 rounded-md bg-[#111D17] border border-[#1a2b21] hover:border-[#22C35D]/60 transition-all active:scale-95">
+                      <span className="grid place-items-center w-8 h-8 rounded-full bg-[#1E3A24] text-[#22C35D] transition-colors"><Icon className="w-4 h-4" /></span>
                       <span className="text-sm font-semibold">{c}</span>
                     </Link>
                   );
@@ -106,7 +106,7 @@ export default function Home() {
           <Link href="/travel" className="group relative block overflow-hidden rounded-2xl border border-[#1f3328] bg-[#0f1a14] hover:border-[#22C35D]/50 transition-colors" data-testid="link-home-travel">
             <div className="grid md:grid-cols-[1.1fr_1fr]">
               <div className="relative z-10 p-6 md:p-10 flex flex-col justify-center">
-                <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="glow-dot" />Coming soon</div>
+                <div className="vt-eyebrow mb-3 flex items-center gap-2"><span className="status-dot" />Coming soon</div>
                 <h2 className="text-3xl md:text-[2.6rem] font-extrabold tracking-[-0.035em] leading-[1.02]">Travel and tours<br /><span className="text-[#7E9A88]">are coming soon.</span></h2>
                 <p className="mt-3 text-sm text-[#B9CCBF] max-w-md">Bus, taxi and guided-tour bookings are being prepared. Ticket booking for events is available now.</p>
                 <span className="mt-6 vt-chip self-start text-[#d7c57a] border-[#6b5b2f]">Travel bookings coming soon</span>
@@ -189,7 +189,6 @@ export default function Home() {
                   const n = (events.data ?? []).filter((e) => e.city === c).length;
                   return (
                     <Link key={c} href={`/events?city=${encodeURIComponent(c)}`} data-testid={`link-city-${c}`} className="group relative overflow-hidden min-w-[10rem] flex-1 sm:flex-none sm:w-56 h-24 rounded-xl border border-[#1a2b21] bg-[#111D17] p-4 flex flex-col justify-between hover:border-[#22C35D]/50 transition-colors">
-                      <div className="absolute -right-6 -bottom-8 w-28 h-28 rounded-full bg-[#22C35D]/10 blur-2xl group-hover:bg-[#22C35D]/25 transition-colors" />
                       <span className="text-2xl font-extrabold tracking-tight">{c}</span>
                       <span className="text-xs text-[#7E9A88]">{n} {n === 1 ? 'event' : 'events'} <ArrowRight className="inline w-3 h-3 ml-1 transition-transform group-hover:translate-x-1" /></span>
                     </Link>
@@ -225,8 +224,7 @@ export default function Home() {
               <li className="flex gap-3"><span className="font-mono text-[#22C35D]">03</span>Your ticket is issued after payment is verified.</li>
             </ol>
           </div>
-          <div className="relative overflow-hidden rounded-xl border border-[#2a4d33] bg-[#1E3A24] p-7 md:p-9">
-            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#22C35D]/20 blur-3xl" />
+          <div className="relative overflow-hidden rounded-lg border border-[#2a4d33] bg-[#1E3A24] p-7 md:p-9">
             <ScanLine className="relative w-6 h-6 text-[#22C35D]" />
             <h3 className="relative mt-5 text-2xl font-bold tracking-tight">Running the night instead?</h3>
             <p className="relative mt-3 text-sm text-[#cfe0d4] max-w-sm leading-relaxed">Create events, manage orders, export guest lists and assign your door team from one account.</p>

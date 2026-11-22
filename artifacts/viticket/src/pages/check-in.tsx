@@ -226,8 +226,8 @@ export default function CheckIn() {
             {camOn ? (
               <>
                 <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted />
-                <div className="absolute inset-[18%] border-2 border-[#22C35D] rounded-xl shadow-[0_0_0_9999px_rgba(11,20,16,.55),0_0_24px_rgba(34,195,93,.5)]">
-                  <div className="absolute left-2 right-2 top-2 h-[2px] bg-[#22C35D] shadow-[0_0_12px_#22C35D] vt-scanline" />
+                <div className="absolute inset-[18%] border-2 border-[#22C35D] rounded-lg shadow-[0_0_0_9999px_rgba(11,20,16,.55)]">
+                  <div className="absolute left-2 right-2 top-2 h-[2px] bg-[#22C35D] vt-scanline" />
                 </div>
               </>
             ) : (
@@ -253,7 +253,7 @@ export default function CheckIn() {
         </div>
 
         <div className="space-y-4">
-          <div className={`rounded-xl border p-6 min-h-[200px] flex flex-col justify-center transition-colors ${!result ? 'border-[#1a2b21] bg-[#111D17]' : result.ok ? 'border-[#22C35D]/60 bg-[#133020] shadow-[0_0_40px_-12px_rgba(34,195,93,.6)]' : 'border-[#f0857a]/50 bg-[#2a1513]'}`} data-testid="status-checkin-result" key={history.length}>
+          <div className={`rounded-lg border p-6 min-h-[200px] flex flex-col justify-center transition-colors ${!result ? 'border-[#1a2b21] bg-[#111D17]' : result.ok ? 'border-[#22C35D]/60 bg-[#133020]' : 'border-[#f0857a]/50 bg-[#2a1513]'}`} data-testid="status-checkin-result" key={history.length}>
             {!result ? (
               <p className="text-sm text-[#7E9A88] text-center">Results show here. Green means let them in.</p>
             ) : result.ok ? (

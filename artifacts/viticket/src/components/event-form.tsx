@@ -181,7 +181,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
             )}
             <div className="grid grid-cols-3 gap-2">
               {PRESET_IMAGES.map((img) => (
-                <button type="button" key={img.src} onClick={() => { setFlyerFile(null); set('image', img.src); }} className={`relative aspect-[4/3] rounded-md overflow-hidden border-2 transition-all ${f.image === img.src ? 'border-[#22C35D] shadow-[0_0_14px_rgba(34,195,93,.45)]' : 'border-transparent opacity-70 hover:opacity-100'}`} data-testid={`button-image-${img.label}`}>
+                <button type="button" key={img.src} onClick={() => { setFlyerFile(null); set('image', img.src); }} className={`relative aspect-[4/3] rounded overflow-hidden border-2 transition-all ${f.image === img.src ? 'border-[#22C35D]' : 'border-transparent opacity-70 hover:opacity-100'}`} data-testid={`button-image-${img.label}`}>
                   <img src={img.src} alt={img.label} className="w-full h-full object-cover" />
                   {f.image === img.src && <span className="absolute top-1 right-1 grid place-items-center w-5 h-5 rounded-full bg-[#22C35D] text-[#06110A]"><Check className="w-3 h-3" /></span>}
                 </button>

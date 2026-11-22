@@ -126,11 +126,11 @@ export default function EventDetail() {
         <EventImage src={event.image} alt={event.title} className="vt-kenburns" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B1410] via-[#0B1410]/40 to-[#0B1410]/30" />
         <div className="absolute top-4 inset-x-0 mx-auto max-w-7xl px-4 md:px-8 flex justify-between">
-          <button onClick={() => (window.history.length > 1 ? window.history.back() : navigate('/events'))} className="grid place-items-center w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/15 active:scale-90 transition-transform" data-testid="button-back" aria-label="Back">
+            <button onClick={() => (window.history.length > 1 ? window.history.back() : navigate('/events'))} className="grid place-items-center w-10 h-10 rounded-md bg-black/40 backdrop-blur-md border border-white/15 active:scale-90 transition-transform" data-testid="button-back" aria-label="Back">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="flex gap-2">
-            <button onClick={shareEvent} className="h-10 px-3 inline-flex items-center gap-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-sm font-semibold hover:border-[#22C35D]/60" data-testid="button-share-event">
+            <button onClick={shareEvent} className="h-10 px-3 inline-flex items-center gap-2 rounded-md bg-black/40 backdrop-blur-md border border-white/15 text-sm font-semibold hover:border-[#22C35D]/60" data-testid="button-share-event">
               <Share2 className="w-4 h-4" /><span className="hidden sm:inline">Share event</span>
             </button>
             {event.isOwned && (
@@ -182,7 +182,7 @@ export default function EventDetail() {
               </div>
               <div className="vt-surface p-4 md:p-6 overflow-x-auto no-scrollbar">
                 <div className="min-w-[440px]">
-                  <div className="mx-auto w-3/4 h-2 rounded-full bg-gradient-to-r from-transparent via-[#22C35D] to-transparent shadow-[0_0_24px_rgba(34,195,93,.6)]" />
+                  <div className="mx-auto w-3/4 h-2 rounded-full bg-[#1E3A24]" />
                   <div className="text-center text-[10px] uppercase tracking-[0.3em] text-[#7E9A88] mt-2 mb-6">Stage</div>
                   <div className="space-y-2">
                     {SEAT_ROWS.map((r, ri) => (
@@ -205,7 +205,7 @@ export default function EventDetail() {
                                 taken
                                   ? 'bg-[#16241c] text-[#3a5243] cursor-not-allowed'
                                   : sel
-                                    ? 'bg-[#22C35D] text-[#06110A] shadow-[0_0_14px_rgba(34,195,93,.7)] scale-105'
+                                    ? 'bg-[#22C35D] text-[#06110A] scale-105'
                                     : 'bg-[#1E3A24] text-[#9bd8ad] hover:bg-[#2a5233] border border-[#2a4d33]'
                               }`}
                             >
@@ -236,7 +236,7 @@ export default function EventDetail() {
               {(['Regular', 'VIP'] as Tier[]).map((t) => {
                 const on = tier === t;
                 return (
-                  <button key={t} onClick={() => setTier(t)} data-testid={`button-tier-${t}`} className={`relative text-left rounded-lg border p-3.5 transition-all active:scale-[.98] ${on ? 'border-[#22C35D] bg-[#1E3A24] shadow-[inset_0_0_0_1px_rgba(34,195,93,.3)]' : 'border-[#213528] hover:border-[#2f5a3a]'}`}>
+                  <button key={t} onClick={() => setTier(t)} data-testid={`button-tier-${t}`} className={`relative text-left rounded-md border p-3.5 transition-all active:scale-[.98] ${on ? 'border-[#22C35D] bg-[#1E3A24]' : 'border-[#213528] hover:border-[#2f5a3a]'}`}>
                     {on && <Check className="absolute top-3 right-3 w-4 h-4 text-[#22C35D]" />}
                     <div className="text-sm font-semibold">{t}</div>
                     <div className="text-[15px] font-bold mt-1">{ugx(t === 'VIP' ? event.vipPrice : event.price)}</div>

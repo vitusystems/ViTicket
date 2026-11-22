@@ -16,7 +16,7 @@ export function SaveButton({ id, className = '' }: { id: string; className?: str
         e.stopPropagation();
         toggle(id);
       }}
-      className={`grid place-items-center w-9 h-9 rounded-full backdrop-blur-md border transition-all active:scale-90 ${on ? 'bg-[#22C35D] border-[#22C35D] text-[#06110A] shadow-[0_0_16px_rgba(34,195,93,.6)]' : 'bg-black/35 border-white/15 text-white hover:bg-black/55'} ${className}`}
+      className={`grid place-items-center w-9 h-9 rounded-full backdrop-blur-md border transition-all active:scale-90 ${on ? 'bg-[#22C35D] border-[#22C35D] text-[#06110A]' : 'bg-black/35 border-white/15 text-white hover:bg-black/55'} ${className}`}
     >
       <Heart className="w-4 h-4" fill={on ? 'currentColor' : 'none'} />
     </button>
@@ -43,7 +43,7 @@ export function EventCard({ event, variant = 'default' }: { event: Event; varian
   const soldOut = event.remaining <= 0;
   return (
     <Link href={`/events/${event.id}`} data-testid={`card-event-${event.id}`} className="group block">
-      <div className={`relative overflow-hidden rounded-xl bg-[#111D17] border border-[#1a2b21] transition-all duration-300 group-hover:border-[#2a4d33] group-hover:-translate-y-1 group-hover:shadow-[0_18px_40px_-18px_rgba(34,195,93,.35)] ${variant === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/5]'}`}>
+      <div className={`relative overflow-hidden rounded-lg bg-[#111D17] border border-[#1a2b21] transition-all duration-300 group-hover:border-[#2a4d33] group-hover:-translate-y-1 ${variant === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/5]'}`}>
         <EventImage src={event.image} alt={event.title} className="transition-transform duration-700 group-hover:scale-[1.05]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B1410] via-[#0B1410]/30 to-transparent" />
         <div className="absolute top-3 left-3 flex flex-col items-center rounded-lg bg-[#0B1410]/80 backdrop-blur-md border border-white/10 px-2.5 py-1.5 leading-none">

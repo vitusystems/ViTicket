@@ -43,7 +43,7 @@ function Status({ value }: { value: string }) {
     : value === 'rejected' || value === 'hidden'
       ? 'border-[#5a3731] bg-[#2b1c19] text-[#e5a79d]'
       : 'border-[#5b5130] bg-[#2a2718] text-[#e4d58d]';
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${tone}`}>{value.replace('_', ' ')}</span>;
+  return <span className={`inline-flex rounded-md border px-2.5 py-1 text-[11px] font-semibold capitalize ${tone}`}>{value.replace('_', ' ')}</span>;
 }
 
 const ADMIN_SECTIONS = [
@@ -71,7 +71,7 @@ function AdminSidebar({ active, unlocked, pendingCount, onLock, lockPending, onS
         {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => {
           const disabled = !unlocked && id !== 'overview';
           return <a key={id} href={disabled ? undefined : `#${id}`} aria-disabled={disabled} onClick={() => !disabled && onSelect(id)}
-            className={`flex h-10 items-center gap-3 rounded-md px-3 text-[12px] font-medium transition-colors ${active === id ? 'bg-[#123b25] text-[#43d976] shadow-[inset_0_0_0_1px_rgba(34,195,93,.12)]' : 'text-[#91a398] hover:bg-[#14221a] hover:text-[#dce8df]'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`flex h-10 items-center gap-3 rounded px-3 text-[12px] font-medium transition-colors ${active === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398] hover:bg-[#14221a] hover:text-[#dce8df]'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             data-testid={`admin-nav-${id}`}>
             <Icon className="h-4 w-4 shrink-0" /><span className="flex-1">{label}</span>
             {id === 'applications' && pendingCount > 0 && <span className="rounded-full bg-[#1e3527] px-2 py-0.5 text-[10px] text-[#bbd2c2]">{pendingCount}</span>}
@@ -182,7 +182,7 @@ export default function AdminPage() {
             <p className="mt-1 text-[12px] text-[#7e9787]">A clear view of your marketplace and public experience.</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="mr-1 hidden items-center gap-1.5 text-[10px] text-[#789080] sm:flex"><span className="glow-dot !h-1.5 !w-1.5" />Live overview</span>
+            <span className="mr-1 hidden items-center gap-1.5 text-[10px] text-[#789080] sm:flex"><span className="status-dot !h-1.5 !w-1.5" />Live overview</span>
             <a href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-[10px] font-semibold text-[#d9e5dc] hover:border-[#386447]" data-testid="button-view-site"><Eye className="h-3.5 w-3.5" />View site<ArrowUpRight className="h-3 w-3" /></a>
             {unlocked && <button type="button" onClick={() => void handleLock()} disabled={lock.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-[10px] font-semibold text-[#a6b8ac] hover:border-[#386447]" data-testid="button-lock-dashboard-mobile"><LockKeyhole className="h-3.5 w-3.5" />Lock</button>}
           </div>
@@ -212,7 +212,7 @@ export default function AdminPage() {
             <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
               {activity.map((item) => <div key={item.label} data-testid={`activity-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
                 <div className="mb-2 flex items-center justify-between gap-2 text-[10px]"><span className="truncate text-[#849a8b]">{item.label}</span><span className="font-mono text-[#d7e4db]">{new Intl.NumberFormat('en-UG').format(item.value)}</span></div>
-                <div className="h-[6px] overflow-hidden rounded-full bg-[#09130e]"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${(item.value / maxActivity) * 100}%`, background: item.color, boxShadow: `0 0 10px ${item.color}70` }} /></div>
+                <div className="h-[6px] overflow-hidden rounded-full bg-[#09130e]"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${(item.value / maxActivity) * 100}%`, background: item.color }} /></div>
               </div>)}
             </div>
             {activity.every((item) => item.value === 0) && <p className="mt-4 text-xs text-[#73897a]">Platform activity will appear here as tickets, events and organizers are added.</p>}

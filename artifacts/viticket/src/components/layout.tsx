@@ -58,7 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 {n.label}
                 {n.comingSoon && <span className="ml-1.5 rounded-full border border-[#6b5b2f] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#d7c57a]">Soon</span>}
-                {active(loc, n.href) && <span className="absolute left-3 right-3 -bottom-[13px] h-[2px] rounded-full bg-[#22C35D] shadow-[0_0_10px_#22C35D]" />}
+                {active(loc, n.href) && <span className="absolute left-3 right-3 -bottom-[13px] h-[2px] bg-[#22C35D]" />}
               </Link>
             ))}
             {door && <Link href="/check-in" data-testid="nav-check-in" className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${active(loc, '/check-in') ? 'text-[#E7EFE9]' : 'text-[#7E9A88] hover:text-[#E7EFE9]'}`}>
@@ -120,7 +120,7 @@ export function Layout({ children }: { children: ReactNode }) {
             const Icon = n.icon;
             return (
               <Link key={n.href} href={n.href} data-testid={`tab-${n.label.toLowerCase()}`} className="relative flex flex-col items-center justify-center gap-1 h-16 active:scale-95 transition-transform">
-                {on && <span className="absolute top-0 w-8 h-[2px] rounded-full bg-[#22C35D] shadow-[0_0_10px_#22C35D]" />}
+                {on && <span className="absolute top-0 w-8 h-[2px] bg-[#22C35D]" />}
                 <Icon className={`w-5 h-5 transition-colors ${on ? 'text-[#22C35D]' : 'text-[#7E9A88]'}`} strokeWidth={on ? 2.4 : 2} />
                 <span className={`text-[10px] font-medium ${on ? 'text-[#E7EFE9]' : 'text-[#7E9A88]'}`}>{n.label}</span>
                 {n.comingSoon && <span className="text-[8px] leading-none text-[#d7c57a]">Soon</span>}

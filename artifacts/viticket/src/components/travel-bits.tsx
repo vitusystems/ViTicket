@@ -22,9 +22,9 @@ export function RouteLine({ travel, startsAt, size = 'md' }: { travel: TravelDet
       <div className="relative flex flex-col items-center">
         <span className="text-[10.5px] font-mono text-[#7E9A88] mb-1 flex items-center gap-1"><Clock className="w-3 h-3" />{duration(travel.durationMinutes)}</span>
         <div className="relative w-full h-[2px] bg-[#213528] rounded-full overflow-hidden">
-          <span className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#22C35D] to-transparent vt-travel-run" />
+          <span className="absolute inset-y-0 left-0 w-1/3 bg-[#31583a] vt-travel-run" />
         </div>
-        <div className="absolute -bottom-[3px] left-0 w-2 h-2 rounded-full bg-[#22C35D] shadow-[0_0_8px_#22C35D] -translate-y-[1px]" />
+        <div className="absolute -bottom-[3px] left-0 w-2 h-2 rounded-full bg-[#22C35D] -translate-y-[1px]" />
         <div className="absolute -bottom-[3px] right-0 w-2 h-2 rounded-full border-2 border-[#22C35D] bg-[#0B1410] -translate-y-[1px]" />
       </div>
       <div className="text-right">

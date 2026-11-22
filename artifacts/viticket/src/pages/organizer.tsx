@@ -75,7 +75,7 @@ export default function Organizer() {
                     <div className="flex-1 min-w-0">
                       <Link href={`/events/${e.id}`} className="font-bold hover:text-[#22C35D] line-clamp-1">{e.title}</Link>
                       <div className="text-xs text-[#7E9A88]">{eventDate(e.startsAt)} · {e.venue}, {e.city}{e.seated ? ' · Seated' : ''}</div>
-                      <div className="mt-2 h-1.5 rounded-full bg-[#0B1410] overflow-hidden"><div className="h-full bg-[#22C35D] shadow-[0_0_8px_#22C35D]" style={{ width: `${pct}%` }} /></div>
+                      <div className="mt-2 h-1.5 rounded-full bg-[#0B1410] overflow-hidden"><div className="h-full bg-[#22C35D]" style={{ width: `${pct}%` }} /></div>
                       <div className="text-[11px] text-[#7E9A88] mt-1">{sold} of {e.capacity} booked</div>
                     </div>
                     <button className="vt-btn vt-ghost h-9 px-3" onClick={() => { setEditing(e); setOpen(true); }} data-testid={`button-edit-${e.id}`} aria-label="Edit"><Pencil className="w-4 h-4" /><span className="hidden sm:inline">Edit</span></button>

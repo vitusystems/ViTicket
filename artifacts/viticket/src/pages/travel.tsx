@@ -16,7 +16,7 @@ export default function Travel() {
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0B1410] via-[#0B1410]/90 to-[#0B1410]/45" />
         <div className="flex min-h-[54dvh] max-w-3xl flex-col justify-center p-6 md:p-12">
           <div className="vt-chip mb-5 w-fit border-[#6b5b2f] text-[#e3cf82]">
-            <span className="glow-dot" />
+            <span className="status-dot" />
             Coming soon
           </div>
           <h1 className="vt-h1">Travel bookings are on the way.</h1>
