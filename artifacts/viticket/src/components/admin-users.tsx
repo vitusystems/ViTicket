@@ -134,7 +134,8 @@ export function AdminUsers() {
   const countLabel = `${number.format(total)} ${total === 1 ? 'user' : 'users'}`;
   const currentFee = feeUser?.organizerFeeAmount ?? 0;
   const requestedFee = feeAmount === '' ? Number.NaN : Number(feeAmount);
-  const feeIsValid = Number.isInteger(requestedFee) && requestedFee >= 0 && requestedFee < currentFee;
+  const feeIsValid = Number.isInteger(requestedFee) &&
+    (requestedFee === 0 || requestedFee >= 500) && requestedFee < currentFee;
 
   const openFeeEditor = (user: AdminUser) => {
     setFeeUser(user);
@@ -285,14 +286,16 @@ export function AdminUsers() {
             value={feeAmount}
             onChange={(event) => setFeeAmount(event.target.value)}
             className="vt-input mt-1"
-            placeholder={`0–${Math.max(0, currentFee - 1)}`}
+            placeholder={`0 or 500–${Math.max(0, currentFee - 1)}`}
             aria-describedby="admin-organizer-fee-help"
           />
           <div id="admin-organizer-fee-help" className="mt-2 rounded-md border border-[#203126] bg-[#0e1812] p-3 text-xs leading-relaxed text-[#9ab1a0]">
             {requestedFee === 0
               ? 'Setting UGX 0 waives the activation fee and moves the application to admin review.'
-              : Number.isInteger(requestedFee) && requestedFee > 0
-                ? `The organizer will pay UGX ${number.format(requestedFee)} through the configured payment provider.`
+              : Number.isInteger(requestedFee) && requestedFee > 0 && requestedFee < 500
+                ? 'A paid activation fee must be at least UGX 500. Enter 0 to waive it.'
+                : Number.isInteger(requestedFee) && requestedFee >= 500
+                ? `The organizer will pay UGX ${number.format(requestedFee)} through Nylon Pay.`
                 : 'Enter a whole UGX amount below the current fee. A payment already started cannot be changed.'}
           </div>
           {feeError && <p role="alert" className="text-xs text-[#f0a89c]">{feeError}</p>}

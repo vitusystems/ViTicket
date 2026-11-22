@@ -17,11 +17,10 @@ import { accountContext } from "../middlewares/account";
 import { clerkClient } from "@clerk/express";
 import accountsRouter from "./accounts";
 import { getEvents, getOrders, getOrganizerOrders, getEventOrders, checkIn, categories, saveEvent, reserve, mutateOrder, findTicket, fail } from "../lib/ticketing";
-import { paymentConfig } from "../lib/marzpay";
+import { paymentConfig } from "../lib/nylonpay";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import { createPrivateUploadUrl } from "../lib/objectStorage";
 import { randomUUID } from "node:crypto";
-import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { getTicketPaymentStatus, startTicketPayment } from "../lib/ticket-payments";
 
 const router: IRouter = Router();
@@ -89,9 +88,8 @@ router.get("/orders", async (_req, res): Promise<void> => {
   res.json(ListOrdersResponse.parse(await getOrders(res.locals.owner)));
 });
 router.post("/orders", async (req, res): Promise<void> => {
-  if ((await paymentConfig()).mode !== "live") {
-    fail(503, "Checkout is temporarily unavailable while live payment access is verified.");
-  }
+  const payments = await paymentConfig();
+  if (!payments.configured) fail(503, payments.message);
   const input = ReserveTicketsBody.parse(req.body);
   res.status(201).json(ReserveTicketsResponse.parse(await reserve(res.locals.owner, input)));
 });
@@ -102,11 +100,7 @@ router.get("/orders/:id/payment", async (req, res): Promise<void> => {
 router.post("/orders/:id/payment", async (req, res): Promise<void> => {
   const { id } = StartTicketPaymentParams.parse(req.params);
   const input = StartTicketPaymentBody.parse(req.body);
-  const host = getClerkProxyHost(req);
-  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = process.env.NODE_ENV === "production" || forwardedProto === "https" ? "https" : req.protocol;
-  const callbackUrl = host ? `${protocol}://${host}/api/webhooks/marzpay` : "";
-  const result = await startTicketPayment(res.locals.owner, id, input.phoneNumber ?? "", callbackUrl);
+  const result = await startTicketPayment(res.locals.owner, id, input.phoneNumber ?? "");
   res.json(StartTicketPaymentResponse.parse(result));
 });
 router.post("/tickets/:id/transfer", async (req, res): Promise<void> => {

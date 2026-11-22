@@ -8,6 +8,7 @@
 
 export interface AdminOrganizerActivationFeeAdjustmentInput {
   /**
+     * Use 0 to waive the fee; a payable amount must be at least UGX 500.
      * @minimum 0
      * @maximum 49999
      */

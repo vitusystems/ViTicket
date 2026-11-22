@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { reserve, saveEvent } from "./ticketing";
 import { recordTicketPaymentWebhook } from "./ticket-payments";
-import type { MarzPayCollectionResult } from "./marzpay";
+import type { NylonPaymentUpdate } from "./nylonpay";
 
 const prefix = `payment_test_${randomUUID()}`;
 const organizer = `${prefix}_organizer`;
@@ -28,13 +28,16 @@ try {
     [firstPayment.id, firstPayment.orderId, firstPayment.reference, firstPayment.amount],
   );
 
-  const mismatch: MarzPayCollectionResult = {
-    event_type: "collection.completed",
-    transaction: {
-      uuid: randomUUID(), reference: firstPayment.reference, status: "completed",
-      amount: { raw: firstPayment.amount - 1, currency: "UGX" },
-    },
-    collection: { mode: "live", amount: { raw: firstPayment.amount - 1, currency: "UGX" } },
+  const mismatch: NylonPaymentUpdate = {
+    provider: "nylonpay",
+    event: "transaction.successful",
+    transactionId: randomUUID(),
+    reference: firstPayment.reference,
+    amount: firstPayment.amount - 1,
+    currency: "UGX",
+    status: "successful",
+    type: "collection",
+    mode: "live",
   };
   await assert.rejects(
     recordTicketPaymentWebhook(firstPayment.reference, mismatch, identityResolver),
@@ -42,13 +45,16 @@ try {
     "A callback with the wrong amount must not issue tickets.",
   );
 
-  const completed: MarzPayCollectionResult = {
-    event_type: "collection.completed",
-    transaction: {
-      uuid: `marz-${randomUUID()}`, reference: firstPayment.reference, status: "completed",
-      amount: { raw: firstPayment.amount, currency: "UGX" },
-    },
-    collection: { mode: "live", amount: { raw: firstPayment.amount, currency: "UGX" } },
+  const completed: NylonPaymentUpdate = {
+    provider: "nylonpay",
+    event: "transaction.successful",
+    transactionId: `nylon-${randomUUID()}`,
+    reference: firstPayment.reference,
+    amount: firstPayment.amount,
+    currency: "UGX",
+    status: "successful",
+    type: "collection",
+    mode: "live",
   };
   assert.equal(await recordTicketPaymentWebhook(firstPayment.reference, completed, identityResolver), true);
   assert.equal(await recordTicketPaymentWebhook(firstPayment.reference, completed, identityResolver), true);
@@ -66,13 +72,16 @@ try {
     "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency) VALUES($1,$2,$3,'processing',$4,'UGX')",
     [secondPayment.id, secondPayment.orderId, secondPayment.reference, secondPayment.amount],
   );
-  const failed: MarzPayCollectionResult = {
-    event_type: "collection.failed",
-    transaction: {
-      uuid: randomUUID(), reference: secondPayment.reference, status: "failed",
-      amount: { raw: secondPayment.amount, currency: "UGX" },
-    },
-    collection: { mode: "live", amount: { raw: secondPayment.amount, currency: "UGX" } },
+  const failed: NylonPaymentUpdate = {
+    provider: "nylonpay",
+    event: "transaction.failed",
+    transactionId: randomUUID(),
+    reference: secondPayment.reference,
+    amount: secondPayment.amount,
+    currency: "UGX",
+    status: "failed",
+    type: "collection",
+    mode: "live",
   };
   await recordTicketPaymentWebhook(secondPayment.reference, failed, identityResolver);
   const rejectedPayment = await pool.query<{ status: string; tickets: unknown[] }>(

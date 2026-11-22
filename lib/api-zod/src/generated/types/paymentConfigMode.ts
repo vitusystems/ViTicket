@@ -11,5 +11,6 @@ export type PaymentConfigMode = typeof PaymentConfigMode[keyof typeof PaymentCon
 
 export const PaymentConfigMode = {
   unavailable: 'unavailable',
+  test: 'test',
   live: 'live',
 } as const;

@@ -4,10 +4,10 @@ import { PageHeader } from "@/components/layout";
 import { usePageMeta } from "@/lib/viticket";
 
 const FAQ = [
-  { q: "Can I buy a ticket right now?", a: "Checkout is temporarily unavailable while live MarzPay access is verified. No ticket is issued until payment is confirmed." },
+  { q: "Can I buy a ticket right now?", a: "ViTicket uses Nylon Pay for mobile-money checkout. Ticket orders are confirmed only after Nylon Pay verifies the payment." },
   { q: "Who can see my bookings and events?", a: "Bookings and tickets are linked to your account. Organizer tools cover only events you own. Organizers can assign event managers, box-office staff and finance users to specific events." },
   { q: "How can I become an organizer?", a: "Sign in, open Account, and switch on organizer tools. You can then create and manage your own events." },
-  { q: "How will payment work?", a: "MarzPay Uganda is the intended payment provider for MTN Mobile Money and Airtel Money. Live checkout is not available yet, and the app will not issue tickets without verified payment." },
+  { q: "How will payment work?", a: "Nylon Pay handles mobile-money collections. A ticket is issued only after the full UGX amount is verified; never share your mobile-money PIN." },
   { q: "Will I get notifications?", a: "Push notifications are available when enabled and you opt in from your account. Email and SMS delivery are not available." },
   { q: "What does verified identity mean?", a: "A verified ticket is linked to a viticket account with a verified email address. It does not mean government ID or legal identity verification." },
   { q: "Can I add tickets to Apple or Google Wallet?", a: "Wallet passes are not available yet. You can print or save a ticket page from your browser." },
@@ -17,7 +17,7 @@ const FAQ = [
 ];
 
 const CURRENT_LIMITS = [
-  "Live MarzPay checkout is not available yet",
+  "Production checkout requires live Nylon Pay credentials",
   "Bus, taxi and tour bookings are coming soon",
   "Email and SMS notifications are not available",
   "Organizer settlements are not connected",

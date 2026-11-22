@@ -5,9 +5,13 @@ import { complete, fail, mutateOrder, verifiedClerkIdentity, type TicketPaymentS
 import {
   assertTicketCollectionReady,
   createTicketCollection,
+  getNylonTransaction,
+  updateFromNylonTransaction,
+  type NylonPaymentUpdate,
+} from "./nylonpay";
+import {
   getTicketCollectionStatus,
   type MarzPayCollectionResult,
-  MarzPayCollectionError,
 } from "./marzpay";
 
 type OrderPaymentRow = {
@@ -23,6 +27,7 @@ type OrderPaymentRow = {
     currency: string;
     expiresAt: string;
     eventDate: string;
+    nylonpay?: { state?: string; reference?: string; transactionId?: string; paymentId?: string; method?: string };
     marzpay?: { state?: string; reference?: string; transactionId?: string; paymentId?: string; method?: string };
   };
   status: string;
@@ -54,8 +59,8 @@ function toStatus(row: PaymentRow | undefined, amount: number): TicketPaymentSta
   const status = row?.status ?? "not_started";
   const messages: Record<string, string> = {
     not_started: "Enter your MTN or Airtel number to receive a payment approval prompt.",
-    initiating: "Contacting MarzPay. Keep this page open; do not start another payment.",
-    processing: "Approve the payment prompt on your phone. Tickets issue after MarzPay confirms payment.",
+    initiating: "Contacting Nylon Pay. Keep this page open; do not start another payment.",
+    processing: "Approve the payment prompt on your phone. Tickets issue only after Nylon Pay confirms payment.",
     paid: row?.message ?? "Payment verified. Your tickets are ready.",
     failed: row?.message ?? "The payment did not complete. You can try again while your hold is active.",
     cancelled: row?.message ?? "The payment was cancelled. You can try again while your hold is active.",
@@ -88,12 +93,12 @@ async function latestPayment(orderId: string) {
   return result.rows[0];
 }
 
-async function updateOrderPaymentMeta(owner: string, orderId: string, payment: PaymentRow) {
+async function updateOrderPaymentMeta(owner: string, orderId: string, payment: PaymentRow, provider: "nylonpay" | "marzpay" = "nylonpay") {
   await mutateOrder(owner, orderId, order => {
-    const current = (order as unknown as { marzpay?: { state?: string } }).marzpay;
+    const current = (order as unknown as Record<string, { state?: string } | undefined>)[provider];
     if (order.status === "confirmed" || current?.state === "paid") return;
     Object.assign(order, {
-      marzpay: {
+      [provider]: {
         state: payment.status,
         reference: payment.reference,
         transactionId: payment.provider_transaction_id ?? "",
@@ -103,13 +108,13 @@ async function updateOrderPaymentMeta(owner: string, orderId: string, payment: P
   });
 }
 
-async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", message: string) {
+async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", message: string, provider: "nylonpay" | "marzpay" = "nylonpay") {
   await mutateOrder(payment.owner, payment.order_id, order => {
-    const current = (order as unknown as { marzpay?: { state?: string } }).marzpay;
+    const current = (order as unknown as Record<string, { state?: string } | undefined>)[provider];
     if (order.status === "confirmed" || current?.state === "paid") return;
     order.expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
     Object.assign(order, {
-      marzpay: {
+      [provider]: {
         state: status,
         reference: payment.reference,
         transactionId: payment.provider_transaction_id ?? "",
@@ -124,7 +129,22 @@ async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", m
   });
 }
 
-export async function startTicketPayment(owner: string, orderId: string, rawPhone: string, callbackUrl: string): Promise<TicketPaymentStatus> {
+async function updatePendingPayment(payment: PaymentRow, message: string) {
+  const changed = await pool.query<PaymentRow>(
+    `UPDATE viticket_ticket_payments p
+     SET status=CASE WHEN status='initiating' THEN 'processing' ELSE status END,
+         message=CASE WHEN status IN ('initiating','processing') THEN $1 ELSE message END,
+         updated_at=NOW()
+     FROM viticket_orders o WHERE p.id=$2 AND p.order_id=o.id
+     RETURNING p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner`,
+    [message, payment.id],
+  );
+  if (changed.rows[0]) {
+    await updateOrderPaymentMeta(payment.owner, payment.order_id, changed.rows[0]);
+  }
+}
+
+export async function startTicketPayment(owner: string, orderId: string, rawPhone: string): Promise<TicketPaymentStatus> {
   const initialOrder = await ownedOrder(owner, orderId);
   if (initialOrder.data.travel) fail(503, "Travel bookings are coming soon.");
   const initialSubtotal = Math.max(0, Number(initialOrder.data.subtotal) || 0);
@@ -150,9 +170,8 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
       message: "Free tickets are confirmed and ready in My tickets.",
     };
   }
-  if (!callbackUrl) fail(503, "A public callback address is required to start a MarzPay payment.");
   const phone = normalizeUgPhone(rawPhone);
-  await verifiedClerkIdentity(owner);
+  const identity = await verifiedClerkIdentity(owner);
   await assertTicketCollectionReady(phone);
   const client = await pool.connect();
   let payment: PaymentRow;
@@ -188,13 +207,13 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     if (order.status !== "held" || new Date(order.expires_at).getTime() <= Date.now()) {
       fail(409, "This ticket hold has expired. Reserve the tickets again before paying.");
     }
-    if (order.data.currency !== "UGX") fail(400, "MarzPay ticket payments are available in UGX only.");
+    if (order.data.currency !== "UGX") fail(400, "Nylon Pay ticket payments are available in UGX only.");
     const subtotal = Math.max(0, Number(order.data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(order.data.discount) || 0));
     const buyerTotal = subtotal - discount;
     const fee = Math.round(buyerTotal * 0.06);
     if (!Number.isSafeInteger(buyerTotal) || buyerTotal < 500 || buyerTotal > 10_000_000) {
-      fail(400, "MarzPay accepts ticket totals from UGX 500 to UGX 10,000,000.");
+      fail(400, "Nylon Pay accepts ticket totals from UGX 500 to UGX 10,000,000.");
     }
     if (Date.parse(order.data.eventDate) <= Date.now()) fail(409, "This event has already started.");
 
@@ -205,18 +224,18 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     const stored = {
       ...order.data,
       expiresAt: extendedExpiry,
-      marzpay: { state: "initiating", reference, transactionId: "", paymentId },
+      nylonpay: { state: "initiating", reference, transactionId: "", paymentId },
     };
     await client.query(
       "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency,message) VALUES($1,$2,$3,'initiating',$4,'UGX',$5)",
-      [paymentId, orderId, reference, buyerTotal, "Waiting for MarzPay to start the mobile money request."],
+      [paymentId, orderId, reference, buyerTotal, "Waiting for Nylon Pay to start the mobile money request."],
     );
     await client.query("UPDATE viticket_orders SET data=$1,expires_at=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(stored), extendedExpiry, orderId, owner]);
     await client.query("COMMIT");
     payment = {
       id: paymentId, order_id: orderId, reference, provider_transaction_id: null,
       status: "initiating", amount: buyerTotal, currency: "UGX",
-      message: "Contacting MarzPay.", created_at: new Date(), updated_at: new Date(), owner,
+      message: "Contacting Nylon Pay.", created_at: new Date(), updated_at: new Date(), owner,
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -227,40 +246,53 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
 
   try {
     const started = await createTicketCollection({
-      amount: payment.amount, phone, reference: payment.reference, callbackUrl,
+      amount: payment.amount, phone, reference: payment.reference, customerName: identity.name,
+    });
+    started.on("processing", () => {
+      void updatePendingPayment(payment, "Approve the mobile money prompt on your phone.");
+    });
+    started.on("success", ({ transaction }) => {
+      if (transaction) void recordTicketPaymentWebhook(payment.reference, updateFromNylonTransaction(transaction, "success"), async () => identity);
+    });
+    started.on("failed", ({ transaction }) => {
+      if (transaction) void recordTicketPaymentWebhook(payment.reference, updateFromNylonTransaction(transaction, "failed"), async () => identity);
+    });
+    started.on("cancelled", ({ transaction }) => {
+      if (transaction) void recordTicketPaymentWebhook(payment.reference, updateFromNylonTransaction(transaction, "cancelled"), async () => identity);
+    });
+    started.on("error", ({ reason }) => {
+      if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
+        void markFailed(payment, "failed", "Nylon Pay could not start the payment. Check your number and try again.");
+      }
     });
     const changed = await pool.query<PaymentRow>(
-      `UPDATE viticket_ticket_payments p SET provider_transaction_id=$1,
+      `UPDATE viticket_ticket_payments p SET provider_transaction_id=COALESCE($1,p.provider_transaction_id),
        status=CASE WHEN status='paid' THEN 'paid' ELSE 'processing' END,
        message=CASE WHEN status='paid' THEN message ELSE 'Approve the mobile money prompt on your phone.' END,
        updated_at=NOW()
        FROM viticket_orders o WHERE p.id=$2 AND p.order_id=o.id
        RETURNING p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner`,
-      [started.transactionId, payment.id],
+      [null, payment.id],
     );
     if (changed.rows[0]) {
       payment = changed.rows[0];
       await updateOrderPaymentMeta(owner, orderId, payment);
     }
-  } catch (error) {
-    if (error instanceof MarzPayCollectionError && !error.uncertain) {
-      await markFailed(payment, "failed", error.message);
-    }
-    // Timeouts or malformed success responses are ambiguous. Keep the same
-    // reference active; polling can reconcile it without risking a second charge.
+  } catch {
+    // A failed request can be ambiguous; keep the same reference active so a
+    // status check or signed callback can reconcile it without a second charge.
   }
 
   const latest = await latestPayment(orderId);
   return toStatus(latest, payment.amount);
 }
 
-async function applyCollectionResult(
+async function applyPaymentUpdate(
   reference: string,
-  result: MarzPayCollectionResult,
+  update: NylonPaymentUpdate,
   identityResolver: (owner: string) => Promise<VerifiedIdentity> = verifiedClerkIdentity,
 ) {
-  const transaction = result.transaction;
-  if (transaction?.reference !== reference) return;
+  if (update.reference !== reference) fail(400, "The payment reference did not match the callback.");
   const paymentResult = await pool.query<PaymentRow>(
     `SELECT p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner
      FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id WHERE p.reference=$1`,
@@ -268,26 +300,54 @@ async function applyCollectionResult(
   );
   const payment = paymentResult.rows[0];
   if (!payment || ["paid", "failed", "cancelled"].includes(payment.status)) return;
-  const type = result.event_type?.toLowerCase() ?? "";
-  if (!["collection.completed", "collection.failed", "collection.cancelled"].includes(type)) return;
-  const transactionAmount = Number(transaction.amount?.raw);
-  const collectionAmount = result.collection?.amount?.raw;
-  if (transactionAmount !== Number(payment.amount) || transaction.amount?.currency !== "UGX" ||
-    (collectionAmount !== undefined && Number(collectionAmount) !== Number(payment.amount)) ||
-    (result.collection?.amount?.currency && result.collection.amount.currency !== "UGX")) {
-    fail(400, "MarzPay payment amount or currency did not match the booking.");
+  const provider = update.provider ?? "nylonpay";
+  if (update.type !== "collection" && update.type !== "charge") {
+    fail(400, "This provider event is not a collection.");
   }
-  if (result.collection?.mode?.toLowerCase() === "sandbox") fail(400, "Sandbox payments cannot issue tickets.");
+  if (update.mode === "test" && process.env.NODE_ENV === "production") {
+    fail(400, "Sandbox payments cannot issue production tickets.");
+  }
 
-  if (type === "collection.completed") {
-    if (transaction.status?.toLowerCase() !== "completed" || !transaction.uuid) {
-      fail(400, "MarzPay did not confirm a completed ticket payment.");
+  const isSuccess = update.event === "transaction.successful" && update.status === "successful";
+  const isFailure = update.event === "transaction.failed" && update.status === "failed";
+  const isCancelled = update.event === "transaction.cancelled" && update.status === "cancelled";
+  const isProcessing = update.event === "transaction.processing" &&
+    ["pending", "processing", "on_hold"].includes(update.status);
+  if (!isSuccess && !isFailure && !isCancelled && !isProcessing) {
+    fail(400, "Payment event and transaction status did not match.");
+  }
+  if (update.amount !== null && (!Number.isSafeInteger(update.amount) || update.amount < 0)) {
+    fail(400, "The payment provider returned an invalid amount.");
+  }
+  if (update.currency !== null && update.currency !== "UGX") {
+    fail(400, "Ticket payments must be made in UGX.");
+  }
+  if (isProcessing) {
+    const changed = await pool.query<PaymentRow>(
+      `UPDATE viticket_ticket_payments p
+       SET status='processing',provider_transaction_id=COALESCE($1,p.provider_transaction_id),updated_at=NOW()
+       FROM viticket_orders o
+       WHERE p.reference=$2 AND p.order_id=o.id AND p.status IN ('initiating','processing')
+       RETURNING p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner`,
+      [update.transactionId || null, reference],
+    );
+    if (changed.rows[0]) {
+      await updateOrderPaymentMeta(payment.owner, payment.order_id, changed.rows[0], provider);
+    }
+    return;
+  }
+
+  if (isSuccess) {
+    if (!update.transactionId || update.amount !== Number(payment.amount) || update.currency !== "UGX" ||
+        (update.mode !== "live" && update.mode !== "test")) {
+      fail(400, "The provider did not verify the full UGX amount for this ticket booking.");
     }
     const identity = await identityResolver(payment.owner);
     const settlement: TicketPaymentSettlement = {
       paymentId: payment.id,
       reference,
-      transactionId: transaction.uuid,
+      transactionId: update.transactionId,
+      method: provider,
     };
     await complete(payment.owner, payment.order_id, {
       name: identity.name, email: identity.email, phone: "",
@@ -295,20 +355,61 @@ async function applyCollectionResult(
     return;
   }
 
-  const status = type === "collection.cancelled" ? "cancelled" : "failed";
+  if ((isFailure || isCancelled) && update.amount !== null && update.amount !== Number(payment.amount)) {
+    fail(400, "The failed payment did not match the booking amount.");
+  }
+  const status = isCancelled ? "cancelled" : "failed";
   await markFailed(payment, status, status === "cancelled"
     ? "The mobile money request was cancelled. You can retry while the ticket hold is active."
-    : "MarzPay reported that this payment failed. You can retry while the ticket hold is active.");
+    : `${provider === "nylonpay" ? "Nylon Pay" : "The previous payment provider"} reported that this payment failed. You can retry while the ticket hold is active.`,
+  provider);
 }
 
 export async function recordTicketPaymentWebhook(
   reference: string,
-  result: MarzPayCollectionResult,
+  update: NylonPaymentUpdate,
   identityResolver?: (owner: string) => Promise<VerifiedIdentity>,
 ): Promise<boolean> {
   const found = await pool.query("SELECT 1 FROM viticket_ticket_payments WHERE reference=$1", [reference]);
   if (!found.rowCount) return false;
-  await applyCollectionResult(reference, result, identityResolver);
+  await applyPaymentUpdate(reference, update, identityResolver);
+  return true;
+}
+
+export async function recordLegacyMarzPayWebhook(
+  reference: string,
+  result: MarzPayCollectionResult,
+  identityResolver?: (owner: string) => Promise<VerifiedIdentity>,
+): Promise<boolean> {
+  const event = result.event_type?.toLowerCase();
+  const transaction = result.transaction;
+  if (!transaction || transaction.reference !== reference) return false;
+  const eventType: NylonPaymentUpdate["event"] | null = event === "collection.completed"
+    ? "transaction.successful"
+    : event === "collection.failed"
+      ? "transaction.failed"
+      : event === "collection.cancelled"
+        ? "transaction.cancelled"
+        : null;
+  if (!eventType) return false;
+  const status: NylonPaymentUpdate["status"] = eventType === "transaction.successful"
+    ? "successful"
+    : eventType === "transaction.failed" ? "failed" : "cancelled";
+  const update: NylonPaymentUpdate = {
+    provider: "marzpay",
+    event: eventType,
+    reference,
+    transactionId: transaction.uuid ?? "",
+    amount: transaction.amount?.raw === undefined ? null : Number(transaction.amount.raw),
+    currency: transaction.amount?.currency ?? null,
+    status,
+    type: "collection",
+    mode: result.collection?.mode?.toLowerCase() === "sandbox" ? "test" : "live",
+    failureReason: undefined,
+  };
+  const found = await pool.query("SELECT 1 FROM viticket_ticket_payments WHERE reference=$1", [reference]);
+  if (!found.rowCount) return false;
+  await applyPaymentUpdate(reference, update, identityResolver);
   return true;
 }
 
@@ -316,7 +417,7 @@ export async function getTicketPaymentStatus(owner: string, orderId: string): Pr
   const order = await ownedOrder(owner, orderId);
   let latest = await latestPayment(orderId);
   if (!latest) {
-    const meta = order.data.marzpay;
+    const meta = order.data.nylonpay ?? order.data.marzpay;
     if (order.status === "confirmed" && meta?.method === "free") {
       return { status: "paid", amount: 0, currency: "UGX", reference: null, message: "Free tickets are confirmed and ready in My tickets." };
     }
@@ -324,8 +425,13 @@ export async function getTicketPaymentStatus(owner: string, orderId: string): Pr
   }
   if (["initiating", "processing"].includes(latest.status)) {
     try {
-      const remote = await getTicketCollectionStatus(latest.reference);
-      if (remote) await applyCollectionResult(latest.reference, remote);
+      if (order.data.nylonpay?.reference === latest.reference) {
+        const remote = await getNylonTransaction(latest.reference);
+        if (remote) await applyPaymentUpdate(latest.reference, updateFromNylonTransaction(remote));
+      } else {
+        const remote = await getTicketCollectionStatus(latest.reference);
+        if (remote) await recordLegacyMarzPayWebhook(latest.reference, remote);
+      }
     } catch {
       // A transient provider lookup failure leaves the payment pending; never issue a ticket from it.
     }

@@ -78,12 +78,12 @@ paths:
       operationId: startOrganizerApplicationPayment
       responses:
         "200":
-          description: MarzPay payment request created
+          description: Nylon Pay organizer activation collection started
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OrganizerPayment" }
         "503":
-          description: Live MarzPay collection is not available
+          description: Nylon Pay is unavailable or the activation fee is below the provider minimum
   /admin/session:
     get:
       operationId: getAdminSession
@@ -337,7 +337,7 @@ paths:
             schema: { $ref: "#/components/schemas/PayoutRequestInput" }
       responses:
         "201":
-          description: Payout request processed with MarzPay or rejected before transfer
+          description: Payout request accepted only when organizer transfers are enabled
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PayoutRequest" }
@@ -552,7 +552,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TicketPaymentStatus" }
         "503":
-          description: Live MarzPay collections are unavailable
+          description: Nylon Pay collections are unavailable
   /tickets/{id}/transfer:
     post:
       operationId: transferTicket
@@ -804,7 +804,7 @@ components:
       properties:
         provider: { type: string }
         configured: { type: boolean }
-        mode: { type: string, enum: [unavailable, live] }
+        mode: { type: string, enum: [unavailable, test, live] }
         message: { type: string }
     TicketPaymentInput:
       type: object
@@ -1044,7 +1044,7 @@ components:
       type: object
       required: [amount]
       properties:
-        amount: { type: integer, minimum: 0, maximum: 49999 }
+        amount: { type: integer, minimum: 0, maximum: 49999, description: "Use 0 to waive the fee; a payable amount must be at least UGX 500." }
     AdminOrganizerActivationFeeAdjustmentLog:
       type: object
       required: [id, previousAmount, newAmount, adjustedBy, adjustedAt]

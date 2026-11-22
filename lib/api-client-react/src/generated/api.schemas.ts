@@ -241,6 +241,7 @@ export type PaymentConfigMode = typeof PaymentConfigMode[keyof typeof PaymentCon
 
 export const PaymentConfigMode = {
   unavailable: 'unavailable',
+  test: 'test',
   live: 'live',
 } as const;
 
@@ -648,6 +649,7 @@ export interface AdminUser {
 
 export interface AdminOrganizerActivationFeeAdjustmentInput {
   /**
+     * Use 0 to waive the fee; a payable amount must be at least UGX 500.
      * @minimum 0
      * @maximum 49999
      */

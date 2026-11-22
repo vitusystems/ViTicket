@@ -287,7 +287,7 @@ export const adjustAdminOrganizerActivationFeeBodyAmountMax = 49999;
 
 
 export const AdjustAdminOrganizerActivationFeeBody = zod.object({
-  "amount": zod.number().int().min(adjustAdminOrganizerActivationFeeBodyAmountMin).max(adjustAdminOrganizerActivationFeeBodyAmountMax)
+  "amount": zod.number().int().min(adjustAdminOrganizerActivationFeeBodyAmountMin).max(adjustAdminOrganizerActivationFeeBodyAmountMax).describe('Use 0 to waive the fee; a payable amount must be at least UGX 500.')
 })
 
 export const adjustAdminOrganizerActivationFeeResponseFeeAmountMin = 0;
@@ -1738,7 +1738,7 @@ export const CheckInTicketResponse = zod.object({
 export const GetPaymentConfigResponse = zod.object({
   "provider": zod.string(),
   "configured": zod.boolean(),
-  "mode": zod.enum(['unavailable', 'live']),
+  "mode": zod.enum(['unavailable', 'test', 'live']),
   "message": zod.string()
 })
 

@@ -184,6 +184,9 @@ importers:
       '@google-cloud/storage':
         specifier: ^8.4.0
         version: 8.4.0
+      '@nile-squad/nylonpay-ts':
+        specifier: ^2.2.0
+        version: 2.2.0(typescript@5.9.3)
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
@@ -904,6 +907,10 @@ packages:
     cpu: [x64]
     os: [linux]
     libc: [glibc]
+
+  '@nile-squad/nylonpay-ts@2.2.0':
+    resolution: {integrity: sha512-ZOt4mH1s31iCRtk1vcpzLTC5sDvKDKh1SRM/mevQR0K8qVsLi92TGwoRUN04lmAesnm2pAQLaAqrhwhPxyNNQw==}
+    engines: {node: '>=18'}
 
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
@@ -3288,6 +3295,11 @@ packages:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
 
+  slang-ts@0.0.7:
+    resolution: {integrity: sha512-9UgpSnLbZKlFFwgX2EG8Xc0NyzcvRVySutXYKSLvHHUKOQnCYFxQshBuz/IyzoCxlDst1JCFDoCTUMFBXT0cuQ==}
+    peerDependencies:
+      typescript: ^5
+
   sonic-boom@4.2.1:
     resolution: {integrity: sha512-w6AxtubXa2wTXAUsZMMWERrsIRAdrK0Sc+FUytWvYAhBJLyuI4llrMIC1DtlNSdI99EI86KZum2MMq3EAZlF9Q==}
 
@@ -3862,6 +3874,12 @@ snapshots:
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
+
+  '@nile-squad/nylonpay-ts@2.2.0(typescript@5.9.3)':
+    dependencies:
+      slang-ts: 0.0.7(typescript@5.9.3)
+    transitivePeerDependencies:
+      - typescript
 
   '@nodable/entities@3.1.0': {}
 
@@ -6250,6 +6268,10 @@ snapshots:
       side-channel-weakmap: 1.0.2
 
   signal-exit@4.1.0: {}
+
+  slang-ts@0.0.7(typescript@5.9.3):
+    dependencies:
+      typescript: 5.9.3
 
   sonic-boom@4.2.1:
     dependencies:

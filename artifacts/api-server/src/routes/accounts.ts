@@ -14,8 +14,9 @@ import { clearAdminSessionCookie, isPlatformAdmin } from "../lib/admin-auth";
 import { deleteAccountAndData } from "../lib/account-deletion";
 import { decryptKyc, encryptKyc } from "../lib/kyc";
 import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
-import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection } from "../lib/marzpay";
-import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
+import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection, updateFromNylonTransaction } from "../lib/nylonpay";
+import { recordOrganizerFeePaymentUpdate, failOrganizerFeePayment } from "../lib/organizer-fee-payments";
+import { verifiedClerkIdentity } from "../lib/ticketing";
 
 const router = Router();
 const projection = "g.id, g.event_id AS \"eventId\", e.data->>'title' AS \"eventTitle\", g.user_id AS \"userId\", g.email, g.gate";
@@ -139,7 +140,7 @@ router.post("/account/organizer-application", async (req, res): Promise<void> =>
     submittedAt: new Date(saved.rows[0].submittedAt).toISOString(),
   }));
 });
-router.post("/account/organizer-application/payment", async (req, res): Promise<void> => {
+router.post("/account/organizer-application/payment", async (_req, res): Promise<void> => {
   const existing = await pool.query<{
     id: string; status: string; fee_status: string; fee_amount: number; payment_reference: string | null;
     data: { encryptedKyc?: string };
@@ -165,13 +166,8 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
     return;
   }
   const kyc = decryptKyc<{ phonePrimary: string }>(application.data.encryptedKyc ?? "");
-  const provider = await assertOrganizerFeeCollectionReady(kyc.phonePrimary);
+  await assertOrganizerFeeCollectionReady(kyc.phonePrimary, chargeAmount);
   const reference = randomUUID();
-  const host = getClerkProxyHost(req);
-  if (!host) fail(503, "Could not determine the secure payment callback address.");
-  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwardedProto || (req.secure ? "https" : "http");
-  const callbackUrl = `${protocol}://${host}/api/webhooks/marzpay`;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -195,7 +191,7 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
       return;
     }
     chargeAmount = Number(latest.fee_amount);
-    if (!Number.isInteger(chargeAmount) || chargeAmount < 1 || chargeAmount > APPLICATION_FEE) {
+    if (!Number.isInteger(chargeAmount) || chargeAmount < 500 || chargeAmount > APPLICATION_FEE) {
       fail(409, "This organizer activation fee is not available for payment.");
     }
     await client.query(
@@ -213,20 +209,44 @@ router.post("/account/organizer-application/payment", async (req, res): Promise<
   } finally {
     client.release();
   }
-  const payment = await createOrganizerFeeCollection({ amount: chargeAmount, phone: kyc.phonePrimary, reference, callbackUrl, provider });
-  await pool.query(
-    "UPDATE viticket_organizer_fee_payments SET provider_transaction_id=$1 WHERE reference=$2",
-    [payment.transactionId, reference],
-  );
-  await pool.query(
-    "UPDATE viticket_organizer_applications SET payment_transaction_id=$1,updated_at=NOW() WHERE id=$2 AND payment_reference=$3",
-    [payment.transactionId, application.id, reference],
-  );
+  try {
+    const identity = await verifiedClerkIdentity(res.locals.owner);
+    const payment = await createOrganizerFeeCollection({
+      amount: chargeAmount,
+      phone: kyc.phonePrimary,
+      reference,
+      customerName: identity.name,
+    });
+    payment.on("processing", () => {
+      void pool.query(
+        "UPDATE viticket_organizer_fee_payments SET status='processing' WHERE reference=$1 AND status='pending'",
+        [reference],
+      );
+    });
+    payment.on("success", ({ transaction }) => {
+      if (transaction) void recordOrganizerFeePaymentUpdate(updateFromNylonTransaction(transaction, "success"));
+    });
+    payment.on("failed", ({ transaction }) => {
+      if (transaction) void recordOrganizerFeePaymentUpdate(updateFromNylonTransaction(transaction, "failed"));
+    });
+    payment.on("cancelled", ({ transaction }) => {
+      if (transaction) void recordOrganizerFeePaymentUpdate(updateFromNylonTransaction(transaction, "cancelled"));
+    });
+    payment.on("error", ({ reason }) => {
+      if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
+        void failOrganizerFeePayment(reference);
+      }
+    });
+  } catch {
+    // Keep the reference active after an ambiguous network error so a late
+    // success cannot be followed by a second charge.
+    console.error("Nylon Pay organizer fee request needs status reconciliation.");
+  }
   res.json({
     amount: chargeAmount,
     currency: "UGX",
     status: "processing",
-    message: `Approve the UGX ${new Intl.NumberFormat("en-UG").format(chargeAmount)} organizer activation fee request on your primary phone. Your application moves to review only after payment is verified.`,
+    message: `A UGX ${new Intl.NumberFormat("en-UG").format(chargeAmount)} Nylon Pay request is active. Approve it on your phone; do not submit another payment. Your application moves to review only after payment is verified.`,
     redirectUrl: null,
   });
 });

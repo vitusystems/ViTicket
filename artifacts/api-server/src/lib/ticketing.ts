@@ -24,14 +24,15 @@ export function fail(status: number, message: string): never { throw new Ticketi
 export type EventData = StoredEventInput & { id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
 type EventRow = { id: string; owner: string | null; data: EventData };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
-export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "marzpay" | "free" };
+export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "nylonpay" | "marzpay" | "free" };
 type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null }> };
 type TransactionalOrderEffect = (client: EffectClient, order: Order) => Promise<void>;
 
 export function orderView(row: OrderRow): Order {
   const status = row.status === "held" && new Date(row.expires_at).getTime() <= Date.now() ? "expired" : row.status;
   const data = { ...row.data };
-  const paymentState = (data as Order & { marzpay?: { state?: string } }).marzpay?.state ?? "";
+  const paymentData = data as Order & { nylonpay?: { state?: string }; marzpay?: { state?: string } };
+  const paymentState = paymentData.nylonpay?.state ?? paymentData.marzpay?.state ?? "";
   if (row.status === "held" && !["initiating", "processing", "paid"].includes(paymentState)) {
     const subtotal = Math.max(0, Number(data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(data.discount) || 0));
@@ -47,14 +48,14 @@ export function publicEventImage(id: string, image: string) {
     : image;
 }
 export async function getOrders(owner: string) {
-  const result = await pool.query<OrderRow>("SELECT o.id,o.data,o.status,o.expires_at FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.owner=$1 AND (o.status='held' OR (NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid')) ORDER BY o.created_at DESC", [owner]);
+  const result = await pool.query<OrderRow>("SELECT o.id,o.data,o.status,o.expires_at FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.owner=$1 AND (o.status='held' OR (COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid')) ORDER BY o.created_at DESC", [owner]);
   return result.rows.map(orderView);
 }
 export async function getEvents(owner: string | null) {
   const events = await pool.query<EventRow>(
     "SELECT id, owner, data FROM viticket_events WHERE owner IS NOT NULL AND EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=viticket_events.owner) ORDER BY data->>'startsAt'",
   );
-  const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE (o.status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (o.status='held' AND o.expires_at>NOW())");
+  const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE (o.status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (o.status='held' AND o.expires_at>NOW())");
   const orders = held.rows.map(orderView);
   return events.rows.map(row => {
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
@@ -88,10 +89,10 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
       existingImage = old.rows[0].data.image;
       adminVisibility = old.rows[0].data.visibility ?? "published";
       adminFeatured = old.rows[0].data.featured;
-      const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [id]);
+       const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (status='held' AND expires_at>NOW()))", [id]);
       const count = active.rows[0].quantity as number;
       if (count > data.capacity) fail(409, "Capacity cannot be smaller than reserved tickets.");
-      const reserved = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [id]);
+       const reserved = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (status='held' AND expires_at>NOW()))", [id]);
       if (reserved.rows.flatMap(r => r.data.seats).some(seat => (seat.charCodeAt(0) - 65) * 10 + Number(seat.slice(1)) > data.capacity)) fail(409, "Capacity cannot exclude an already reserved seat.");
       if (count > 0 && data.seated !== old.rows[0].data.seated) fail(409, "Seating mode cannot change while reservations exist.");
       if (count > 0 && (data.startsAt !== old.rows[0].data.startsAt || data.venue !== old.rows[0].data.venue || data.title !== old.rows[0].data.title)) {
@@ -144,7 +145,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: "Re
     if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
     if (event.travel) fail(503, "Travel bookings are coming soon.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
-    const holds = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid') OR (status='held' AND expires_at>NOW()))", [input.eventId]);
+     const holds = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (status='held' AND expires_at>NOW()))", [input.eventId]);
     const active = holds.rows.map(orderView);
     if (holds.rows.filter(o => o.owner === owner && orderView(o).status === "held").length >= 5) fail(429, "Finish an existing checkout or wait for holds to expire before reserving more.");
     if (active.reduce((s, o) => s + o.quantity, 0) + input.quantity > event.capacity) fail(409, "Not enough tickets remain. Try fewer tickets.");
@@ -224,7 +225,8 @@ export async function complete(
     if (order.status !== "held") fail(409, "This booking cannot be confirmed.");
     order.status = "confirmed";
     if (payment) {
-      Object.assign(order, { marzpay: {
+       const key = payment.method === "marzpay" ? "marzpay" : "nylonpay";
+       Object.assign(order, { [key]: {
         state: "paid", reference: payment.reference, transactionId: payment.transactionId,
         ...(payment.paymentId ? { paymentId: payment.paymentId } : {}),
         ...(payment.method ? { method: payment.method } : {}),
@@ -272,7 +274,7 @@ export async function getOfflineManifest(owner: string, eventId: string, gate: s
     if (!gateAssignment.rowCount && !teamAssignment.rowCount) fail(403, "You are not assigned to this event and gate.");
   }
   const orders = await pool.query<{ data: Order }>(
-    "SELECT data FROM viticket_orders WHERE event_id=$1 AND status='confirmed' AND NULLIF(data->'marzpay'->>'transactionId','') IS NOT NULL AND data->'marzpay'->>'state'='paid'",
+     "SELECT data FROM viticket_orders WHERE event_id=$1 AND status='confirmed' AND COALESCE(NULLIF(data->'nylonpay'->>'transactionId',''),NULLIF(data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(data->'nylonpay'->>'state',data->'marzpay'->>'state')='paid'",
     [eventId]);
   const tickets = orders.rows.flatMap(r => r.data.tickets)
     .filter(t => !t.checkedIn && t.status === "valid")
@@ -304,11 +306,11 @@ export async function requireOrganizer(owner: string) {
 
 export async function getOrganizerOrders(owner: string) {
   await requireOrganizer(owner);
-  const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id JOIN viticket_accounts a ON a.id=o.owner WHERE e.owner=$1 AND (o.status='held' OR (NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid')) ORDER BY o.created_at DESC", [owner]);
+  const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id JOIN viticket_accounts a ON a.id=o.owner WHERE e.owner=$1 AND (o.status='held' OR (COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid')) ORDER BY o.created_at DESC", [owner]);
   return result.rows.map(orderView);
 }
 export async function getEventOrders(eventId: string) {
-  const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.event_id=$1 AND (o.status='held' OR (NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid')) ORDER BY o.created_at DESC", [eventId]);
+  const result = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.event_id=$1 AND (o.status='held' OR (COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid')) ORDER BY o.created_at DESC", [eventId]);
   return result.rows.map(orderView);
 }
 
@@ -328,7 +330,7 @@ export async function checkIn(owner: string, input: { code: string; eventId: str
         if (!teamGrant.rows[0]) fail(403, "You are not assigned to this event and gate.");
       }
     }
-    const result = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL AND o.data->'marzpay'->>'state'='paid' AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.data->'tickets') t WHERE t->>'code'=$2) FOR UPDATE OF o", [input.eventId, input.code.trim()]);
+    const result = await client.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid' AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.data->'tickets') t WHERE t->>'code'=$2) FOR UPDATE OF o", [input.eventId, input.code.trim()]);
     const row = result.rows[0];
     if (!row) fail(404, "Ticket not found for this event.");
     const order = orderView(row);

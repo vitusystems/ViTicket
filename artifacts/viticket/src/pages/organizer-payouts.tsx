@@ -8,14 +8,14 @@ export default function OrganizerPayouts() {
   const summary = useGetOrganizerPayouts();
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer finance" title="Settlements & payouts" sub="Viticket keeps 6% of each verified ticket sale. Your remaining 94% is the organizer share intended for automatic MarzPay transfer." />
+      <PageHeader eyebrow="Organizer finance" title="Settlements & payouts" sub="ViTicket retains 6% of each verified ticket sale. The remaining 94% is the organizer share; automatic transfers are not connected yet." />
       {summary.isError ? <div className="mt-8"><ErrorState onRetry={() => summary.refetch()} /></div> : (
         <>
           <div className="grid sm:grid-cols-2 gap-4 mt-8">
             <section className="vt-surface p-6">
               <div className="vt-label">Gross ticket sales</div>
               <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.paidSales ?? 0)}</div>
-              <div className="text-sm text-[#7E9A88] mt-2">Buyer payments verified through MarzPay.</div>
+              <div className="text-sm text-[#7E9A88] mt-2">Buyer payments verified through Nylon Pay.</div>
             </section>
             <section className="vt-surface p-6 bg-[#1E3A24] border-[#2a4d33]">
               <div className="vt-label">Organizer share not transferred</div>
@@ -25,8 +25,8 @@ export default function OrganizerPayouts() {
           </div>
 
           <section className="vt-surface p-5 md:p-6 mt-5" role="status" data-testid="payout-readiness">
-            <div className="flex items-center gap-2 font-bold"><WalletCards className="w-4 h-4 text-[#22C35D]" />Automatic MarzPay transfers</div>
-            <p className="text-sm text-[#7E9A88] mt-2">{summary.data?.message ?? 'Checking MarzPay payout readiness…'}</p>
+            <div className="flex items-center gap-2 font-bold"><WalletCards className="w-4 h-4 text-[#22C35D]" />Automatic organizer payouts</div>
+            <p className="text-sm text-[#7E9A88] mt-2">{summary.data?.message ?? 'Organizer payouts are not connected yet.'}</p>
           </section>
 
           <section className="mt-10">

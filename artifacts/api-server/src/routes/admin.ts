@@ -66,8 +66,8 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
        JOIN viticket_accounts a ON a.id=o.owner
        JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
        WHERE o.status IN ('confirmed','refund_requested')
-         AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
-         AND o.data->'marzpay'->>'state'='paid'`,
+         AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
+         AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'`,
     ),
   ]);
   res.json(GetAdminOverviewResponse.parse({ ...counts.rows[0], ...sales.rows[0] }));
@@ -104,8 +104,8 @@ router.get("/admin/users", async (req, res): Promise<void> => {
          JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
          WHERE o.owner=a.id
            AND o.status IN ('confirmed','refund_requested')
-           AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
-           AND o.data->'marzpay'->>'state'='paid'
+           AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
+           AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'
        ) paid ON true
        WHERE a.id=ANY($1::text[])`,
       [ids],
@@ -193,8 +193,9 @@ router.post("/admin/users/:userId/activation-fee", async (req, res): Promise<voi
       fail(409, "Only an unpaid organizer activation fee with no active payment can be reduced.");
     }
     const previousAmount = Number(application.feeAmount);
-    if (!Number.isInteger(amount) || amount < 0 || amount >= previousAmount || amount > 50000) {
-      fail(400, "Enter a whole UGX amount lower than the current activation fee.");
+    if (!Number.isInteger(amount) || amount < 0 || amount >= previousAmount || amount > 50000 ||
+      (amount > 0 && amount < 500)) {
+      fail(400, "Enter UGX 0 to waive the fee, or a whole amount from UGX 500 up to the current fee.");
     }
     const feeStatus = amount === 0 ? "waived" : "pending";
     const status = amount === 0 ? "pending_review" : "pending_payment";
@@ -236,8 +237,8 @@ router.get("/admin/performance", async (req, res): Promise<void> => {
   const { days } = GetAdminPerformanceQueryParams.parse(req.query);
   const paidOrderFilter = `
     o.status IN ('confirmed','refund_requested')
-    AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
-    AND o.data->'marzpay'->>'state'='paid'
+    AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
+    AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'
     AND o.created_at >= NOW() - ($1::integer * INTERVAL '1 day')`;
   const [daily, events, categories] = await Promise.all([
     pool.query(

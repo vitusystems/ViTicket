@@ -4,7 +4,7 @@ import { GetOrganizerPayoutsResponse, RequestOrganizerPayoutBody } from "@worksp
 import { fail } from "../lib/ticketing";
 
 const router = Router();
-const unavailableMessage = "Automatic transfers are paused until MarzPay confirms live disbursement access. The organizer share is still calculated below.";
+const unavailableMessage = "Automatic organizer payouts are not connected yet. The organizer share is still calculated below.";
 
 router.get("/organizer/payouts", async (_req, res): Promise<void> => {
   const [requests, sales, sent] = await Promise.all([
@@ -19,8 +19,8 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
        FROM viticket_orders o
        JOIN viticket_events e ON e.id=o.event_id
        WHERE e.owner=$1 AND o.status='confirmed'
-         AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
-         AND o.data->'marzpay'->>'state'='paid'`,
+         AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
+         AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'`,
       [res.locals.owner],
     ),
     pool.query<{ amount: string }>(
@@ -39,7 +39,7 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
 
 router.post("/organizer/payouts/request", async (req, res): Promise<void> => {
   RequestOrganizerPayoutBody.parse(req.body);
-  // Fail closed: current MarzPay credentials have not passed provider access checks,
+  // Fail closed: payout transfers have not been enabled in ViTicket.
   // Only verified payments are eligible for organizer payouts.
   return fail(503, unavailableMessage);
 });
