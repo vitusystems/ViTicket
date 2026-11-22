@@ -4,8 +4,9 @@ import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import {
-  ArrowUpRight, Eye, EyeOff, FileCheck2, Globe2, LayoutDashboard, LockKeyhole,
-  LogOut, Save, ShieldCheck, Star, UnlockKeyhole, Users, Wallet,
+  Activity, ArrowUpRight, Eye, EyeOff, FileCheck2, Globe2,
+  LayoutDashboard, LockKeyhole, LogOut, Save, ShieldCheck, Star, UnlockKeyhole,
+  Users, Wallet,
 } from 'lucide-react';
 import {
   getGetAdminOverviewQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
@@ -30,9 +31,9 @@ const clearAdminData = (client: QueryClient) => {
 };
 
 function Metric({ label, value, icon: Icon, note }: { label: string; value: string; icon: typeof Users; note?: string }) {
-  return <article className="vt-surface p-5 md:p-6 min-h-[128px] flex flex-col justify-between">
-    <div className="flex items-center justify-between"><span className="vt-label !mb-0">{label}</span><Icon className="w-4 h-4 text-[#22C35D]" /></div>
-    <div><div className="text-2xl md:text-[1.8rem] font-bold tracking-tight tabular-nums">{value}</div>{note && <div className="text-xs text-[#7E9A88] mt-1">{note}</div>}</div>
+  return <article className="min-h-[118px] rounded-xl border border-[#1b2b21] bg-[#101c15] p-4 md:p-5 flex flex-col justify-between" data-testid={`metric-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[.11em] text-[#829889]"><span className="truncate">{label}</span><Icon className="w-4 h-4 shrink-0 text-[#39cc6b]" /></div>
+    <div><div className="text-[23px] md:text-[25px] font-bold tracking-tight tabular-nums">{value}</div>{note && <div className="text-[10px] text-[#73897a] mt-1 truncate">{note}</div>}</div>
   </article>;
 }
 
@@ -43,6 +44,48 @@ function Status({ value }: { value: string }) {
       ? 'border-[#5a3731] bg-[#2b1c19] text-[#e5a79d]'
       : 'border-[#5b5130] bg-[#2a2718] text-[#e4d58d]';
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${tone}`}>{value.replace('_', ' ')}</span>;
+}
+
+const ADMIN_SECTIONS = [
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'applications', label: 'Applications', icon: FileCheck2 },
+  { id: 'events', label: 'Events', icon: Globe2 },
+  { id: 'homepage', label: 'Homepage CMS', icon: Save },
+] as const;
+
+function AdminSidebar({ active, unlocked, pendingCount, onLock, lockPending, onSelect }: {
+  active: string;
+  unlocked: boolean;
+  pendingCount: number;
+  onLock: () => void;
+  lockPending: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return <>
+    <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-[224px] md:shrink-0 md:flex-col border-r border-[#17251d] bg-[#101c15]">
+      <div className="flex h-[62px] items-center gap-3 border-b border-[#17251d] px-5">
+        <div className="grid h-7 w-7 place-items-center rounded-md border border-[#1d5631] bg-[#123b25] text-[#39d675]"><ShieldCheck className="h-4 w-4" /></div>
+        <span className="text-[12px] font-extrabold tracking-[.02em] text-[#40d774]">VITICKET ADMIN</span>
+      </div>
+      <nav aria-label="Admin sections" className="flex-1 space-y-1 overflow-y-auto p-3 pt-4">
+        {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => {
+          const disabled = !unlocked && id !== 'overview';
+          return <a key={id} href={disabled ? undefined : `#${id}`} aria-disabled={disabled} onClick={() => !disabled && onSelect(id)}
+            className={`flex h-10 items-center gap-3 rounded-md px-3 text-[12px] font-medium transition-colors ${active === id ? 'bg-[#123b25] text-[#43d976] shadow-[inset_0_0_0_1px_rgba(34,195,93,.12)]' : 'text-[#91a398] hover:bg-[#14221a] hover:text-[#dce8df]'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            data-testid={`admin-nav-${id}`}>
+            <Icon className="h-4 w-4 shrink-0" /><span className="flex-1">{label}</span>
+            {id === 'applications' && pendingCount > 0 && <span className="rounded-full bg-[#1e3527] px-2 py-0.5 text-[10px] text-[#bbd2c2]">{pendingCount}</span>}
+          </a>;
+        })}
+        <div className="px-3 pb-1 pt-5 text-[9px] font-bold uppercase tracking-[.17em] text-[#5d7567]">Public experience</div>
+        <a href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center gap-3 rounded-md px-3 text-[12px] font-medium text-[#91a398] transition-colors hover:bg-[#14221a] hover:text-[#dce8df]" data-testid="admin-view-site"><Eye className="h-4 w-4" />View site<ArrowUpRight className="ml-auto h-3 w-3" /></a>
+      </nav>
+      <div className="border-t border-[#17251d] p-3">
+        {unlocked && <button type="button" onClick={onLock} disabled={lockPending} className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-[12px] text-[#91a398] transition-colors hover:bg-[#14221a] hover:text-[#dce8df]" data-testid="button-lock-admin"><LockKeyhole className="h-4 w-4" />{lockPending ? 'Locking…' : 'Lock dashboard'}</button>}
+        {!unlocked && <div className="flex h-10 items-center gap-3 rounded-md px-3 text-[12px] text-[#718679]"><LockKeyhole className="h-4 w-4" />Password protected</div>}
+      </div>
+    </aside>
+  </>;
 }
 
 export default function AdminPage() {
@@ -63,6 +106,7 @@ export default function AdminPage() {
   const review = useReviewAdminOrganizerApplication();
   const [password, setPassword] = useState('');
   const [actionError, setActionError] = useState('');
+  const [activeSection, setActiveSection] = useState('overview');
   const form = useForm<SiteContent>({ defaultValues: { title: '', subtitle: '', announcement: '', about: '' } });
   useEffect(() => {
     if (content.data && !form.formState.isDirty) {
@@ -111,66 +155,109 @@ export default function AdminPage() {
     } catch (error) { setActionError(errMsg(error)); }
   };
 
-  return <div className="min-h-[85dvh]">
-    <div className="border-b border-[#1a2b21] bg-[#0d1912]">
-      <div className="mx-auto max-w-7xl px-4 md:px-8 py-7 md:py-10 flex flex-col md:flex-row md:items-end gap-5 justify-between">
-        <div><div className="vt-eyebrow flex items-center gap-2"><LayoutDashboard className="w-3.5 h-3.5" /> Viticket / Control room</div><h1 className="mt-3 text-3xl md:text-4xl font-extrabold tracking-[-.04em]">Platform overview</h1><p className="mt-2 text-sm text-[#7E9A88]">A clear view of the marketplace, organizers and public experience.</p></div>
-        <div className="flex flex-wrap gap-2"><a href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noopener noreferrer" className="vt-btn vt-ghost"><Globe2 className="w-4 h-4" />View site <ArrowUpRight className="w-3.5 h-3.5" /></a>{unlocked && <button className="vt-btn vt-ghost" onClick={handleLock} disabled={lock.isPending}><LockKeyhole className="w-4 h-4" />{lock.isPending ? 'Locking…' : 'Lock dashboard'}</button>}</div>
+  const overviewData = overview.data;
+  const activity = [
+    { label: 'Paid tickets', value: overviewData?.paidTicketCount ?? 0, color: '#21c1c2' },
+    { label: 'Published events', value: overviewData?.publishedEventCount ?? 0, color: '#26c16b' },
+    { label: 'Organizers', value: overviewData?.organizerCount ?? 0, color: '#8581ef' },
+    { label: 'Applications to review', value: overviewData?.pendingApplicationCount ?? 0, color: '#dfb941' },
+  ];
+  const maxActivity = Math.max(1, ...activity.map((item) => item.value));
+  const pendingCount = overviewData?.pendingApplicationCount ?? applications.data?.filter((app) => app.status === 'pending_review').length ?? 0;
+
+  return <div className="min-h-[100dvh] bg-[#09130e] md:flex">
+    <AdminSidebar active={activeSection} unlocked={unlocked} pendingCount={pendingCount} onLock={() => void handleLock()} lockPending={lock.isPending} onSelect={setActiveSection} />
+    <main className="min-w-0 flex-1">
+      <div className="border-b border-[#17251d] bg-[#0b1710] px-4 py-3 md:hidden">
+        <div className="flex items-center gap-2 text-[12px] font-extrabold tracking-[.03em] text-[#40d774]"><ShieldCheck className="h-4 w-4" />VITICKET ADMIN</div>
+        <nav aria-label="Admin sections" className="no-scrollbar mt-3 flex gap-1 overflow-x-auto">
+          {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => <a key={id} href={unlocked || id === 'overview' ? `#${id}` : undefined} onClick={() => unlocked && setActiveSection(id)} aria-disabled={!unlocked && id !== 'overview'} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[10px] ${activeSection === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398]'} ${!unlocked && id !== 'overview' ? 'opacity-50' : ''}`}><Icon className="h-3.5 w-3.5" />{label}</a>)}
+        </nav>
       </div>
-    </div>
-    <div className="mx-auto max-w-7xl px-4 md:px-8 py-7 md:py-9">
-      {actionError && <div role="alert" className="mb-5 rounded-lg border border-[#61382f] bg-[#291c18] px-4 py-3 text-sm text-[#f1b4a8]">{actionError}</div>}
-      {!unlocked ? <section className="max-w-xl mx-auto my-10 vt-surface p-6 md:p-8">
-        <div className="w-11 h-11 rounded-xl bg-[#1e3a24] border border-[#2b6840] grid place-items-center text-[#22C35D]"><LockKeyhole className="w-5 h-5" /></div>
-        <div className="vt-eyebrow mt-5">Protected workspace</div><h2 className="text-2xl font-bold mt-2">Unlock the dashboard</h2><p className="mt-2 text-sm text-[#7E9A88]">Enter the admin dashboard password to load platform data and review sensitive applications.</p>
-        <form onSubmit={handleUnlock} className="mt-6 space-y-3"><label className="vt-label" htmlFor="admin-password">Dashboard password</label><input id="admin-password" data-testid="input-admin-password" className="vt-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /><button className="vt-btn vt-primary w-full" disabled={unlock.isPending}><UnlockKeyhole className="w-4 h-4" />{unlock.isPending ? 'Checking access…' : 'Unlock workspace'}</button></form>
-      </section> : <>
-        {overview.isError && <div className="mb-5"><ErrorState message="Overview metrics are unavailable." onRetry={() => void overview.refetch()} /></div>}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-          {overview.isLoading || !overview.data ? Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-32 rounded-xl" />) : <>
-            <Metric label="Events" value={String(overview.data.eventCount)} icon={Globe2} note={`${overview.data.publishedEventCount} published`} />
-            <Metric label="Organizers" value={String(overview.data.organizerCount)} icon={Users} note={`${overview.data.pendingApplicationCount} applications to review`} />
-            <Metric label="Paid tickets" value={new Intl.NumberFormat('en-UG').format(overview.data.paidTicketCount)} icon={FileCheck2} />
-            <Metric label="Ticket sales (gross)" value={money(overview.data.ticketRevenue)} icon={Wallet} note={`${money(overview.data.serviceFees)} Viticket system fees`} />
-          </>}
-        </section>
+      <div className="mx-auto max-w-[1500px] px-4 py-5 md:px-7 md:py-7 xl:px-8">
+        <header id="overview" className="mb-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-4 md:mb-7">
+          <div>
+            <div className="text-[9px] font-bold uppercase tracking-[.2em] text-[#39cc6b]">Platform control</div>
+            <h1 className="mt-1 text-[25px] font-extrabold tracking-[-.035em] md:text-[29px]">Dashboard overview</h1>
+            <p className="mt-1 text-[12px] text-[#7e9787]">A clear view of your marketplace and public experience.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="mr-1 hidden items-center gap-1.5 text-[10px] text-[#789080] sm:flex"><span className="glow-dot !h-1.5 !w-1.5" />Live overview</span>
+            <a href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-[10px] font-semibold text-[#d9e5dc] hover:border-[#386447]" data-testid="button-view-site"><Eye className="h-3.5 w-3.5" />View site<ArrowUpRight className="h-3 w-3" /></a>
+            {unlocked && <button type="button" onClick={() => void handleLock()} disabled={lock.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-[10px] font-semibold text-[#a6b8ac] hover:border-[#386447]" data-testid="button-lock-dashboard-mobile"><LockKeyhole className="h-3.5 w-3.5" />Lock</button>}
+          </div>
+        </header>
 
-        <section id="applications" className="mt-8 md:mt-10 scroll-mt-24">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4"><div><div className="vt-eyebrow">Trust & safety</div><h2 className="text-xl md:text-2xl font-bold mt-1">Organizer applications</h2></div><span className="text-xs text-[#7E9A88]">National ID images are protected and visible only while unlocked.</span></div>
-          {applications.isError ? <ErrorState message="Applications could not be loaded." onRetry={() => void applications.refetch()} /> : applications.isLoading ? <div className="vt-surface p-5 space-y-3">{Array.from({ length: 3 }, (_, i) => <Sk key={i} className="h-16" />)}</div> : applications.data?.length ? <div className="space-y-3">
-            {applications.data.map((app) => <ApplicationReview key={app.id} app={app} onReview={async (status, adminNote) => { await review.mutateAsync({ id: app.id, data: { status, adminNote } }); invalidateAdmin(); }} busy={review.isPending} />)}
-          </div> : <div className="vt-surface px-6 py-10 text-center"><FileCheck2 className="mx-auto w-7 h-7 text-[#52735e]" /><h3 className="mt-3 font-semibold">No applications in the queue</h3><p className="text-sm text-[#7E9A88] mt-1">New organizer submissions will appear here.</p></div>}
-        </section>
-
-        <section id="events" className="mt-9 md:mt-12 scroll-mt-24">
-          <div className="mb-4"><div className="vt-eyebrow">Marketplace</div><h2 className="text-xl md:text-2xl font-bold mt-1">Public events</h2></div>
-          {events.isError ? <ErrorState message="The event list could not be loaded." onRetry={() => void events.refetch()} /> : events.isLoading ? <div className="vt-surface p-5 space-y-3">{Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-14" />)}</div> : events.data?.length ? <div className="vt-surface overflow-hidden">
-            <div className="hidden md:grid grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] gap-4 border-b border-[#1a2b21] px-5 py-3 text-[10px] uppercase tracking-[.15em] text-[#7E9A88]"><span>Event</span><span>Organizer</span><span>Visibility</span><span>Controls</span></div>
-            {events.data.map((event) => <div key={event.id} className="grid md:grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] gap-3 md:gap-4 items-center px-4 md:px-5 py-4 border-b last:border-b-0 border-[#1a2b21]">
-              <div className="min-w-0"><div className="font-semibold truncate">{event.title}</div><div className="text-xs text-[#7E9A88] mt-1">{event.city} · {stamp(event.startsAt)}</div></div><div className="text-xs text-[#9ab1a0] truncate">Owner {event.ownerId}</div><div><Status value={event.visibility} /></div>
-              <div className="flex items-center gap-2"><button type="button" aria-label={event.featured ? 'Remove featured status' : 'Feature event'} title={event.featured ? 'Remove featured status' : 'Feature event'} className={`grid w-9 h-9 place-items-center rounded-md border ${event.featured ? 'border-[#75602d] bg-[#302814] text-[#e4d58d]' : 'border-[#294332] text-[#7E9A88] hover:text-[#e4d58d]'}`} disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: !event.featured, visibility: event.visibility } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}><Star className="w-4 h-4" fill={event.featured ? 'currentColor' : 'none'} /></button>
-                <button type="button" aria-label={event.visibility === 'published' ? 'Hide event' : 'Publish event'} title={event.visibility === 'published' ? 'Hide event' : 'Publish event'} className="grid w-9 h-9 place-items-center rounded-md border border-[#294332] text-[#9ab1a0] hover:text-[#e7efe9]" disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: event.featured, visibility: event.visibility === 'published' ? 'hidden' : 'published' } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}>{event.visibility === 'published' ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>
-            </div>)}
-          </div> : <div className="vt-surface px-6 py-10 text-center text-sm text-[#7E9A88]">No events are available to manage.</div>}
-        </section>
-
-        <section id="homepage" className="mt-9 md:mt-12 scroll-mt-24">
-          <div className="mb-4"><div className="vt-eyebrow">Editorial</div><h2 className="text-xl md:text-2xl font-bold mt-1">Homepage content</h2></div>
-          {content.isError ? <ErrorState message="Homepage content could not be loaded." onRetry={() => void content.refetch()} /> : <form onSubmit={saveContent} className="vt-surface p-5 md:p-7">
-            {content.isLoading ? <div className="space-y-4"><Sk className="h-10" /><Sk className="h-10" /><Sk className="h-24" /></div> : <>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div><label htmlFor="cms-title" className="vt-label">Homepage title</label><input id="cms-title" maxLength={140} className="vt-input" {...form.register('title', { required: true })} /></div>
-                <div><label htmlFor="cms-announcement" className="vt-label">Announcement <span className="normal-case tracking-normal">(optional)</span></label><input id="cms-announcement" maxLength={240} className="vt-input" {...form.register('announcement')} /></div>
-                <div className="md:col-span-2"><label htmlFor="cms-subtitle" className="vt-label">Subtitle</label><textarea id="cms-subtitle" rows={2} maxLength={500} className="vt-input" {...form.register('subtitle', { required: true })} /></div>
-                <div className="md:col-span-2"><label htmlFor="cms-about" className="vt-label">About Viticket</label><textarea id="cms-about" rows={4} maxLength={1200} className="vt-input" {...form.register('about')} /></div>
-              </div>
-              <div className="mt-5 flex items-center justify-between gap-4"><p className="text-xs text-[#7E9A88]">Updates are published to the public homepage.</p><button className="vt-btn vt-primary" disabled={updateContent.isPending || !form.formState.isDirty}><Save className="w-4 h-4" />{updateContent.isPending ? 'Publishing…' : 'Save homepage'}</button></div>
+        {actionError && <div role="alert" className="mb-5 rounded-lg border border-[#61382f] bg-[#291c18] px-4 py-3 text-sm text-[#f1b4a8]" data-testid="status-admin-error">{actionError}</div>}
+        {!unlocked ? <section className="mx-auto my-10 max-w-xl rounded-xl border border-[#1b2b21] bg-[#101c15] p-6 md:p-8" data-testid="panel-admin-unlock">
+          <div className="grid h-11 w-11 place-items-center rounded-xl border border-[#2b6840] bg-[#1e3a24] text-[#22c35d]"><LockKeyhole className="h-5 w-5" /></div>
+          <div className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#39cc6b]">Protected workspace</div><h2 className="mt-2 text-2xl font-bold">Unlock the dashboard</h2><p className="mt-2 text-sm text-[#7e9a88]">Enter the admin dashboard password to load platform data and review sensitive applications.</p>
+          <form onSubmit={handleUnlock} className="mt-6 space-y-3"><label className="vt-label" htmlFor="admin-password">Dashboard password</label><input id="admin-password" data-testid="input-admin-password" className="vt-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /><button className="vt-btn vt-primary w-full" disabled={unlock.isPending} data-testid="button-unlock-admin"><UnlockKeyhole className="w-4 h-4" />{unlock.isPending ? 'Checking access…' : 'Unlock workspace'}</button></form>
+        </section> : <>
+          {overview.isError && <div className="mb-5"><ErrorState message="Overview metrics are unavailable." onRetry={() => void overview.refetch()} /></div>}
+          <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Platform metrics">
+            {overview.isLoading || !overview.data ? Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-[118px] rounded-xl" />) : <>
+              <Metric label="Events" value={String(overview.data.eventCount)} icon={Globe2} note={`${overview.data.publishedEventCount} published`} />
+              <Metric label="Organizers" value={String(overview.data.organizerCount)} icon={Users} note={`${overview.data.pendingApplicationCount} to review`} />
+              <Metric label="Paid tickets" value={new Intl.NumberFormat('en-UG').format(overview.data.paidTicketCount)} icon={FileCheck2} note="Verified purchases" />
+              <Metric label="Ticket sales" value={money(overview.data.ticketRevenue)} icon={Wallet} note={`${money(overview.data.serviceFees)} Viticket system fees`} />
             </>}
-          </form>}
-        </section>
-        <div className="mt-8 flex flex-wrap gap-2"><a href="#applications" className="vt-chip"><FileCheck2 className="w-3.5 h-3.5" />Applications</a><a href="#events" className="vt-chip"><Globe2 className="w-3.5 h-3.5" />Events</a><a href="#homepage" className="vt-chip"><Save className="w-3.5 h-3.5" />Homepage</a><Link href="/" className="vt-chip">Public site</Link></div>
-      </>}
-    </div>
+          </section>
+
+          <section className="mt-5 rounded-xl border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" aria-labelledby="admin-activity-heading" data-testid="panel-platform-activity">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><div className="flex items-center gap-2 text-[13px] font-bold"><Activity className="h-4 w-4 text-[#39cc6b]" /><h2 id="admin-activity-heading">Platform activity</h2></div><p className="mt-0.5 text-[10px] text-[#73897a]">Current totals across your marketplace — not a daily trend</p></div>
+              <span className="rounded-md border border-[#24372b] bg-[#0d1711] px-2.5 py-1.5 text-[10px] text-[#92a697]">Live totals</span>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
+              {activity.map((item) => <div key={item.label} data-testid={`activity-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+                <div className="mb-2 flex items-center justify-between gap-2 text-[10px]"><span className="truncate text-[#849a8b]">{item.label}</span><span className="font-mono text-[#d7e4db]">{new Intl.NumberFormat('en-UG').format(item.value)}</span></div>
+                <div className="h-[6px] overflow-hidden rounded-full bg-[#09130e]"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${(item.value / maxActivity) * 100}%`, background: item.color, boxShadow: `0 0 10px ${item.color}70` }} /></div>
+              </div>)}
+            </div>
+            {activity.every((item) => item.value === 0) && <p className="mt-4 text-xs text-[#73897a]">Platform activity will appear here as tickets, events and organizers are added.</p>}
+            <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#1b2b21] pt-4 sm:grid-cols-4">
+              {activity.map((item) => <div key={item.label} className="rounded-md bg-[#0b1710] px-3 py-2.5"><div className="truncate text-[9px] text-[#779080]">{item.label}</div><div className="mt-1 text-lg font-bold tabular-nums" style={{ color: item.color }}>{new Intl.NumberFormat('en-UG').format(item.value)}</div></div>)}
+            </div>
+          </section>
+
+          <section id="applications" className="mt-6 scroll-mt-5" aria-labelledby="admin-applications-heading">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Trust & safety</div><h2 id="admin-applications-heading" className="mt-1 text-[18px] font-bold">Organizer applications</h2></div><span className="text-[10px] text-[#7e9787]">ID images remain protected while the dashboard is unlocked.</span></div>
+            {applications.isError ? <ErrorState message="Applications could not be loaded." onRetry={() => void applications.refetch()} /> : applications.isLoading ? <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-5 space-y-3">{Array.from({ length: 3 }, (_, i) => <Sk key={i} className="h-16" />)}</div> : applications.data?.length ? <div className="space-y-3">
+              {applications.data.map((app) => <ApplicationReview key={app.id} app={app} onReview={async (status, adminNote) => { await review.mutateAsync({ id: app.id, data: { status, adminNote } }); invalidateAdmin(); }} busy={review.isPending} />)}
+            </div> : <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] px-6 py-9 text-center" data-testid="state-empty-applications"><FileCheck2 className="mx-auto h-7 w-7 text-[#52735e]" /><h3 className="mt-3 text-sm font-semibold">No applications in the queue</h3><p className="mt-1 text-xs text-[#7e9a88]">New organizer submissions will appear here.</p></div>}
+          </section>
+
+          <section id="events" className="mt-6 scroll-mt-5" aria-labelledby="admin-events-heading">
+            <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Marketplace</div><h2 id="admin-events-heading" className="mt-1 text-[18px] font-bold">Public events</h2></div>
+            {events.isError ? <ErrorState message="The event list could not be loaded." onRetry={() => void events.refetch()} /> : events.isLoading ? <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-5 space-y-3">{Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-14" />)}</div> : events.data?.length ? <div className="overflow-hidden rounded-xl border border-[#1b2b21] bg-[#101c15]">
+              <div className="hidden md:grid grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] gap-4 border-b border-[#1b2b21] px-5 py-3 text-[9px] font-bold uppercase tracking-[.14em] text-[#7e9a88]"><span>Event</span><span>Organizer</span><span>Visibility</span><span>Controls</span></div>
+              {events.data.map((event) => <div key={event.id} data-testid={`row-admin-event-${event.id}`} className="grid items-center gap-3 border-b border-[#1b2b21] px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] md:gap-4 md:px-5">
+                <div className="min-w-0"><div className="truncate text-[12px] font-semibold">{event.title}</div><div className="mt-1 text-[10px] text-[#7e9a88]">{event.city} · {stamp(event.startsAt)}</div></div><div className="truncate text-[10px] text-[#9ab1a0]">Owner {event.ownerId}</div><div><Status value={event.visibility} /></div>
+                <div className="flex items-center gap-2"><button type="button" aria-label={event.featured ? 'Remove featured status' : 'Feature event'} title={event.featured ? 'Remove featured status' : 'Feature event'} data-testid={`button-feature-event-${event.id}`} className={`grid h-8 w-8 place-items-center rounded-md border ${event.featured ? 'border-[#75602d] bg-[#302814] text-[#e4d58d]' : 'border-[#294332] text-[#7e9a88] hover:text-[#e4d58d]'}`} disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: !event.featured, visibility: event.visibility } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}><Star className="h-4 w-4" fill={event.featured ? 'currentColor' : 'none'} /></button>
+                  <button type="button" aria-label={event.visibility === 'published' ? 'Hide event' : 'Publish event'} title={event.visibility === 'published' ? 'Hide event' : 'Publish event'} data-testid={`button-toggle-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#294332] text-[#9ab1a0] hover:text-[#e7efe9]" disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: event.featured, visibility: event.visibility === 'published' ? 'hidden' : 'published' } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}>{event.visibility === 'published' ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
+              </div>)}
+            </div> : <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] px-6 py-9 text-center text-xs text-[#7e9a88]">No events are available to manage.</div>}
+          </section>
+
+          <section id="homepage" className="mt-6 scroll-mt-5" aria-labelledby="admin-homepage-heading">
+            <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Site management</div><h2 id="admin-homepage-heading" className="mt-1 text-[18px] font-bold">Homepage content</h2></div>
+            {content.isError ? <ErrorState message="Homepage content could not be loaded." onRetry={() => void content.refetch()} /> : <form onSubmit={saveContent} className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" data-testid="form-homepage-content">
+              {content.isLoading ? <div className="space-y-4"><Sk className="h-10" /><Sk className="h-10" /><Sk className="h-24" /></div> : <>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div><label htmlFor="cms-title" className="vt-label">Homepage title</label><input id="cms-title" data-testid="input-homepage-title" maxLength={140} className="vt-input" {...form.register('title', { required: true })} /></div>
+                  <div><label htmlFor="cms-announcement" className="vt-label">Announcement <span className="normal-case tracking-normal">(optional)</span></label><input id="cms-announcement" data-testid="input-homepage-announcement" maxLength={240} className="vt-input" {...form.register('announcement')} /></div>
+                  <div className="md:col-span-2"><label htmlFor="cms-subtitle" className="vt-label">Subtitle</label><textarea id="cms-subtitle" data-testid="input-homepage-subtitle" rows={2} maxLength={500} className="vt-input" {...form.register('subtitle', { required: true })} /></div>
+                  <div className="md:col-span-2"><label htmlFor="cms-about" className="vt-label">About Viticket</label><textarea id="cms-about" data-testid="input-homepage-about" rows={4} maxLength={1200} className="vt-input" {...form.register('about')} /></div>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b2b21] pt-4"><p className="text-[10px] text-[#7e9a88]">Updates are published to the public homepage.</p><button className="vt-btn vt-primary h-9 text-xs" disabled={updateContent.isPending || !form.formState.isDirty} data-testid="button-save-homepage"><Save className="h-4 w-4" />{updateContent.isPending ? 'Publishing…' : 'Save homepage'}</button></div>
+              </>}
+            </form>}
+          </section>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#17251d] pt-4 text-[10px] text-[#62786a]"><span>ViTicket platform administration</span>{unlocked && <button type="button" onClick={() => void handleLock()} className="inline-flex items-center gap-1.5 hover:text-[#c8d8cd]" data-testid="button-lock-admin-footer"><LockKeyhole className="h-3 w-3" />Lock workspace</button>}</div>
+        </>}
+      </div>
+    </main>
   </div>;
 }
 

@@ -42,9 +42,10 @@ export function Logo() {
 export function Layout({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { nav, signedIn, door, org } = useNav();
+  const adminWorkspace = loc === '/admin';
   return (
     <div className="min-h-[100dvh] flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-[#16241c] bg-[#0B1410]/80 backdrop-blur-xl">
+      {!adminWorkspace && <header className="sticky top-0 z-40 border-b border-[#16241c] bg-[#0B1410]/80 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 md:px-8 h-16 flex items-center gap-6">
           <Logo />
           <nav className="hidden md:flex items-center gap-1 ml-4">
@@ -80,11 +81,11 @@ export function Layout({ children }: { children: ReactNode }) {
             </Link>}
           </div>
         </div>
-      </header>
+      </header>}
 
-      <main className="flex-1 pb-24 md:pb-0">{children}</main>
+      <main className={`flex-1 ${adminWorkspace ? '' : 'pb-24 md:pb-0'}`}>{children}</main>
 
-      <footer className="hidden md:block border-t border-[#16241c] mt-20">
+      {!adminWorkspace && <footer className="hidden md:block border-t border-[#16241c] mt-20">
         <div className="mx-auto max-w-7xl px-8 py-10 flex items-start justify-between gap-8 text-sm text-[#7E9A88]">
           <div className="max-w-sm">
             <Logo />
@@ -110,9 +111,9 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
-      </footer>
+      </footer>}
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[#1a2b21] bg-[#0B1410]/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
+      {!adminWorkspace && <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[#1a2b21] bg-[#0B1410]/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
           {nav.map((n) => {
             const on = active(loc, n.href);
@@ -127,7 +128,7 @@ export function Layout({ children }: { children: ReactNode }) {
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

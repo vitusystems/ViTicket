@@ -1,0 +1,29 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+:root {
+  --background: 152 29% 6%;
+  --foreground: 140 20% 92%;
+  --border: 148 22% 16%;
+  --card: 150 26% 9%;
+  --card-foreground: 140 20% 92%;
+  --primary: 142 70% 45%;
+  --primary-foreground: 152 40% 6%;
+  --muted: 150 22% 12%;
+  --muted-foreground: 142 12% 55%;
+  --radius: 0.5rem;
+  --font-sans: "DM Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background: #0b1410;
+  color: #e7efe9;
+  font-family: "DM Sans", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
