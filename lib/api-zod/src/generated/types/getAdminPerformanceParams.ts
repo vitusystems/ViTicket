@@ -5,8 +5,11 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
-import type { GetAdminPerformanceDays } from './getAdminPerformanceDays';
 
 export type GetAdminPerformanceParams = {
-days?: GetAdminPerformanceDays;
+/**
+ * @minimum 7
+ * @maximum 90
+ */
+days?: number;
 };

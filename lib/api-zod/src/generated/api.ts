@@ -236,17 +236,27 @@ export const ListAdminUsersResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string().email().nullable(),
+  "phone": zod.string().nullable(),
   "role": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "lastActiveAt": zod.coerce.date().nullable(),
+  "paidTickets": zod.number().int(),
+  "paidOrders": zod.number().int(),
+  "organizerStatus": zod.string().nullable(),
+  "organizerFeeStatus": zod.string().nullable()
 })),
   "total": zod.number().int()
 })
 
 
 export const getAdminPerformanceQueryDaysDefault = 30;
+export const getAdminPerformanceQueryDaysMin = 7;
+export const getAdminPerformanceQueryDaysMax = 90;
+
+
 
 export const GetAdminPerformanceQueryParams = zod.object({
-  "days": zod.union([zod.literal(7),zod.literal(30),zod.literal(90)]).default(getAdminPerformanceQueryDaysDefault)
+  "days": zod.coerce.number().int().min(getAdminPerformanceQueryDaysMin).max(getAdminPerformanceQueryDaysMax).default(getAdminPerformanceQueryDaysDefault)
 })
 
 export const GetAdminPerformanceResponse = zod.object({

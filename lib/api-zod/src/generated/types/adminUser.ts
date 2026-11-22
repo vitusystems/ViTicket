@@ -11,6 +11,16 @@ export interface AdminUser {
   name: string;
   /** @nullable */
   email: string | null;
+  /** @nullable */
+  phone: string | null;
   role: string;
   createdAt: Date;
+  /** @nullable */
+  lastActiveAt: Date | null;
+  paidTickets: number;
+  paidOrders: number;
+  /** @nullable */
+  organizerStatus: string | null;
+  /** @nullable */
+  organizerFeeStatus: string | null;
 }

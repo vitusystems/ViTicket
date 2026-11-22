@@ -80,20 +80,51 @@ router.get("/admin/users", async (req, res): Promise<void> => {
   });
   const ids = result.data.map((user) => user.id);
   const accounts = ids.length
-    ? await pool.query<{ id: string; role: string }>(
-      "SELECT id,role FROM viticket_accounts WHERE id=ANY($1::text[])",
+    ? await pool.query<{
+      id: string; role: string; paidTickets: number; paidOrders: number;
+      organizerStatus: string | null; organizerFeeStatus: string | null;
+    }>(
+      `SELECT a.id,a.role,
+        COALESCE(paid.paid_tickets,0)::integer AS "paidTickets",
+        COALESCE(paid.paid_orders,0)::integer AS "paidOrders",
+        app.status AS "organizerStatus",
+        app.fee_status AS "organizerFeeStatus"
+       FROM viticket_accounts a
+       LEFT JOIN viticket_organizer_applications app ON app.owner=a.id
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::integer AS paid_orders,
+           COALESCE(SUM(GREATEST(COALESCE((o.data->>'quantity')::integer,0),0)),0)::integer AS paid_tickets
+         FROM viticket_orders o
+         JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL
+         WHERE o.owner=a.id
+           AND o.status IN ('confirmed','refund_requested')
+           AND NULLIF(o.data->'marzpay'->>'transactionId','') IS NOT NULL
+           AND o.data->'marzpay'->>'state'='paid'
+       ) paid ON true
+       WHERE a.id=ANY($1::text[])`,
       [ids],
     )
-    : { rows: [] as { id: string; role: string }[] };
-  const roleById = new Map(accounts.rows.map((account) => [account.id, account.role]));
+    : { rows: [] as {
+      id: string; role: string; paidTickets: number; paidOrders: number;
+      organizerStatus: string | null; organizerFeeStatus: string | null;
+    }[] };
+  const accountById = new Map(accounts.rows.map((account) => [account.id, account]));
   const users = result.data.map((user) => {
     const primaryEmail = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId);
+    const phone = user.phoneNumbers.find((entry) => entry.id === user.primaryPhoneNumberId) ?? user.phoneNumbers[0];
+    const account = accountById.get(user.id);
     return {
       id: user.id,
       name: user.fullName?.trim() || user.username?.trim() || primaryEmail?.emailAddress?.split("@")[0] || "Unnamed user",
       email: primaryEmail?.emailAddress ?? null,
-      role: roleById.get(user.id) ?? "buyer",
+      phone: phone?.phoneNumber ?? null,
+      role: account?.role ?? "buyer",
       createdAt: new Date(user.createdAt).toISOString(),
+      lastActiveAt: user.lastActiveAt ? new Date(user.lastActiveAt).toISOString() : null,
+      paidTickets: account?.paidTickets ?? 0,
+      paidOrders: account?.paidOrders ?? 0,
+      organizerStatus: account?.organizerStatus ?? null,
+      organizerFeeStatus: account?.organizerFeeStatus ?? null,
     };
   });
   res.json(ListAdminUsersResponse.parse({ users, total: result.totalCount }));

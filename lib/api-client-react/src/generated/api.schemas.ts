@@ -622,8 +622,18 @@ export interface AdminUser {
   name: string;
   /** @nullable */
   email: string | null;
+  /** @nullable */
+  phone: string | null;
   role: string;
   createdAt: string;
+  /** @nullable */
+  lastActiveAt: string | null;
+  paidTickets: number;
+  paidOrders: number;
+  /** @nullable */
+  organizerStatus: string | null;
+  /** @nullable */
+  organizerFeeStatus: string | null;
 }
 
 export interface AdminUserPage {
@@ -797,17 +807,12 @@ offset?: number;
 };
 
 export type GetAdminPerformanceParams = {
-days?: GetAdminPerformanceDays;
+/**
+ * @minimum 7
+ * @maximum 90
+ */
+days?: number;
 };
-
-export type GetAdminPerformanceDays = typeof GetAdminPerformanceDays[keyof typeof GetAdminPerformanceDays];
-
-
-export const GetAdminPerformanceDays = {
-  NUMBER_7: 7,
-  NUMBER_30: 30,
-  NUMBER_90: 90,
-} as const;
 
 export type GetOfflineManifestParams = {
 eventId: string;

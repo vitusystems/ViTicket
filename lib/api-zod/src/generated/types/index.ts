@@ -39,7 +39,6 @@ export * from './eventTeamRole';
 export * from './eventVisibility';
 export * from './gateAssignment';
 export * from './gateInput';
-export * from './getAdminPerformanceDays';
 export * from './getAdminPerformanceParams';
 export * from './getOfflineManifestParams';
 export * from './getOrganizerSummaryParams';
