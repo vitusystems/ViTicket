@@ -85,19 +85,20 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main className={`flex-1 ${adminWorkspace ? '' : 'pb-24 md:pb-0'}`}>{children}</main>
 
-      {!adminWorkspace && <footer className="hidden md:block border-t border-[#16241c] mt-20">
-        <div className="mx-auto max-w-7xl px-8 py-10 flex items-start justify-between gap-8 text-sm text-[#7E9A88]">
+      {!adminWorkspace && <footer className="border-t border-[#16241c] mt-16 md:mt-20 pb-24 md:pb-0">
+        <div className="mx-auto max-w-7xl px-4 md:px-8 py-8 md:py-10 flex flex-col md:flex-row items-start justify-between gap-8 text-sm text-[#7E9A88]">
           <div className="max-w-sm">
             <Logo />
             <p className="mt-3 leading-relaxed">Discover live events and nights out across Uganda.</p>
           </div>
-          <div className="flex gap-12">
+          <div className="grid grid-cols-2 gap-x-10 gap-y-6 md:flex md:gap-12">
             <div className="flex flex-col gap-2">
               <span className="vt-label">Fans</span>
               <Link href="/events" className="hover:text-[#E7EFE9]">Browse events</Link>
               {signedIn && <Link href="/tickets" className="hover:text-[#E7EFE9]">My tickets</Link>}
               <Link href="/saved" className="hover:text-[#E7EFE9]">Saved</Link>
               <Link href="/travel" className="hover:text-[#E7EFE9]">Travel and tours · Coming soon</Link>
+              <Link href="/documentation" className="hover:text-[#E7EFE9]" data-testid="link-documentation-footer">Documentation</Link>
             </div>
             <div className="flex flex-col gap-2">
               <span className="vt-label">Organizers</span>

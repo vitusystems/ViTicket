@@ -54,6 +54,7 @@ export default function Help() {
       <div className="mt-10 flex flex-wrap gap-2">
         <Link href="/events" className="vt-btn vt-primary">Browse events</Link>
         <Link href="/organizer" className="vt-btn vt-ghost">Organizer tools</Link>
+        <Link href="/documentation" className="vt-btn vt-ghost">Full documentation</Link>
       </div>
     </div>
   );

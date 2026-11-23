@@ -20,6 +20,7 @@ import Organizer from '@/pages/organizer';
 import Attendees from '@/pages/attendees';
 import CheckIn from '@/pages/check-in';
 import Help from '@/pages/help';
+import Documentation from '@/pages/documentation';
 import Travel from '@/pages/travel';
 import TravelDetail from '@/pages/travel-detail';
 import AccountPage from '@/pages/account';
@@ -185,6 +186,7 @@ function Router() {
           <Route path="/organizer/finance" component={OrganizerFinancePage} />
           <Route path="/check-in" component={CheckInPage} />
           <Route path="/help" component={Help} />
+          <Route path="/documentation" component={Documentation} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
