@@ -57,7 +57,10 @@ export default defineConfig({
         'attached_assets',
       ),
     },
-    dedupe: ['react', 'react-dom'],
+    // The generated API client is a workspace package with its own
+    // @tanstack/react-query peer resolution. Keep its hooks on the same
+    // context instance as the app's QueryClientProvider in production builds.
+    dedupe: ['react', 'react-dom', '@tanstack/react-query'],
   },
   root: path.resolve(import.meta.dirname),
   build: {
