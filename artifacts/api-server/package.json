@@ -14,6 +14,7 @@
     "test:service-fees": "tsx src/lib/organizer-service-fees.test.ts",
     "test:organizer-fees": "tsx src/lib/organizer-fee-payments.test.ts",
     "test:payouts": "tsx src/lib/organizer-payouts.test.ts",
+    "test:refunds": "tsx src/lib/ticket-refund-payouts.test.ts",
     "test:presence": "tsx src/lib/presence.test.ts",
     "test:nylonpay": "tsx src/lib/nylonpay.test.ts"
   },

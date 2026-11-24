@@ -10,6 +10,7 @@ export const ticketPaymentsTable = pgTable("viticket_ticket_payments", {
   status: text("status").notNull().default("initiating"),
   amount: integer("amount").notNull(),
   currency: text("currency").notNull().default("UGX"),
+  refundPhoneCiphertext: text("refund_phone_ciphertext"),
   message: text("message"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

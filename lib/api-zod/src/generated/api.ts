@@ -994,6 +994,7 @@ export const RevokeGateResponse = zod.void()
 export const GetOrganizerPayoutsResponse = zod.object({
   "paidSales": zod.number().int(),
   "available": zod.number().int(),
+  "heldAmount": zod.number().int().describe('Ticket proceeds reserved for attendance or a buyer return'),
   "currency": zod.string(),
   "requests": zod.array(zod.object({
   "id": zod.string(),
@@ -1671,6 +1672,9 @@ export const ListOrdersResponseItem = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1756,6 +1760,9 @@ export const ReserveTicketsResponse = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1858,6 +1865,9 @@ export const TransferTicketResponse = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1869,6 +1879,64 @@ export const TransferTicketResponse = zod.object({
   "amenities": zod.array(zod.string()),
   "itinerary": zod.array(zod.string())
 }).optional()
+})
+
+
+export const ReleaseTicketFundsToOrganizerParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+
+export const ReleaseTicketFundsToOrganizerResponse = zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "eventId": zod.string(),
+  "eventTitle": zod.string(),
+  "eventDate": zod.string(),
+  "venue": zod.string(),
+  "tier": zod.string(),
+  "seat": zod.string(),
+  "code": zod.string(),
+  "attendeeName": zod.string(),
+  "attendeeEmail": zod.string(),
+  "checkedIn": zod.boolean(),
+  "status": zod.string(),
+  "identityVerified": zod.boolean().optional(),
+  "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})
+
+
+export const SetTicketRefundNumberParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const setTicketRefundNumberBodyPhoneNumberMin = 7;
+export const setTicketRefundNumberBodyPhoneNumberMax = 24;
+
+
+
+export const SetTicketRefundNumberBody = zod.object({
+  "phoneNumber": zod.string().min(setTicketRefundNumberBodyPhoneNumberMin).max(setTicketRefundNumberBodyPhoneNumberMax)
+})
+
+export const SetTicketRefundNumberResponse = zod.object({
+  "message": zod.string()
 })
 
 
@@ -1928,6 +1996,9 @@ export const RequestRefundResponse = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -2001,6 +2072,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "revenue": zod.number().int(),
   "grossSales": zod.number().int(),
   "serviceFees": zod.number().int(),
+  "heldAmount": zod.number().int().describe('Ticket proceeds reserved for attendance or a buyer return'),
   "ticketCount": zod.number().int(),
   "checkedInCount": zod.number().int(),
   "eventCount": zod.number().int(),
@@ -2079,6 +2151,9 @@ export const GetOrganizerSummaryResponse = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -2130,6 +2205,9 @@ export const ListAttendeesResponseItem = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -2177,6 +2255,9 @@ export const CheckInTicketResponse = zod.object({
   "status": zod.string(),
   "identityVerified": zod.boolean().optional(),
   "attendeeUserId": zod.string().nullish(),
+  "settlementStatus": zod.union([zod.literal('awaiting_event'),zod.literal('held'),zod.literal('organizer_eligible'),zod.literal('organizer_processing'),zod.literal('organizer_paid'),zod.literal('refund_due'),zod.literal('refund_processing'),zod.literal('refund_number_required'),zod.literal('refunded'),zod.literal('legacy_settled'),zod.literal(null)]).nullish(),
+  "settlementDeadline": zod.coerce.date().nullish(),
+  "hasRefundPhone": zod.boolean().optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),

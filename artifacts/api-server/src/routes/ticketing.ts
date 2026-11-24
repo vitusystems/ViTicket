@@ -11,6 +11,7 @@ import {
   CreateEventFlyerUploadBody, CreateEventFlyerUploadResponse,
   GetTicketPaymentStatusParams, GetTicketPaymentStatusResponse,
   StartTicketPaymentParams, StartTicketPaymentBody, StartTicketPaymentResponse,
+  SetTicketRefundNumberBody, SetTicketRefundNumberResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { accountContext } from "../middlewares/account";
@@ -22,6 +23,9 @@ import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import { createPrivateUploadUrl } from "../lib/objectStorage";
 import { randomUUID } from "node:crypto";
 import { getTicketPaymentStatus, startTicketPayment } from "../lib/ticket-payments";
+import { releaseUnusedTicketToOrganizer, saveTicketRefundNumber } from "../lib/ticket-settlements";
+import { attemptAutomaticOrganizerPayout } from "../lib/organizer-payouts";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -122,6 +126,19 @@ router.post("/tickets/:id/transfer", async (req, res): Promise<void> => {
   });
   res.json(TransferTicketResponse.parse(order.tickets.find(t => t.id === id)));
 });
+router.post("/tickets/:id/release", async (req, res): Promise<void> => {
+  const { id } = GetEventParams.parse(req.params);
+  await releaseUnusedTicketToOrganizer(res.locals.owner, id);
+  const ticket = (await getOrders(res.locals.owner)).flatMap(order => order.tickets).find(item => item.id === id);
+  if (!ticket) fail(404, "Ticket not found in your account.");
+  void attemptAutomaticOrganizerPayoutForTicket(ticket.eventId);
+  res.json(TransferTicketResponse.parse(ticket));
+});
+router.post("/orders/:id/refund-number", async (req, res): Promise<void> => {
+  const { id } = GetEventParams.parse(req.params);
+  const input = SetTicketRefundNumberBody.parse(req.body);
+  res.json(SetTicketRefundNumberResponse.parse(await saveTicketRefundNumber(res.locals.owner, id, input.phoneNumber)));
+});
 router.post("/orders/:id/refund", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);
   const input = RequestRefundBody.parse(req.body);
@@ -160,10 +177,22 @@ router.get("/organizer/summary", async (req, res): Promise<void> => {
   const confirmed = orders.filter(o => ["confirmed", "refund_requested"].includes(o.status));
   const settledSales = orders.filter(o => o.status === "confirmed");
   const tickets = confirmed.flatMap(o => o.tickets);
-  const paidSales = settledSales.reduce((s, o) => s + o.subtotal - o.discount, 0);
-  const serviceFees = settledSales.reduce((s, o) => s + o.fee, 0);
+  const ledger = await pool.query<{ gross: string; fees: string; revenue: string; held: string }>(
+    `SELECT
+       COALESCE(SUM(amount) FILTER (WHERE status<>'refunded'),0)::text AS gross,
+       COALESCE(SUM(service_fee) FILTER (WHERE status IN ('organizer_eligible','organizer_processing','organizer_paid','legacy_settled')),0)::text AS fees,
+       COALESCE(SUM(organizer_amount) FILTER (WHERE status IN ('organizer_eligible','organizer_processing','organizer_paid','legacy_settled')),0)::text AS revenue,
+       COALESCE(SUM(amount) FILTER (WHERE status IN ('awaiting_event','held','refund_due','refund_processing','refund_number_required')),0)::text AS held
+     FROM viticket_ticket_settlements
+     WHERE organizer_id=$1 AND ($2::text IS NULL OR event_id=$2)`,
+    [owner, eventId || null],
+  );
+  const grossSales = Number(ledger.rows[0]?.gross ?? 0);
+  const serviceFees = Number(ledger.rows[0]?.fees ?? 0);
+  const organizerRevenue = Number(ledger.rows[0]?.revenue ?? 0);
+  const heldAmount = Number(ledger.rows[0]?.held ?? 0);
   res.json(GetOrganizerSummaryResponse.parse({
-    revenue: Math.max(0, paidSales - serviceFees), grossSales: paidSales, serviceFees,
+    revenue: organizerRevenue, grossSales, serviceFees, heldAmount,
     ticketCount: tickets.length, checkedInCount: tickets.filter(t => t.checkedIn).length,
     eventCount: events.filter(e => e.isOwned).length,
     refundCount: orders.filter(o => o.status === "refund_requested").length,
@@ -191,7 +220,19 @@ router.get("/organizer/attendees", async (req, res): Promise<void> => {
 });
 router.post("/check-in", async (req, res): Promise<void> => {
   const input = CheckInTicketBody.parse(req.body);
-  res.json(CheckInTicketResponse.parse(await checkIn(res.locals.owner, input)));
+  const ticket = await checkIn(res.locals.owner, input);
+  void attemptAutomaticOrganizerPayoutForTicket(input.eventId);
+  res.json(CheckInTicketResponse.parse(ticket));
 });
+
+async function attemptAutomaticOrganizerPayoutForTicket(eventId: string) {
+  try {
+    const event = await pool.query<{ owner: string | null }>("SELECT owner FROM viticket_events WHERE id=$1", [eventId]);
+    const organizerId = event.rows[0]?.owner;
+    if (organizerId) await attemptAutomaticOrganizerPayout(organizerId);
+  } catch (error) {
+    logger.warn({ err: error, eventId }, "Ticket settlement needs reconciliation");
+  }
+}
 
 export default router;

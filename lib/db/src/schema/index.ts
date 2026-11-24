@@ -24,4 +24,5 @@ export * from "./operations";
 export * from "./organizer-applications";
 export * from "./event-flyer-uploads";
 export * from "./ticket-payments";
+export * from "./ticket-settlements";
 export * from "./presence";

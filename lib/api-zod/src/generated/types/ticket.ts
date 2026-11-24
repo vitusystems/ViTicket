@@ -5,6 +5,7 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
+import type { TicketSettlementStatus } from './ticketSettlementStatus';
 import type { TravelDetails } from './travelDetails';
 
 export interface Ticket {
@@ -24,5 +25,10 @@ export interface Ticket {
   identityVerified?: boolean;
   /** @nullable */
   attendeeUserId?: string | null;
+  /** @nullable */
+  settlementStatus?: TicketSettlementStatus;
+  /** @nullable */
+  settlementDeadline?: Date | null;
+  hasRefundPhone?: boolean;
   travel?: TravelDetails;
 }

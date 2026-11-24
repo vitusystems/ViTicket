@@ -4,6 +4,8 @@ import { clerkClient } from "@clerk/express";
 import { sendPush } from "./push";
 import { logger } from "./logger";
 import { eventFlyerFile } from "./objectStorage";
+import { fail } from "./errors";
+import { createPaidTicketSettlements } from "./ticket-settlements";
 import type { EventInput, ListOrdersResponse, ListAttendeesResponse, GetOfflineManifestResponse } from "@workspace/api-zod";
 import type { TravelDetails } from "@workspace/api-zod";
 type Order = ReturnType<typeof ListOrdersResponse.parse>[number];
@@ -31,10 +33,7 @@ export function createTicketCode() {
   }
   return `VT${characters.join("")}`;
 }
-export class TicketingError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
-export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
+export { TicketingError, fail } from "./errors";
 export const DEFAULT_SERVICE_FEE_PERCENT = 6;
 export function serviceFeePercentToBasisPoints(percent: number) {
   const scaled = percent * 100;
@@ -101,7 +100,31 @@ function normalizeEventData(data: StoredEventData, serviceFeePercent: number): E
 }
 export async function getOrders(owner: string) {
   const result = await pool.query<OrderRow>("SELECT o.id,o.data,o.status,o.expires_at FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id AND e.owner IS NOT NULL WHERE o.owner=$1 AND (o.status='held' OR (COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid')) ORDER BY o.created_at DESC", [owner]);
-  return result.rows.map(orderView);
+  const orders: Order[] = result.rows.map(orderView);
+  if (!orders.length) return orders;
+  const settlements = await pool.query<{
+    ticket_id: string; status: string; refund_deadline: Date; has_refund_phone: boolean;
+  }>(
+    `SELECT s.ticket_id,s.status,s.refund_deadline,
+       EXISTS (SELECT 1 FROM viticket_ticket_payments p
+               WHERE p.order_id=s.order_id AND p.refund_phone_ciphertext IS NOT NULL) AS has_refund_phone
+     FROM viticket_ticket_settlements s
+     WHERE s.buyer_id=$1 AND s.order_id=ANY($2::text[])`,
+    [owner, orders.map(order => order.id)],
+  );
+  const byTicket = new Map(settlements.rows.map(row => [row.ticket_id, row]));
+  return orders.map(order => ({
+    ...order,
+    tickets: order.tickets.map(ticket => {
+      const settlement = byTicket.get(ticket.id);
+        return {
+        ...ticket,
+        settlementStatus: (settlement?.status ?? null) as Ticket["settlementStatus"],
+        settlementDeadline: settlement?.refund_deadline?.toISOString() ?? null,
+        hasRefundPhone: settlement?.has_refund_phone ?? false,
+        } as Ticket;
+      }),
+  })) as Order[];
 }
 export async function getEvents(owner: string | null) {
   const events = await pool.query<EventRow>(
@@ -342,6 +365,23 @@ export async function complete(
         [payment.transactionId, payment.paymentId],
       );
       if (!saved.rowCount) fail(409, "This payment attempt is no longer active.");
+      const event = await client.query(
+        "SELECT owner FROM viticket_events WHERE id=$1 FOR SHARE",
+        [order.eventId],
+      );
+      const organizerId = event.rows[0]?.owner;
+      if (typeof organizerId === "string") {
+        await createPaidTicketSettlements(client, {
+          orderId: order.id,
+          eventId: order.eventId,
+          eventDate: order.eventDate,
+          organizerId,
+          buyerId: owner,
+          ticketIds: order.tickets.map(ticket => ticket.id),
+          amount: order.total,
+          serviceFee: order.fee,
+        });
+      }
     }
   } : undefined);
   if (issuedNow && updated.status === "confirmed" && updated.tickets.length) {
@@ -445,6 +485,11 @@ export async function checkIn(owner: string, input: { code: string; eventId: str
     ticket.status = "checked_in";
     Object.assign(ticket, { checkedInBy: owner, checkedInGate: input.gate, checkedInAt: new Date().toISOString(), ...(input.scanId ? { offlineScanId: input.scanId } : {}) });
     await client.query("UPDATE viticket_orders SET data=$1 WHERE id=$2", [JSON.stringify(order), order.id]);
+    await client.query(
+      `UPDATE viticket_ticket_settlements SET status='organizer_eligible',updated_at=NOW()
+       WHERE ticket_id=$1 AND status IN ('awaiting_event','held')`,
+      [ticket.id],
+    );
     await client.query("COMMIT");
     return ticket;
   } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }

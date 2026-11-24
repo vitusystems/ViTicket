@@ -12,6 +12,8 @@ export interface OrganizerSummary {
   revenue: number;
   grossSales: number;
   serviceFees: number;
+  /** Ticket proceeds reserved for attendance or a buyer return */
+  heldAmount: number;
   ticketCount: number;
   checkedInCount: number;
   eventCount: number;

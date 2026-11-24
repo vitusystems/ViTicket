@@ -55,6 +55,8 @@ export interface PayoutRequest {
 export interface PayoutSummary {
   paidSales: number;
   available: number;
+  /** Ticket proceeds reserved for attendance or a buyer return */
+  heldAmount: number;
   currency: string;
   requests: PayoutRequest[];
   /** Whether Nylon Pay can currently process automated organizer transfers */
@@ -431,6 +433,18 @@ export interface RefundInput {
   reason: string;
 }
 
+export interface RefundNumberInput {
+  /**
+     * @minLength 7
+     * @maxLength 24
+     */
+  phoneNumber: string;
+}
+
+export interface RefundNumberResult {
+  message: string;
+}
+
 export interface CheckInInput {
   /** @minLength 1 */
   code: string;
@@ -443,6 +457,25 @@ export interface CheckInInput {
   gate: string;
   scanId?: string;
 }
+
+/**
+ * @nullable
+ */
+export type TicketSettlementStatus = typeof TicketSettlementStatus[keyof typeof TicketSettlementStatus] | null;
+
+
+export const TicketSettlementStatus = {
+  awaiting_event: 'awaiting_event',
+  held: 'held',
+  organizer_eligible: 'organizer_eligible',
+  organizer_processing: 'organizer_processing',
+  organizer_paid: 'organizer_paid',
+  refund_due: 'refund_due',
+  refund_processing: 'refund_processing',
+  refund_number_required: 'refund_number_required',
+  refunded: 'refunded',
+  legacy_settled: 'legacy_settled',
+} as const;
 
 export interface Ticket {
   id: string;
@@ -461,6 +494,11 @@ export interface Ticket {
   identityVerified?: boolean;
   /** @nullable */
   attendeeUserId?: string | null;
+  /** @nullable */
+  settlementStatus?: TicketSettlementStatus;
+  /** @nullable */
+  settlementDeadline?: string | null;
+  hasRefundPhone?: boolean;
   travel?: TravelDetails;
 }
 
@@ -505,6 +543,8 @@ export interface OrganizerSummary {
   revenue: number;
   grossSales: number;
   serviceFees: number;
+  /** Ticket proceeds reserved for attendance or a buyer return */
+  heldAmount: number;
   ticketCount: number;
   checkedInCount: number;
   eventCount: number;

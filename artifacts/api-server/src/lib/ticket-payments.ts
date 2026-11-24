@@ -14,6 +14,7 @@ import {
   type MarzPayCollectionResult,
 } from "./marzpay";
 import { attemptAutomaticOrganizerPayout } from "./organizer-payouts";
+import { encryptSecureData } from "./secure-data";
 
 type OrderPaymentRow = {
   id: string;
@@ -243,6 +244,7 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     const reference = randomUUID();
     const paymentId = randomUUID();
     const extendedExpiry = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+    const refundPhoneCiphertext = encryptSecureData({ phone });
     order.data = { ...order.data, fee, serviceFeePercent, total: buyerTotal };
     const stored = {
       ...order.data,
@@ -250,8 +252,8 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
       nylonpay: { state: "initiating", reference, transactionId: "", paymentId },
     };
     await client.query(
-      "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency,message) VALUES($1,$2,$3,'initiating',$4,'UGX',$5)",
-      [paymentId, orderId, reference, buyerTotal, "Waiting to start the mobile-money request."],
+      "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency,refund_phone_ciphertext,message) VALUES($1,$2,$3,'initiating',$4,'UGX',$5,$6)",
+      [paymentId, orderId, reference, buyerTotal, refundPhoneCiphertext, "Waiting to start the mobile-money request."],
     );
     await client.query("UPDATE viticket_orders SET data=$1,expires_at=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(stored), extendedExpiry, orderId, owner]);
     await client.query("COMMIT");

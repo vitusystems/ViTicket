@@ -2,6 +2,8 @@ import { Router } from "express";
 import { SyncOfflineCheckInsBody, SyncOfflineCheckInsResponse } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
 import { checkIn, fail, getOfflineManifest, TicketingError } from "../lib/ticketing";
+import { attemptAutomaticOrganizerPayout } from "../lib/organizer-payouts";
+import { logger } from "../lib/logger";
 
 const router = Router();
 router.get("/offline/manifest", async (req, res): Promise<void> => {
@@ -31,6 +33,15 @@ router.post("/offline/check-ins/sync", async (req, res): Promise<void> => {
         "INSERT INTO viticket_offline_checkins(id,event_id,gate,scanner_id,scan_code,result,scanned_at) VALUES($1,$2,$3,$4,$5,'conflict',$6) ON CONFLICT(id) DO NOTHING",
         [scan.id, input.eventId, input.gate, res.locals.owner, scan.code, scan.scannedAt.toISOString()],
       );
+    }
+  }
+  if (results.some(result => result.ok)) {
+    const event = await pool.query<{ owner: string | null }>("SELECT owner FROM viticket_events WHERE id=$1", [input.eventId]);
+    const organizerId = event.rows[0]?.owner;
+    if (organizerId) {
+      void attemptAutomaticOrganizerPayout(organizerId).catch(error => {
+        logger.warn({ err: error, eventId: input.eventId }, "Offline check-in settlement needs reconciliation");
+      });
     }
   }
   res.json(SyncOfflineCheckInsResponse.parse(results));

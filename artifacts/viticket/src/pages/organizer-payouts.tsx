@@ -11,7 +11,7 @@ export default function OrganizerPayouts() {
       <PageHeader eyebrow="Organizer finance" title="Settlements & payouts" sub="Each verified sale uses the ViTicket service-fee rate shown at checkout. Your remaining share is transferred to your verified mobile-money account once the accrued balance reaches UGX 5,000." />
       {summary.isError ? <div className="mt-8"><ErrorState onRetry={() => summary.refetch()} /></div> : (
         <>
-          <div className="grid sm:grid-cols-2 gap-4 mt-8">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
             <section className="vt-surface p-6">
               <div className="vt-label">Gross ticket sales</div>
               <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.paidSales ?? 0)}</div>
@@ -21,6 +21,11 @@ export default function OrganizerPayouts() {
               <div className="vt-label">Organizer share not transferred</div>
               <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.available ?? 0)}</div>
               <div className="text-sm text-[#cfe0d4] mt-2">After applicable service fees. Balances below UGX 5,000 carry forward.</div>
+            </section>
+            <section className="vt-surface p-6 border-amber-300/20">
+              <div className="vt-label">Held for attendance or return</div>
+              <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.heldAmount ?? 0)}</div>
+              <div className="text-sm text-[#7E9A88] mt-2">Not available for organizer transfer while ticket holders may still attend or receive a return.</div>
             </section>
           </div>
 

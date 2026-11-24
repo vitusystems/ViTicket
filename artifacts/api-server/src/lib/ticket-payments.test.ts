@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, saveEvent } from "./ticketing";
+import { checkIn, reserve, saveEvent } from "./ticketing";
 import { recordTicketPaymentWebhook } from "./ticket-payments";
 import type { NylonPaymentUpdate } from "./nylonpay";
 
@@ -21,8 +21,8 @@ try {
     vipPrice: 1500, capacity: 4, seated: false,
   });
   eventIds.push(event.id);
-  const first = await reserve(buyer, { eventId: event.id, tier: "Regular", quantity: 1 });
-  assert.equal(first.fee, 25);
+  const first = await reserve(buyer, { eventId: event.id, tier: "Regular", quantity: 2 });
+  assert.equal(first.fee, 50);
   assert.equal(first.serviceFeePercent, 2.5);
   await pool.query("UPDATE viticket_accounts SET service_fee_basis_points=0 WHERE id=$1", [organizer]);
   const firstPayment = { id: randomUUID(), reference: randomUUID(), orderId: first.id, amount: first.total };
@@ -68,7 +68,25 @@ try {
      FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id WHERE p.id=$1`,
     [firstPayment.id],
   );
-  assert.deepEqual(paid.rows[0], { status: "paid", ticket_count: 1, fee: 25, service_fee_percent: "2.5" }, "Paid orders retain their original fee rate after a setting changes.");
+  assert.deepEqual(paid.rows[0], { status: "paid", ticket_count: 2, fee: 50, service_fee_percent: "2.5" }, "Paid orders retain their original fee rate after a setting changes.");
+  const issued = await pool.query<{ tickets: { id: string; code: string }[] }>(
+    "SELECT data->'tickets' AS tickets FROM viticket_orders WHERE id=$1",
+    [first.id],
+  );
+  const ticketIds = issued.rows[0].tickets.map(ticket => ticket.id);
+  const initialSettlements = await pool.query<{ amount: number; service_fee: number; organizer_amount: number; status: string }>(
+    "SELECT amount,service_fee,organizer_amount,status FROM viticket_ticket_settlements WHERE order_id=$1 ORDER BY ticket_id",
+    [first.id],
+  );
+  assert.equal(initialSettlements.rows.length, 2);
+  assert.ok(initialSettlements.rows.every(row => row.amount === 1000 && row.service_fee === 25 && row.organizer_amount === 975 && row.status === "awaiting_event"));
+  const checkedIn = await checkIn(organizer, { eventId: event.id, gate: "Main", code: issued.rows[0].tickets[0].code });
+  const mixedSettlements = await pool.query<{ ticket_id: string; status: string }>(
+    "SELECT ticket_id,status FROM viticket_ticket_settlements WHERE order_id=$1",
+    [first.id],
+  );
+  assert.equal(mixedSettlements.rows.find(row => row.ticket_id === checkedIn.id)?.status, "organizer_eligible");
+  assert.equal(mixedSettlements.rows.find(row => row.ticket_id === ticketIds.find(id => id !== checkedIn.id))?.status, "awaiting_event");
 
   const second = await reserve(buyer, { eventId: event.id, tier: "VIP", quantity: 1 });
   assert.equal(second.fee, 0, "A new reservation uses the organizer's newly waived service fee.");
@@ -98,6 +116,8 @@ try {
   assert.deepEqual(rejectedPayment.rows[0].tickets, []);
   process.stdout.write("PASS: signed-provider result handling rejects amount mismatches, issues once on duplicate success, and leaves failed payments without tickets.\n");
 } finally {
+  await pool.query("DELETE FROM viticket_ticket_refund_payouts WHERE settlement_id IN (SELECT id FROM viticket_ticket_settlements WHERE order_id=ANY($1::text[]))", [payments.map(payment => payment.orderId)]);
+  await pool.query("DELETE FROM viticket_ticket_settlements WHERE order_id=ANY($1::text[])", [payments.map(payment => payment.orderId)]);
   await pool.query("DELETE FROM viticket_ticket_payments WHERE order_id=ANY($1::text[])", [payments.map(payment => payment.orderId)]);
   await pool.query("DELETE FROM viticket_orders WHERE owner=$1", [buyer]);
   await pool.query("DELETE FROM viticket_events WHERE id=ANY($1::text[])", [eventIds]);

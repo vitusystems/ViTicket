@@ -10,6 +10,8 @@ import type { PayoutRequest } from './payoutRequest';
 export interface PayoutSummary {
   paidSales: number;
   available: number;
+  /** Ticket proceeds reserved for attendance or a buyer return */
+  heldAmount: number;
   currency: string;
   requests: PayoutRequest[];
   /** Whether Nylon Pay can currently process automated organizer transfers */

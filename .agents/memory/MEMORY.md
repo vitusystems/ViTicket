@@ -1,4 +1,5 @@
 - [Account and inventory boundaries](account-boundaries.md) — organizer enrollment is self-service but ownership-limited; anonymous demo data must not be claimed.
 - [Direct organizer activation](organizer-admin-activation.md) — an admin can assign existing users organizer access without KYC review or the activation fee.
 - [Ticket fees and organizer settlement](ticket-fees-and-settlement.md) — the 6% platform fee comes out of ticket proceeds; organizers receive the remaining 94%.
+- [Unused-ticket proceeds](ticket-no-show-settlement.md) — keep no-show proceeds held until buyer release or a full return to the checkout number after 30 days.
 - [Expo preview API routing](expo-preview-api-routing.md) — use the Expo host for same-origin `/api` requests; retain the app domain for image assets.

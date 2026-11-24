@@ -52,8 +52,17 @@ export async function deleteAccountAndData(owner: string, deleteIdentity: Delete
       "SELECT 1 FROM viticket_payout_requests WHERE organizer_id=$1 AND status='processing' LIMIT 1",
       [owner],
     );
-    if (pendingOrganizerPayment.rowCount || pendingPayout.rowCount) {
-      fail(409, "Wait for organizer activation payments or payouts to finish before deleting this account.");
+    const unsettledTicketFunds = orderIds.length
+      ? await client.query(
+        `SELECT 1 FROM viticket_ticket_settlements
+         WHERE order_id=ANY($1::text[])
+           AND status NOT IN ('organizer_paid','refunded','legacy_settled')
+         LIMIT 1`,
+        [orderIds],
+      )
+      : { rowCount: 0 };
+    if (pendingOrganizerPayment.rowCount || pendingPayout.rowCount || unsettledTicketFunds.rowCount) {
+      fail(409, "Resolve organizer transfers and held ticket proceeds before deleting this account.");
     }
 
     for (const event of events.rows) addObjectPath(objects, event.data.image);
@@ -71,6 +80,12 @@ export async function deleteAccountAndData(owner: string, deleteIdentity: Delete
     }
 
     if (orderIds.length) {
+      await client.query(
+        `DELETE FROM viticket_ticket_refund_payouts
+         WHERE settlement_id IN (SELECT id FROM viticket_ticket_settlements WHERE order_id=ANY($1::text[]))`,
+        [orderIds],
+      );
+      await client.query("DELETE FROM viticket_ticket_settlements WHERE order_id=ANY($1::text[])", [orderIds]);
       await client.query("DELETE FROM viticket_ticket_payments WHERE order_id=ANY($1::text[])", [orderIds]);
       await client.query("DELETE FROM viticket_orders WHERE id=ANY($1::text[])", [orderIds]);
     }

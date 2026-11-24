@@ -80,6 +80,8 @@ import type {
   PushSubscriptionDeleteInput,
   PushSubscriptionInput,
   RefundInput,
+  RefundNumberInput,
+  RefundNumberResult,
   ReservationInput,
   SiteContent,
   SiteContentInput,
@@ -4929,6 +4931,157 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getTransferTicketMutationOptions(options), queryClient);
+    }
+
+export const getReleaseTicketFundsToOrganizerUrl = (id: string,) => {
+
+
+
+
+  return `/api/tickets/${id}/release`
+}
+
+export const releaseTicketFundsToOrganizer = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Ticket> => {
+
+  return customFetch<Ticket>(getReleaseTicketFundsToOrganizerUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReleaseTicketFundsToOrganizerMutationKey = () => ['releaseTicketFundsToOrganizer'] as const;
+
+export const getReleaseTicketFundsToOrganizerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>, TError,ReleaseTicketFundsToOrganizerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>, TError,ReleaseTicketFundsToOrganizerMutationVariables, TContext> => {
+
+const mutationKey = getReleaseTicketFundsToOrganizerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>, ReleaseTicketFundsToOrganizerMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  releaseTicketFundsToOrganizer(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReleaseTicketFundsToOrganizerMutationResult = NonNullable<Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>>
+
+    export type ReleaseTicketFundsToOrganizerMutationError = ErrorType<unknown>
+    export type ReleaseTicketFundsToOrganizerMutationVariables = {id: string}
+
+    export const useReleaseTicketFundsToOrganizer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>, TError,ReleaseTicketFundsToOrganizerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof releaseTicketFundsToOrganizer>>,
+        TError,
+        ReleaseTicketFundsToOrganizerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReleaseTicketFundsToOrganizerMutationOptions(options), queryClient);
+    }
+
+export const getSetTicketRefundNumberUrl = (id: string,) => {
+
+
+
+
+  return `/api/orders/${id}/refund-number`
+}
+
+export const setTicketRefundNumber = async (id: string,
+    refundNumberInput: RefundNumberInput, options?: Parameters<typeof customFetch>[1]): Promise<RefundNumberResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RefundNumberResult>(getSetTicketRefundNumberUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(refundNumberInput)
+  }
+);}
+
+
+
+
+
+export const getSetTicketRefundNumberMutationKey = () => ['setTicketRefundNumber'] as const;
+
+export const getSetTicketRefundNumberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTicketRefundNumber>>, TError,SetTicketRefundNumberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTicketRefundNumber>>, TError,SetTicketRefundNumberMutationVariables, TContext> => {
+
+const mutationKey = getSetTicketRefundNumberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTicketRefundNumber>>, SetTicketRefundNumberMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setTicketRefundNumber(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTicketRefundNumberMutationResult = NonNullable<Awaited<ReturnType<typeof setTicketRefundNumber>>>
+    export type SetTicketRefundNumberMutationBody = BodyType<RefundNumberInput>
+    export type SetTicketRefundNumberMutationError = ErrorType<unknown>
+    export type SetTicketRefundNumberMutationVariables = {id: string;data: BodyType<RefundNumberInput>}
+
+    export const useSetTicketRefundNumber = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTicketRefundNumber>>, TError,SetTicketRefundNumberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setTicketRefundNumber>>,
+        TError,
+        SetTicketRefundNumberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTicketRefundNumberMutationOptions(options), queryClient);
     }
 
 export const getRequestRefundUrl = (id: string,) => {

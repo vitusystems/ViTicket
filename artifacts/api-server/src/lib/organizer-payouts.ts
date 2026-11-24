@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { decryptKyc } from "./kyc";
 import { fail } from "./ticketing";
+import { logger } from "./logger";
 import {
   nylonPayClient,
   paymentConfig,
@@ -21,10 +22,28 @@ function normalizeUgPhone(value: string) {
 }
 
 async function markPayoutFailed(reference: string) {
-  await pool.query(
-    "UPDATE viticket_payout_requests SET status='failed' WHERE reference=$1 AND status='processing'",
-    [reference],
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "UPDATE viticket_payout_requests SET status='failed' WHERE reference=$1 AND status='processing' RETURNING id",
+      [reference],
+    );
+    if (found.rows[0]) {
+      await client.query(
+        `UPDATE viticket_ticket_settlements
+         SET status='organizer_eligible',payout_request_id=NULL,payout_retry_at=NOW()+INTERVAL '6 hours',updated_at=NOW()
+         WHERE payout_request_id=$1 AND status='organizer_processing'`,
+        [(found.rows[0] as { id: string }).id],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function startProviderPayout({
@@ -54,31 +73,39 @@ async function startProviderPayout({
   payment.on("success", ({ transaction }) => {
     if (transaction) {
       void recordOrganizerPayoutUpdate(updateFromNylonTransaction(transaction, "success"))
-        .catch(() => console.error("Nylon Pay payout success needs reconciliation."));
+        .catch(err => logger.error({ err, reference }, "Organizer payout success needs reconciliation"));
     }
   });
   payment.on("failed", ({ transaction }) => {
     if (transaction) {
       void recordOrganizerPayoutUpdate(updateFromNylonTransaction(transaction, "failed"))
-        .catch(() => console.error("Nylon Pay payout failure needs reconciliation."));
+        .catch(err => logger.error({ err, reference }, "Organizer payout failure needs reconciliation"));
     }
   });
   payment.on("cancelled", ({ transaction }) => {
     if (transaction) {
       void recordOrganizerPayoutUpdate(updateFromNylonTransaction(transaction, "cancelled"))
-        .catch(() => console.error("Nylon Pay payout cancellation needs reconciliation."));
+        .catch(err => logger.error({ err, reference }, "Organizer payout cancellation needs reconciliation"));
     }
   });
   payment.on("error", ({ reason }) => {
     if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
       void markPayoutFailed(reference)
-        .catch(() => console.error("Nylon Pay payout failure needs reconciliation."));
+        .catch(err => logger.error({ err, reference }, "Organizer payout failure needs reconciliation"));
     }
   });
 }
 
 export async function attemptAutomaticOrganizerPayout(organizerId: string): Promise<boolean> {
   try {
+    const eligibleBalance = await pool.query<{ amount: string }>(
+      `SELECT COALESCE(SUM(organizer_amount),0)::text AS amount
+       FROM viticket_ticket_settlements
+       WHERE organizer_id=$1 AND status='organizer_eligible'
+         AND (payout_retry_at IS NULL OR payout_retry_at<=NOW())`,
+      [organizerId],
+    );
+    if (Number(eligibleBalance.rows[0]?.amount ?? 0) < MINIMUM_PAYOUT_UGX) return false;
     const readiness = await paymentConfig();
     if (!readiness.configured) return false;
     const applicationResult = await pool.query<{
@@ -97,6 +124,12 @@ export async function attemptAutomaticOrganizerPayout(organizerId: string): Prom
     const phone = normalizeUgPhone(kyc.phonePrimary);
     const phoneResult = await nylonPayClient().verifyPhone({ phoneNumber: phone, purpose: "payout" });
     if (!phoneResult.isOk || !phoneResult.value.verified || !phoneResult.value.customerName.trim()) {
+      await pool.query(
+        `UPDATE viticket_ticket_settlements
+         SET payout_retry_at=NOW()+INTERVAL '6 hours',updated_at=NOW()
+         WHERE organizer_id=$1 AND status='organizer_eligible'`,
+        [organizerId],
+      );
       return false;
     }
     const customerName = phoneResult.value.customerName.trim();
@@ -106,27 +139,25 @@ export async function attemptAutomaticOrganizerPayout(organizerId: string): Prom
     try {
       await client.query("BEGIN");
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`viticket-organizer-payout:${organizerId}`]);
-      const sales = await client.query<{ gross: string; fees: string }>(
-        `SELECT
-           COALESCE(SUM(GREATEST((o.data->>'subtotal')::integer-COALESCE((o.data->>'discount')::integer,0),0)),0)::text AS gross,
-           COALESCE(SUM(COALESCE((o.data->>'fee')::integer,0)),0)::text AS fees
-         FROM viticket_orders o
-         JOIN viticket_events e ON e.id=o.event_id
-         WHERE e.owner=$1 AND o.status='confirmed'
-           AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
-           AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'`,
+      const eligible = await client.query<{ id: string; organizer_amount: number }>(
+        `SELECT id,organizer_amount
+         FROM viticket_ticket_settlements
+         WHERE organizer_id=$1 AND status='organizer_eligible'
+           AND (payout_retry_at IS NULL OR payout_retry_at<=NOW())
+         ORDER BY created_at ASC,ticket_id ASC
+         LIMIT 10000
+         FOR UPDATE SKIP LOCKED`,
         [organizerId],
       );
-      const reserved = await client.query<{ amount: string }>(
-        `SELECT COALESCE(SUM(amount),0)::text AS amount
-         FROM viticket_payout_requests WHERE organizer_id=$1 AND status IN ('processing','paid')`,
-        [organizerId],
-      );
-      const gross = Number(sales.rows[0]?.gross ?? 0);
-      const fees = Number(sales.rows[0]?.fees ?? 0);
-      const alreadyReserved = Number(reserved.rows[0]?.amount ?? 0);
-      const available = Math.max(0, gross - fees - alreadyReserved);
-      const amount = Math.min(available, 2_147_483_647);
+      const selected: string[] = [];
+      let amount = 0;
+      for (const share of eligible.rows) {
+        const value = Number(share.organizer_amount);
+        if (!Number.isSafeInteger(value) || value < 0) continue;
+        if (amount + value > 2_147_483_647) continue;
+        amount += value;
+        selected.push(share.id);
+      }
       if (!Number.isSafeInteger(amount) || amount < MINIMUM_PAYOUT_UGX) {
         await client.query("COMMIT");
         return false;
@@ -138,6 +169,12 @@ export async function attemptAutomaticOrganizerPayout(organizerId: string): Prom
          (id,organizer_id,amount,currency,phone,reference,status)
          VALUES($1,$2,$3,'UGX',$4,$5,'processing')`,
         [id, organizerId, amount, phone, reference],
+      );
+      await client.query(
+        `UPDATE viticket_ticket_settlements
+         SET status='organizer_processing',payout_request_id=$1,payout_retry_at=NULL,updated_at=NOW()
+         WHERE id=ANY($2::text[]) AND status='organizer_eligible'`,
+        [id, selected],
       );
       payout = { id, reference, amount, phone };
       await client.query("COMMIT");
@@ -155,20 +192,20 @@ export async function attemptAutomaticOrganizerPayout(organizerId: string): Prom
     } catch {
       // Preserve the processing reservation after an ambiguous provider error.
       // A signed callback or status reconciliation must resolve it before retrying.
-      console.error("Nylon Pay organizer payout needs status reconciliation.");
+    logger.warn({ err: "provider request did not confirm", reference: payout.reference }, "Organizer payout needs status reconciliation");
       return false;
     }
   } catch {
     // Keep the organizer's share available in the ledger; never report a transfer
     // as paid when the recipient check or provider request could not be confirmed.
-    console.error("Automatic organizer payout was not started.");
+    logger.warn({ err: "payout was not started" }, "Automatic organizer payout was not started");
     return false;
   }
 }
 
 export async function recordOrganizerPayoutUpdate(update: NylonPaymentUpdate): Promise<boolean> {
-  const found = await pool.query<{ id: string; amount: number; status: string }>(
-    `SELECT id,amount,status FROM viticket_payout_requests WHERE reference=$1`,
+  const found = await pool.query<{ id: string; amount: number; status: string; organizer_id: string }>(
+    `SELECT id,amount,status,organizer_id FROM viticket_payout_requests WHERE reference=$1`,
     [update.reference],
   );
   const request = found.rows[0];
@@ -199,13 +236,46 @@ export async function recordOrganizerPayoutUpdate(update: NylonPaymentUpdate): P
   }
 
   const status = isProcessing ? "processing" : isSuccess ? "paid" : "failed";
-  const result = await pool.query(
-    `UPDATE viticket_payout_requests
-     SET status=$1,provider_id=COALESCE($2,provider_id)
-     WHERE id=$3 AND status='processing'`,
-    [status, update.transactionId || null, request.id],
-  );
-  return Boolean(result.rowCount);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const locked = await client.query(
+      "SELECT id,status FROM viticket_payout_requests WHERE id=$1 FOR UPDATE",
+      [request.id],
+    );
+    if (!locked.rows[0] || terminalStates.has(String((locked.rows[0] as { status: string }).status))) {
+      await client.query("COMMIT");
+      return true;
+    }
+    const result = await client.query(
+      `UPDATE viticket_payout_requests
+       SET status=$1,provider_id=COALESCE($2,provider_id)
+       WHERE id=$3 AND status='processing'`,
+      [status, update.transactionId || null, request.id],
+    );
+    if (isSuccess) {
+      await client.query(
+        `UPDATE viticket_ticket_settlements
+         SET status='organizer_paid',payout_request_id=NULL,payout_retry_at=NULL,updated_at=NOW()
+         WHERE payout_request_id=$1 AND status='organizer_processing'`,
+        [request.id],
+      );
+    } else if (isFailure || isCancelled) {
+      await client.query(
+        `UPDATE viticket_ticket_settlements
+         SET status='organizer_eligible',payout_request_id=NULL,payout_retry_at=NOW()+INTERVAL '6 hours',updated_at=NOW()
+         WHERE payout_request_id=$1 AND status='organizer_processing'`,
+        [request.id],
+      );
+    }
+    await client.query("COMMIT");
+    return Boolean(result.rowCount);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function reconcileOrganizerPayouts(organizerId: string): Promise<void> {
@@ -221,7 +291,7 @@ export async function reconcileOrganizerPayouts(organizerId: string): Promise<vo
     try {
       await recordOrganizerPayoutUpdate(updateFromNylonTransaction(transaction));
     } catch {
-      console.error("Nylon Pay payout status could not be reconciled.");
+      logger.warn({ reference: request.reference }, "Nylon Pay payout status could not be reconciled");
     }
   }
 }

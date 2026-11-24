@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2, Download } from 'lucide-react';
-import { useListOrders, getListOrdersQueryKey, useTransferTicket, useRequestRefund } from '@workspace/api-client-react';
+import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2, Download, WalletCards, Phone } from 'lucide-react';
+import { useListOrders, getListOrdersQueryKey, useTransferTicket, useRequestRefund, useReleaseTicketFundsToOrganizer, useSetTicketRefundNumber } from '@workspace/api-client-react';
 import type { Order, Ticket } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
 import { EventImage } from '@/components/event-card';
@@ -26,6 +26,8 @@ export default function Tickets() {
   const orders = useListOrders({ query: { queryKey: getListOrdersQueryKey(), refetchInterval: 20000 } });
   const [transfer, setTransfer] = useState<Ticket | null>(null);
   const [refund, setRefund] = useState<Order | null>(null);
+  const [release, setRelease] = useState<{ ticket: Ticket; order: Order } | null>(null);
+  const [refundNumber, setRefundNumber] = useState<Order | null>(null);
   const now = useNow();
   const { toast } = useToast();
 
@@ -120,12 +122,21 @@ export default function Tickets() {
                               <QR value={t.code} size={132} />
                               <span className="vt-ticket-code-label">TICKET NO.</span>
                               <strong className="vt-ticket-code" data-testid={`text-code-${t.id}`}>{t.code}</strong>
-                              <span className={`vt-ticket-valid ${t.checkedIn ? 'is-used' : ''}`}><CheckCircle2 className="w-4 h-4" />{t.checkedIn ? (o.travel ? 'Boarded' : 'Used') : 'Valid'}</span>
+                              <span className={`vt-ticket-valid ${t.checkedIn || t.settlementStatus === 'refunded' ? 'is-used' : ''}`}><CheckCircle2 className="w-4 h-4" />{t.settlementStatus === 'refunded' ? 'Refunded' : t.checkedIn ? (o.travel ? 'Boarded' : 'Used') : 'Valid'}</span>
                               {(t.travel || o.travel) && <span className="vt-ticket-travel" data-testid={`label-travel-pass-${t.id}`}>Travel pass</span>}
                             </div>
                             <div className="vt-ticket-actions no-print">
                               {o.status === 'confirmed' && !t.checkedIn && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>}
                               {o.status === 'confirmed' && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => void downloadTicketPdf(t, o).catch(() => toast({ title: 'Could not download ticket', description: 'Please try again.', variant: 'destructive' }))} data-testid={`button-download-ticket-${t.id}`}><Download className="w-4 h-4" />Download ticket</button>}
+                              {o.status === 'confirmed' && t.settlementStatus && (
+                                <TicketSettlementActions
+                                  ticket={t}
+                                  order={o}
+                                  now={now}
+                                  onRelease={() => setRelease({ ticket: t, order: o })}
+                                  onSetNumber={() => setRefundNumber(o)}
+                                />
+                              )}
                             </div>
                           </div>
                         ))}
@@ -160,7 +171,129 @@ export default function Tickets() {
 
       <TransferDialog ticket={transfer} onClose={() => setTransfer(null)} />
       <RefundDialog order={refund} onClose={() => setRefund(null)} />
+      <ReleaseSettlementDialog value={release} onClose={() => setRelease(null)} />
+      <RefundNumberDialog order={refundNumber} onClose={() => setRefundNumber(null)} />
     </div>
+  );
+}
+
+function TicketSettlementActions({ ticket, order, now, onRelease, onSetNumber }: {
+  ticket: Ticket;
+  order: Order;
+  now: number;
+  onRelease: () => void;
+  onSetNumber: () => void;
+}) {
+  const status = ticket.settlementStatus;
+  const deadline = ticket.settlementDeadline ? new Date(ticket.settlementDeadline) : null;
+  const releaseOpensAt = new Date(order.eventDate).getTime() + 24 * 60 * 60_000;
+  const canRelease = (status === 'held' || status === 'awaiting_event') &&
+    now >= releaseOpensAt && !!deadline && now < deadline.getTime();
+  const canAddNumber = status === 'refund_number_required' ||
+    status === 'refund_due' ||
+    (!ticket.hasRefundPhone && ['awaiting_event', 'held'].includes(status ?? ''));
+  const details: Record<string, string> = {
+    awaiting_event: 'Ticket proceeds are held until attendance is recorded. If you do not attend, you can choose after the event or receive an automatic return.',
+    held: `This ticket was not checked in. Release its organizer share by ${deadline?.toLocaleDateString() ?? 'the deadline'} or the full amount paid will be returned.`,
+    organizer_eligible: 'You released this ticket to the organizer. Its share is queued under the usual payout rules.',
+    organizer_processing: 'The organizer transfer is processing. The ticket proceeds remain reserved until it is confirmed.',
+    organizer_paid: 'The organizer share has been transferred.',
+    refund_due: 'The full ticket amount is queued for return to the checkout mobile-money number.',
+    refund_processing: 'The return is processing. The full amount remains reserved until the transfer is confirmed.',
+    refund_number_required: 'Add a mobile-money number so the full ticket amount can be returned.',
+    refunded: 'The full amount paid for this ticket has been returned.',
+    legacy_settled: 'This ticket share was already settled before the 30-day return policy began.',
+  };
+  return (
+    <div className="w-full rounded-lg border border-[#23382b] bg-[#0c1510] p-3 text-left" data-testid={`ticket-settlement-${ticket.id}`}>
+      <div className="flex items-start gap-2">
+        <WalletCards className="mt-0.5 h-4 w-4 shrink-0 text-[#22C35D]" />
+        <p className="text-xs leading-relaxed text-[#B9CCBF]" data-testid={`text-settlement-${ticket.id}`}>
+          {details[status ?? ''] ?? 'Ticket proceeds are being checked.'}
+          {status !== 'refunded' && deadline && ['awaiting_event', 'held'].includes(status ?? '') &&
+            <> Return deadline: {deadline.toLocaleDateString()}.</>}
+        </p>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {canRelease && <button className="vt-btn vt-ghost h-8 text-xs" onClick={onRelease} data-testid={`button-release-ticket-${ticket.id}`}>Release to organizer</button>}
+        {canAddNumber && <button className="vt-btn vt-ghost h-8 text-xs" onClick={onSetNumber} data-testid={`button-refund-number-${ticket.id}`}><Phone className="h-3.5 w-3.5" />{ticket.hasRefundPhone ? 'Update return number' : 'Add return number'}</button>}
+      </div>
+    </div>
+  );
+}
+
+function ReleaseSettlementDialog({ value, onClose }: {
+  value: { ticket: Ticket; order: Order } | null;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const release = useReleaseTicketFundsToOrganizer();
+  return (
+    <Dialog open={!!value} onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="bg-[#111D17] border-[#213528] sm:rounded-xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl">Release ticket proceeds?</DialogTitle>
+          <DialogDescription className="text-[#7E9A88]">
+            This tells ViTicket to send the organizer their share for {value?.order.eventTitle}. This choice cannot be undone. If you do not release it, the full amount paid will be returned 30 days after the event.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end gap-2">
+          <button className="vt-btn vt-ghost" onClick={onClose} data-testid="button-cancel-release">Keep held</button>
+          <button className="vt-btn vt-primary" disabled={!value || release.isPending} onClick={() => {
+            if (!value) return;
+            release.mutate({ id: value.ticket.id }, {
+              onSuccess: () => {
+                void refreshAll(qc);
+                toast({ title: 'Ticket released', description: 'The organizer share is now eligible for settlement.' });
+                onClose();
+              },
+              onError: error => toast({ title: 'Could not release ticket', description: errMsg(error), variant: 'destructive' }),
+            });
+          }} data-testid="button-confirm-release">{release.isPending ? 'Releasing…' : 'Release to organizer'}</button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RefundNumberDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const save = useSetTicketRefundNumber();
+  const [phone, setPhone] = useState('');
+  return (
+    <Dialog open={!!order} onOpenChange={open => { if (!open) { onClose(); setPhone(''); } }}>
+      <DialogContent className="bg-[#111D17] border-[#213528] sm:rounded-xl">
+        <DialogHeader>
+          <DialogTitle className="text-xl">Return mobile-money number</DialogTitle>
+          <DialogDescription className="text-[#7E9A88]">
+            Add the Ugandan mobile-money number that should receive a no-show ticket return for {order?.eventTitle}. It is stored encrypted and checked before payment.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={event => {
+          event.preventDefault();
+          if (!order || phone.trim().length < 7) return;
+          save.mutate({ id: order.id, data: { phoneNumber: phone.trim() } }, {
+            onSuccess: () => {
+              void refreshAll(qc);
+              toast({ title: 'Return number saved', description: 'It will only be used for an eligible ticket return.' });
+              onClose();
+              setPhone('');
+            },
+            onError: error => toast({ title: 'Could not save number', description: errMsg(error), variant: 'destructive' }),
+          });
+        }}>
+          <div>
+            <label className="vt-label" htmlFor="input-refund-phone">Mobile-money number</label>
+            <input id="input-refund-phone" className="vt-input" type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} placeholder="+256 7XX XXX XXX" data-testid="input-refund-phone" />
+          </div>
+          <button className="vt-btn vt-primary w-full" disabled={!order || phone.trim().length < 7 || save.isPending} data-testid="button-save-refund-phone">
+            {save.isPending ? 'Saving…' : 'Save return number'}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -4,41 +4,29 @@ import { GetOrganizerPayoutsResponse, RequestOrganizerPayoutBody } from "@worksp
 import { fail } from "../lib/ticketing";
 import { paymentConfig } from "../lib/nylonpay";
 import { reconcileOrganizerPayouts } from "../lib/organizer-payouts";
+import { organizerSettlementBalances } from "../lib/ticket-settlements";
 
 const router = Router();
 
 router.get("/organizer/payouts", async (_req, res): Promise<void> => {
   await reconcileOrganizerPayouts(res.locals.owner);
-  const [requests, sales, sent] = await Promise.all([
+  const [requests, balances] = await Promise.all([
     pool.query(
     "SELECT id,amount,currency,status,reference,created_at AS \"createdAt\" FROM viticket_payout_requests WHERE organizer_id=$1 ORDER BY created_at DESC LIMIT 50",
     [res.locals.owner],
     ),
-    pool.query<{ gross: string; fees: string }>(
-      `SELECT
-         COALESCE(SUM(GREATEST((o.data->>'subtotal')::integer-COALESCE((o.data->>'discount')::integer,0),0)),0)::text AS gross,
-         COALESCE(SUM(COALESCE((o.data->>'fee')::integer,0)),0)::text AS fees
-       FROM viticket_orders o
-       JOIN viticket_events e ON e.id=o.event_id
-       WHERE e.owner=$1 AND o.status='confirmed'
-         AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL
-         AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid'`,
-      [res.locals.owner],
-    ),
-    pool.query<{ amount: string }>(
-      "SELECT COALESCE(SUM(amount),0)::text AS amount FROM viticket_payout_requests WHERE organizer_id=$1 AND status IN ('processing','paid')",
-      [res.locals.owner],
-    ),
+    organizerSettlementBalances(res.locals.owner),
   ]);
-  const paidSales = Number(sales.rows[0]?.gross ?? 0);
-  const systemFees = Number(sales.rows[0]?.fees ?? 0);
-  const alreadySent = Number(sent.rows[0]?.amount ?? 0);
   const payments = await paymentConfig();
   const message = payments.configured
     ? "Your verified mobile-money account receives automatic transfers after your accrued share reaches UGX 5,000. Smaller balances carry forward."
     : payments.message;
   res.json(GetOrganizerPayoutsResponse.parse({
-    paidSales, available: Math.max(0, paidSales - systemFees - alreadySent), currency: "UGX", requests: requests.rows,
+    paidSales: balances.paidSales,
+    available: balances.available,
+    heldAmount: balances.heldAmount,
+    currency: "UGX",
+    requests: requests.rows,
     enabled: payments.configured, message,
   }));
 });

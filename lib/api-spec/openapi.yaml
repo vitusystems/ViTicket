@@ -658,6 +658,33 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Ticket" }
+  /tickets/{id}/release:
+    post:
+      operationId: releaseTicketFundsToOrganizer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Buyer released the unused ticket's organizer share
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+  /orders/{id}/refund-number:
+    post:
+      operationId: setTicketRefundNumber
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundNumberInput" }
+      responses:
+        "200":
+          description: Refund destination saved securely for this account's booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundNumberResult" }
   /orders/{id}/refund:
     post:
       operationId: requestRefund
@@ -756,10 +783,11 @@ components:
         createdAt: { type: string }
     PayoutSummary:
       type: object
-      required: [paidSales, available, currency, requests, enabled, message]
+      required: [paidSales, available, heldAmount, currency, requests, enabled, message]
       properties:
         paidSales: { type: integer }
         available: { type: integer }
+        heldAmount: { type: integer, description: Ticket proceeds reserved for attendance or a buyer return }
         currency: { type: string }
         requests: { type: array, items: { $ref: "#/components/schemas/PayoutRequest" } }
         enabled: { type: boolean, description: Whether Nylon Pay can currently process automated organizer transfers }
@@ -982,6 +1010,16 @@ components:
       required: [reason]
       properties:
         reason: { type: string, minLength: 5, maxLength: 1000 }
+    RefundNumberInput:
+      type: object
+      required: [phoneNumber]
+      properties:
+        phoneNumber: { type: string, minLength: 7, maxLength: 24 }
+    RefundNumberResult:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
     CheckInInput:
       type: object
       required: [code, eventId, gate]
@@ -1009,6 +1047,9 @@ components:
         status: { type: string }
         identityVerified: { type: boolean }
         attendeeUserId: { type: ["string", "null"] }
+        settlementStatus: { type: ["string", "null"], enum: [awaiting_event, held, organizer_eligible, organizer_processing, organizer_paid, refund_due, refund_processing, refund_number_required, refunded, legacy_settled, null] }
+        settlementDeadline: { type: ["string", "null"], format: date-time }
+        hasRefundPhone: { type: boolean }
         travel: { $ref: "#/components/schemas/TravelDetails" }
     Order:
       type: object
@@ -1036,12 +1077,13 @@ components:
         travel: { $ref: "#/components/schemas/TravelDetails" }
     OrganizerSummary:
       type: object
-      required: [revenue, grossSales, serviceFees, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
+      required: [revenue, grossSales, serviceFees, heldAmount, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
       properties:
         # revenue is the organizer's sale total after the applicable ViTicket service fee.
         revenue: { type: integer }
         grossSales: { type: integer }
         serviceFees: { type: integer }
+        heldAmount: { type: integer, description: Ticket proceeds reserved for attendance or a buyer return }
         ticketCount: { type: integer }
         checkedInCount: { type: integer }
         eventCount: { type: integer }

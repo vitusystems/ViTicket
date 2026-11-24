@@ -125,12 +125,16 @@ export default function Documentation() {
             <p>The buyer pays the listed order total, less any discount shown at checkout. The organizer’s ViTicket service-fee rate is set by an administrator from 0% to 6% and is deducted from the sale, not added on top of the buyer’s total. Checkout shows the exact fee and organizer share for that booking.</p>
           </DocSection>
 
-          <DocSection id="your-tickets" eyebrow="04 · After checkout" title="Find, download, transfer, or request a refund">
+          <DocSection id="your-tickets" eyebrow="04 · After checkout" title="Find, download, transfer, or check ticket returns">
             <p>Open Tickets from the site navigation after signing in. A confirmed order displays the ticket holder, ticket type or seat, unique ticket code, QR code, event details, and check-in status. You can download a PDF for each confirmed ticket or print the ticket page.</p>
             <DocList items={[
               'A held booking appears as a reminder with a countdown; resume checkout before it expires.',
               'A ticket transfer changes the attendee name and requires the recipient to have an account with a verified email. Checked-in tickets cannot be transferred.',
               'A refund button records a request for the organizer. It does not automatically issue money; contact the organizer for the decision and status.',
+              'For a paid ticket not checked in, its proceeds stay held. After the event check-in window closes, you can release that ticket’s organizer share or leave it held for an automatic full return 30 days after the event.',
+              'Automatic no-show returns are sent as mobile-money payouts to the number used at checkout. Older bookings without a saved number require you to add a return number; it is stored encrypted and checked before payment.',
+              'A release or return can show as processing while the mobile-money transfer is being confirmed. If a return fails, the money remains held and the transfer is retried; it is not released to the organizer.',
+              'Ticket shares already transferred to an organizer before this policy began cannot be reversed. Unsettled older tickets are held; add a return number if the original checkout number was not saved.',
             ]} />
             <p>Free tickets can be claimed through checkout without a mobile-money payment. The ticket is still associated with the signed-in account.</p>
           </DocSection>
@@ -173,7 +177,8 @@ export default function Documentation() {
                 <p className="mt-2 text-xs leading-relaxed text-[#7E9A88]">An administrator sets each organizer’s fee rate. A 0% rate waives the ViTicket fee; otherwise the remaining sale proceeds go to the organizer.</p>
               </div>
             </div>
-            <p>Organizer shares are transferred automatically to the organizer’s verified mobile-money account. Accrued shares below UGX 5,000 carry forward; eligible transfers are sent once the balance reaches UGX 5,000. A transfer is only shown as paid after it is confirmed. The organizer Settlements page shows sales totals, the available share, payout readiness, and payout history.</p>
+            <p>Organizer shares from checked-in tickets can be transferred automatically to the organizer’s verified mobile-money account. Proceeds for a ticket that has not been checked in are held through the event’s 24-hour check-in window. The buyer can then release its organizer share; if they do not, the full amount paid for that ticket is returned to their checkout number 30 days after the event. Held amounts are excluded from organizer payouts.</p>
+            <p>Eligible organizer shares below UGX 5,000 carry forward; transfers are sent once the balance reaches UGX 5,000. Returns and organizer transfers are only shown as complete after confirmed provider status. If a return number is missing or a transfer fails, the proceeds remain held until the destination is confirmed and the return succeeds. The organizer Settlements page shows available shares, held proceeds, payout readiness, and payout history.</p>
           </DocSection>
 
           <DocSection id="account-settings" eyebrow="09 · Your account" title="Account, push notifications, and deletion">
@@ -182,7 +187,7 @@ export default function Documentation() {
               <Bell className="mt-0.5 h-5 w-5 shrink-0 text-[#22C35D]" />
               <p className="text-xs leading-relaxed text-[#B9CCBF]">Push notifications require a supported browser, browser permission, and an active subscription. Email and SMS notification delivery are not available. Push settings apply to the browser/device where you enable them.</p>
             </div>
-            <p>Account deletion is permanent and requires typing DELETE to confirm. It removes the account, its tickets, events it owns and tickets for those events, organizer application and payout records, and push subscriptions. Deletion cannot be undone, and it does not automatically issue a refund or payout; resolve pending payments first.</p>
+            <p>Account deletion is permanent and requires typing DELETE to confirm. It removes the account, its tickets, events it owns and tickets for those events, organizer application and payout records, and push subscriptions. Deletion cannot be undone. ViTicket blocks deletion while ticket proceeds or money transfers are still held; resolve those amounts first.</p>
           </DocSection>
 
           <DocSection id="admin" eyebrow="10 · Platform control" title="Administrator dashboard">
@@ -216,7 +221,7 @@ export default function Documentation() {
               'Email and SMS notification delivery are not available; browser push notifications can be enabled on supported devices.',
               'Apple Wallet and Google Wallet passes are not available. Download a ticket PDF or print the ticket page instead.',
               'Venue seating currently uses an A1–H10 grid, with a maximum of 80 seats.',
-              'Refund requests are recorded for the organizer and are not automatically paid.',
+              'Pre-event refund requests are recorded for the organizer and are not automatically paid. The 30-day automatic return applies only to paid tickets that were not checked in.',
               'Offline check-in requires an online-prepared signed list and later server synchronization.',
             ]} />
             <div className="mt-5 flex flex-wrap gap-2">
