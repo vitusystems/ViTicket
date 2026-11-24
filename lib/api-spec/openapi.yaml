@@ -43,6 +43,33 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PresenceHeartbeatResponse" }
+  /analytics/visit:
+    post:
+      operationId: recordSiteVisit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteVisitInput" }
+      responses:
+        "200":
+          description: Anonymous visit recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteVisitResponse" }
+        "400":
+          description: Invalid visit channel or screen
+  /admin/visits:
+    get:
+      operationId: getAdminVisits
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 7, maximum: 90, default: 30 } }
+      responses:
+        "200":
+          description: Website and mobile app visit analytics for the selected date range
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminVisits" }
   /account/delete:
     post:
       operationId: deleteAccount
@@ -1210,6 +1237,58 @@ components:
         guestsOnline: { type: integer, minimum: 0 }
         observedAt: { type: string, format: date-time }
         expiresInSeconds: { type: integer, const: 120 }
+    SiteVisitChannel:
+      type: string
+      enum: [web, mobile]
+    SiteVisitRoute:
+      type: string
+      enum: [home, events, event_detail, travel, travel_detail, help, documentation, sign_in, sign_up, discover, saved, tickets, account, checkout, ticket_detail]
+    SiteVisitInput:
+      type: object
+      required: [visitorId, channel, route]
+      properties:
+        visitorId: { type: string, format: uuid }
+        channel: { $ref: "#/components/schemas/SiteVisitChannel" }
+        route: { $ref: "#/components/schemas/SiteVisitRoute" }
+    SiteVisitResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean, const: true }
+    AdminVisitDay:
+      type: object
+      required: [date, webVisits, mobileVisits, webUniqueVisitors, mobileUniqueVisitors]
+      properties:
+        date: { type: string, format: date }
+        webVisits: { type: integer, minimum: 0 }
+        mobileVisits: { type: integer, minimum: 0 }
+        webUniqueVisitors: { type: integer, minimum: 0 }
+        mobileUniqueVisitors: { type: integer, minimum: 0 }
+    AdminVisitSummary:
+      type: object
+      required: [totalVisits, uniqueVisitors, webVisits, mobileVisits, webUniqueVisitors, mobileUniqueVisitors]
+      properties:
+        totalVisits: { type: integer, minimum: 0 }
+        uniqueVisitors: { type: integer, minimum: 0 }
+        webVisits: { type: integer, minimum: 0 }
+        mobileVisits: { type: integer, minimum: 0 }
+        webUniqueVisitors: { type: integer, minimum: 0 }
+        mobileUniqueVisitors: { type: integer, minimum: 0 }
+    AdminVisitRoute:
+      type: object
+      required: [channel, route, visits]
+      properties:
+        channel: { $ref: "#/components/schemas/SiteVisitChannel" }
+        route: { $ref: "#/components/schemas/SiteVisitRoute" }
+        visits: { type: integer, minimum: 0 }
+    AdminVisits:
+      type: object
+      required: [days, summary, daily, topRoutes]
+      properties:
+        days: { type: integer, minimum: 7, maximum: 90 }
+        summary: { $ref: "#/components/schemas/AdminVisitSummary" }
+        daily: { type: array, items: { $ref: "#/components/schemas/AdminVisitDay" } }
+        topRoutes: { type: array, items: { $ref: "#/components/schemas/AdminVisitRoute" } }
     AdminUser:
       type: object
       required: [id, name, email, phone, role, createdAt, lastActiveAt, paidTickets, paidOrders, organizerStatus, organizerFeeStatus, organizerFeeAmount, hasActiveFeePayment, feeAdjustments, serviceFeePercent, serviceFeeAdjustments]

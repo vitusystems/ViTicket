@@ -195,7 +195,7 @@ export default function Documentation() {
             <DocList items={[
               'Dashboard overview summarizes paid tickets, published events, organizers, and applications awaiting review.',
               'Live users separates active signed-in accounts from anonymous browser sessions. Counts refresh every 15 seconds, and inactive presence expires after 2 minutes.',
-              'Performance provides ticket-sales line, bar, and category-share charts over 7, 30, or 90 days.',
+              'Performance provides ticket-sales line, bar, and category-share charts, plus website and app visit trends, unique visitor counts, and popular pages/screens over 7, 30, or 90 days.',
               'Payments displays recent ticket-sale and organizer activation-fee records, with paid amount and successful, pending, and failed counts, plus status filters.',
               'Users supports search and paginated account details. Admins can directly assign organizer access to an existing user, bypassing identity review and waiving the one-time activation fee; active fee payments must finish first. Admins can also lower or waive application fees and set each organizer’s ticket service fee from 0% to 6%.',
               'Applications lets administrators review identity submissions and approve or decline organizer applications.',
@@ -210,7 +210,7 @@ export default function Documentation() {
               'Tickets, bookings, organizer applications, and event tools are associated with signed-in accounts and their verified access.',
               'Organizers can manage only events they own. Staff permissions are scoped to assigned events and gates.',
               'National ID images are stored privately and only authorized ViTicket administrators can view them for application review.',
-              'Live visitor counts use short-lived session identifiers and account IDs for signed-in users. The counts do not store browsing history or IP addresses.',
+              'Live visitor counts use short-lived session identifiers and account IDs for signed-in users. Historical visit analytics use a random browser or app-install identifier hashed before storage; daily route totals are stored separately and are not linked to visitors or accounts. IP addresses are not stored for visit analytics, and records older than 400 days are removed.',
               'ViTicket will never ask for your mobile-money PIN. Approve payment prompts only on the phone number you entered at checkout.',
             ]} />
           </DocSection>

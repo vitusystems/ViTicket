@@ -9,7 +9,7 @@ import {
   Users, Wallet, Wifi,
 } from 'lucide-react';
 import {
-  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminPresenceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey, getGetDiscoveryQueryKey,
+  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminVisitsQueryKey, getGetAdminPresenceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey, getGetDiscoveryQueryKey,
   getListEventsQueryKey,
   getGetSiteContentQueryKey, getListAdminEventsQueryKey, getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
@@ -23,6 +23,7 @@ import type { AdminEvent, SiteContent } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
 import { EventFormSheet } from '@/components/event-form';
 import { AdminPerformance } from '@/components/admin-performance';
+import { AdminVisitAnalytics } from '@/components/admin-visit-analytics';
 import { AdminPayments } from '@/components/admin-payments';
 import { AdminLiveUsers } from '@/components/admin-live-users';
 import { AdminUsers } from '@/components/admin-users';
@@ -35,6 +36,7 @@ const clearAdminData = (client: QueryClient) => {
   client.removeQueries({ queryKey: getGetAdminPaymentsQueryKey() });
   client.removeQueries({ queryKey: getGetAdminPresenceQueryKey() });
   client.removeQueries({ queryKey: getGetAdminPerformanceQueryKey() });
+  client.removeQueries({ queryKey: getGetAdminVisitsQueryKey() });
   client.removeQueries({ queryKey: getGetAdminSiteContentQueryKey() });
   client.removeQueries({ queryKey: getListAdminEventsQueryKey() });
   client.removeQueries({ queryKey: getListAdminOrganizerApplicationsQueryKey() });
@@ -266,6 +268,10 @@ export default function AdminPage() {
               <h2 id="admin-performance-heading" className="mt-1 text-[18px] font-bold">Ticket sales analytics</h2>
             </div>
             <AdminPerformance />
+            <div className="mt-7 border-t border-[#1b2b21] pt-6">
+              <h3 className="mb-4 text-[16px] font-bold">Website and app visits</h3>
+              <AdminVisitAnalytics />
+            </div>
           </section>
 
           <section id="payments" className="mt-6 scroll-mt-5" aria-labelledby="admin-payments-heading">

@@ -10,6 +10,7 @@ import {
   UpdateAdminEventDetailsBody, UpdateAdminEventDetailsResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, AssignAdminOrganizerParams, AssignAdminOrganizerResponse,
   GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
+  GetAdminVisitsQueryParams, GetAdminVisitsResponse,
   AdjustAdminOrganizerActivationFeeParams, AdjustAdminOrganizerActivationFeeBody, AdjustAdminOrganizerActivationFeeResponse,
   AdjustAdminOrganizerServiceFeeParams, AdjustAdminOrganizerServiceFeeBody, AdjustAdminOrganizerServiceFeeResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
@@ -26,6 +27,7 @@ import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import type { EventData } from "../lib/ticketing";
 import { Readable } from "node:stream";
 import { getLivePresenceCounts, PRESENCE_TTL_SECONDS } from "../lib/presence";
+import { getAdminSiteVisits } from "../lib/site-visits";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -422,6 +424,12 @@ router.get("/admin/performance", async (req, res): Promise<void> => {
     events: events.rows,
     categories: categories.rows,
   }));
+});
+
+router.get("/admin/visits", async (req, res): Promise<void> => {
+  const { days } = GetAdminVisitsQueryParams.parse(req.query);
+  const data = await getAdminSiteVisits(days);
+  res.json(GetAdminVisitsResponse.parse(data));
 });
 
 router.get("/admin/site-content", async (_req, res): Promise<void> => {

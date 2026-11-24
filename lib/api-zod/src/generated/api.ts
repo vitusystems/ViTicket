@@ -140,6 +140,79 @@ export const RecordPresenceHeartbeatResponse = zod.object({
 })
 
 
+export const RecordSiteVisitBody = zod.object({
+  "visitorId": zod.string().uuid(),
+  "channel": zod.enum(['web', 'mobile']),
+  "route": zod.enum(['home', 'events', 'event_detail', 'travel', 'travel_detail', 'help', 'documentation', 'sign_in', 'sign_up', 'discover', 'saved', 'tickets', 'account', 'checkout', 'ticket_detail'])
+})
+
+export const RecordSiteVisitResponse = zod.object({
+  "accepted": zod.literal(true)
+})
+
+
+export const getAdminVisitsQueryDaysDefault = 30;
+export const getAdminVisitsQueryDaysMin = 7;
+export const getAdminVisitsQueryDaysMax = 90;
+
+
+
+export const GetAdminVisitsQueryParams = zod.object({
+  "days": zod.coerce.number().int().min(getAdminVisitsQueryDaysMin).max(getAdminVisitsQueryDaysMax).default(getAdminVisitsQueryDaysDefault)
+})
+
+export const getAdminVisitsResponseDaysMin = 7;
+export const getAdminVisitsResponseDaysMax = 90;
+
+export const getAdminVisitsResponseSummaryTotalVisitsMin = 0;
+
+export const getAdminVisitsResponseSummaryUniqueVisitorsMin = 0;
+
+export const getAdminVisitsResponseSummaryWebVisitsMin = 0;
+
+export const getAdminVisitsResponseSummaryMobileVisitsMin = 0;
+
+export const getAdminVisitsResponseSummaryWebUniqueVisitorsMin = 0;
+
+export const getAdminVisitsResponseSummaryMobileUniqueVisitorsMin = 0;
+
+export const getAdminVisitsResponseDailyItemWebVisitsMin = 0;
+
+export const getAdminVisitsResponseDailyItemMobileVisitsMin = 0;
+
+export const getAdminVisitsResponseDailyItemWebUniqueVisitorsMin = 0;
+
+export const getAdminVisitsResponseDailyItemMobileUniqueVisitorsMin = 0;
+
+export const getAdminVisitsResponseTopRoutesItemVisitsMin = 0;
+
+
+
+export const GetAdminVisitsResponse = zod.object({
+  "days": zod.number().int().min(getAdminVisitsResponseDaysMin).max(getAdminVisitsResponseDaysMax),
+  "summary": zod.object({
+  "totalVisits": zod.number().int().min(getAdminVisitsResponseSummaryTotalVisitsMin),
+  "uniqueVisitors": zod.number().int().min(getAdminVisitsResponseSummaryUniqueVisitorsMin),
+  "webVisits": zod.number().int().min(getAdminVisitsResponseSummaryWebVisitsMin),
+  "mobileVisits": zod.number().int().min(getAdminVisitsResponseSummaryMobileVisitsMin),
+  "webUniqueVisitors": zod.number().int().min(getAdminVisitsResponseSummaryWebUniqueVisitorsMin),
+  "mobileUniqueVisitors": zod.number().int().min(getAdminVisitsResponseSummaryMobileUniqueVisitorsMin)
+}),
+  "daily": zod.array(zod.object({
+  "date": zod.coerce.date(),
+  "webVisits": zod.number().int().min(getAdminVisitsResponseDailyItemWebVisitsMin),
+  "mobileVisits": zod.number().int().min(getAdminVisitsResponseDailyItemMobileVisitsMin),
+  "webUniqueVisitors": zod.number().int().min(getAdminVisitsResponseDailyItemWebUniqueVisitorsMin),
+  "mobileUniqueVisitors": zod.number().int().min(getAdminVisitsResponseDailyItemMobileUniqueVisitorsMin)
+})),
+  "topRoutes": zod.array(zod.object({
+  "channel": zod.enum(['web', 'mobile']),
+  "route": zod.enum(['home', 'events', 'event_detail', 'travel', 'travel_detail', 'help', 'documentation', 'sign_in', 'sign_up', 'discover', 'saved', 'tickets', 'account', 'checkout', 'ticket_detail']),
+  "visits": zod.number().int().min(getAdminVisitsResponseTopRoutesItemVisitsMin)
+}))
+})
+
+
 export const DeleteAccountBody = zod.object({
   "confirmation": zod.enum(['DELETE'])
 })

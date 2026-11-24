@@ -16,6 +16,7 @@
     "test:payouts": "tsx src/lib/organizer-payouts.test.ts",
     "test:refunds": "tsx src/lib/ticket-refund-payouts.test.ts",
     "test:presence": "tsx src/lib/presence.test.ts",
+    "test:site-visits": "tsx src/lib/site-visits.test.ts",
     "test:nylonpay": "tsx src/lib/nylonpay.test.ts"
   },
   "dependencies": {

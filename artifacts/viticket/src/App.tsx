@@ -8,6 +8,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Layout } from '@/components/layout';
 import { PresenceHeartbeat } from '@/components/presence-heartbeat';
+import { useRecordSiteVisit } from '@workspace/api-client-react';
+import { classifyWebVisitPath, getWebVisitorId } from '@/lib/site-visits';
 import { Protected } from '@/lib/auth';
 import NotFound from '@/pages/not-found';
 import Home from '@/pages/home';
@@ -218,6 +220,7 @@ function ClerkProviderWithRoutes() {
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
         <PresenceHeartbeat />
+        <WebVisitTracker />
         <TooltipProvider>
           <Router />
           <Toaster />
@@ -225,6 +228,26 @@ function ClerkProviderWithRoutes() {
       </QueryClientProvider>
     </ClerkProvider>
   );
+}
+
+function WebVisitTracker() {
+  const [location] = useLocation();
+  const recordVisit = useRecordSiteVisit({ mutation: { retry: false } });
+  const mutateRef = useRef(recordVisit.mutate);
+  const lastLocation = useRef<string | null>(null);
+  mutateRef.current = recordVisit.mutate;
+
+  useEffect(() => {
+    if (lastLocation.current === location) return;
+    lastLocation.current = location;
+    const route = classifyWebVisitPath(location);
+    if (!route) return;
+    const visitorId = getWebVisitorId();
+    if (!visitorId) return;
+    mutateRef.current({ data: { visitorId, channel: 'web', route } });
+  }, [location]);
+
+  return null;
 }
 
 function App() {

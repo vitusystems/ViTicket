@@ -752,6 +752,91 @@ export interface AdminPresence {
   expiresInSeconds: 120;
 }
 
+export type SiteVisitChannel = typeof SiteVisitChannel[keyof typeof SiteVisitChannel];
+
+
+export const SiteVisitChannel = {
+  web: 'web',
+  mobile: 'mobile',
+} as const;
+
+export type SiteVisitRoute = typeof SiteVisitRoute[keyof typeof SiteVisitRoute];
+
+
+export const SiteVisitRoute = {
+  home: 'home',
+  events: 'events',
+  event_detail: 'event_detail',
+  travel: 'travel',
+  travel_detail: 'travel_detail',
+  help: 'help',
+  documentation: 'documentation',
+  sign_in: 'sign_in',
+  sign_up: 'sign_up',
+  discover: 'discover',
+  saved: 'saved',
+  tickets: 'tickets',
+  account: 'account',
+  checkout: 'checkout',
+  ticket_detail: 'ticket_detail',
+} as const;
+
+export interface SiteVisitInput {
+  visitorId: string;
+  channel: SiteVisitChannel;
+  route: SiteVisitRoute;
+}
+
+export const SiteVisitResponseValue = {
+  accepted: true,
+} as const;
+export type SiteVisitResponse = typeof SiteVisitResponseValue;
+
+export interface AdminVisitDay {
+  date: string;
+  /** @minimum 0 */
+  webVisits: number;
+  /** @minimum 0 */
+  mobileVisits: number;
+  /** @minimum 0 */
+  webUniqueVisitors: number;
+  /** @minimum 0 */
+  mobileUniqueVisitors: number;
+}
+
+export interface AdminVisitSummary {
+  /** @minimum 0 */
+  totalVisits: number;
+  /** @minimum 0 */
+  uniqueVisitors: number;
+  /** @minimum 0 */
+  webVisits: number;
+  /** @minimum 0 */
+  mobileVisits: number;
+  /** @minimum 0 */
+  webUniqueVisitors: number;
+  /** @minimum 0 */
+  mobileUniqueVisitors: number;
+}
+
+export interface AdminVisitRoute {
+  channel: SiteVisitChannel;
+  route: SiteVisitRoute;
+  /** @minimum 0 */
+  visits: number;
+}
+
+export interface AdminVisits {
+  /**
+     * @minimum 7
+     * @maximum 90
+     */
+  days: number;
+  summary: AdminVisitSummary;
+  daily: AdminVisitDay[];
+  topRoutes: AdminVisitRoute[];
+}
+
 export interface AdminOrganizerActivationFeeAdjustmentLog {
   id: string;
   previousAmount: number;
@@ -1016,6 +1101,14 @@ export const ListTravelKind = {
   Taxi: 'Taxi',
   Tour: 'Tour',
 } as const;
+
+export type GetAdminVisitsParams = {
+/**
+ * @minimum 7
+ * @maximum 90
+ */
+days?: number;
+};
 
 export type ListAdminUsersParams = {
 /**
