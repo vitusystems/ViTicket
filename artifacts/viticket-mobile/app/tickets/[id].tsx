@@ -9,7 +9,7 @@ import type { Ticket } from "@workspace/api-client-react";
 import { AuthRequired } from "@/components/AuthRequired";
 import { AppButton, BodyText, EmptyState, ErrorState, Heading, LoadingState, Notice, Page, Panel } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { formatDate, formatTime, imageUrl } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { shareTicketPdf } from "@/lib/ticket-pdf";
 
 export default function TicketDetailScreen() {
@@ -21,7 +21,6 @@ export default function TicketDetailScreen() {
   const orders = useListOrders({ query: { enabled: Boolean(userId) } });
   const ticketOrder = orders.data?.find((order) => order.tickets?.some((item) => item.id === id));
   const ticket = ticketOrder?.tickets.find((item) => item.id === id);
-  const eventFlyer = imageUrl(ticketOrder?.eventImage);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState("");
 
@@ -49,12 +48,12 @@ export default function TicketDetailScreen() {
       {ticket ? (
         <>
           <Panel style={{ padding: 0, overflow: "hidden", borderColor: "#28573a", backgroundColor: "#0a1f13" }}>
-            {eventFlyer ? <Image source={{ uri: eventFlyer }} resizeMode="cover" style={{ width: "100%", height: 150 }} /> : null}
+            {ticketOrder?.eventImage ? <Image source={{ uri: ticketOrder.eventImage }} resizeMode="cover" style={{ width: "100%", height: 150 }} /> : null}
             <View style={{ padding: 16, gap: 12 }}>
               <BodyText style={{ color: colors.primary, fontFamily: "DMSans_700Bold", fontSize: 12, letterSpacing: 1.4 }}>VITICKET · EVENT</BodyText>
               <BodyText style={{ fontFamily: "DMSans_700Bold", fontSize: 23, lineHeight: 29 }}>{ticket.eventTitle}</BodyText>
               <View style={{ gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 13 }}>
-                <View><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>DATE & TIME</BodyText><BodyText style={{ fontSize: 13 }}>{formatDate(ticket.eventDate)} · {formatTime(ticket.eventDate)}</BodyText></View>
+                <View><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>DATE & TIME</BodyText><BodyText style={{ fontSize: 13 }}>{formatDate(ticket.eventDate)}</BodyText></View>
                 <View><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>{ticket.travel ? "ROUTE" : "VENUE"}</BodyText><BodyText style={{ fontSize: 13 }}>{ticket.travel ? `${ticket.travel.origin} → ${ticket.travel.destination}` : ticket.venue}</BodyText></View>
               </View>
               <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap" }}>
