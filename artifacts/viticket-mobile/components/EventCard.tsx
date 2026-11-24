@@ -18,67 +18,67 @@ export function EventCard({ event }: { event: Event }) {
   const soldOut = event.remaining <= 0;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${event.title}`}
-      testID={`card-event-${event.id}`}
-      onPress={() => router.push({ pathname: "/event/[id]", params: { id: event.id } })}
-      style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.9 : 1 }]}
-    >
-      <View style={styles.imageFrame}>
-        <Image
-          source={imageUrl(event.image) ?? imageUrl("/images/rooftop.webp")}
-          contentFit="cover"
-          transition={180}
-          style={StyleSheet.absoluteFill}
-          accessibilityLabel={event.title}
-        />
-        <LinearGradient
-          colors={[colors.imageGradientStart, colors.imageGradientMid, colors.imageGradientEnd]}
-          locations={[0, 0.42, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.imageTop}>
-          <View style={[styles.datePill, { backgroundColor: colors.imagePill, borderColor: colors.imagePillBorder }]}>
-            <Text style={[styles.month, { color: colors.primary }]}>{formatDate(event.startsAt, { month: "short" }).toUpperCase()}</Text>
-            <Text style={[styles.day, { color: colors.onImage }]}>{formatDate(event.startsAt, { day: "numeric" })}</Text>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${event.title}`}
+        testID={`card-event-${event.id}`}
+        onPress={() => router.push({ pathname: "/event/[id]", params: { id: event.id } })}
+        style={({ pressed }) => [{ opacity: pressed ? 0.9 : 1 }]}
+      >
+        <View style={styles.imageFrame}>
+          <Image
+            source={imageUrl(event.image) ?? imageUrl("/images/rooftop.webp")}
+            contentFit="cover"
+            transition={180}
+            style={StyleSheet.absoluteFill}
+            accessibilityLabel={event.title}
+          />
+          <LinearGradient
+            colors={[colors.imageGradientStart, colors.imageGradientMid, colors.imageGradientEnd]}
+            locations={[0, 0.42, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.imageTop}>
+            <View style={[styles.datePill, { backgroundColor: colors.imagePill, borderColor: colors.imagePillBorder }]}>
+              <Text style={[styles.month, { color: colors.primary }]}>{formatDate(event.startsAt, { month: "short" }).toUpperCase()}</Text>
+              <Text style={[styles.day, { color: colors.onImage }]}>{formatDate(event.startsAt, { day: "numeric" })}</Text>
+            </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={saved.isSaved(event.id) ? "Remove saved event" : "Save event"}
-            testID={`button-save-${event.id}`}
-            onPress={(pressEvent) => {
-              pressEvent.stopPropagation();
-              void saved.toggle(event.id);
-            }}
-            style={{ width: 39, height: 39, alignItems: "center", justifyContent: "center", borderRadius: 6, borderWidth: 1, borderColor: saved.isSaved(event.id) ? colors.primary : colors.imagePillBorder, backgroundColor: saved.isSaved(event.id) ? colors.primary : colors.imagePill }}
-          >
-            <Feather name="heart" size={17} color={saved.isSaved(event.id) ? colors.primaryForeground : colors.onImage} />
-          </Pressable>
-        </View>
-        <View style={styles.imageDetails}>
-          <Text style={[styles.category, { color: colors.onImageAccent }]}>{event.category}{event.seated ? "  ·  SEATED" : ""}</Text>
-          <Text style={[styles.title, { color: colors.onImage }]} numberOfLines={2}>{event.title}</Text>
-          <View style={styles.meta}>
-            <Feather name="map-pin" size={13} color={colors.onImageMuted} />
-            <BodyText numberOfLines={1} style={styles.metaText}>{event.venue}, {event.city}</BodyText>
-            <Text style={[styles.dot, { color: colors.onImageSubtle }]}>·</Text>
-            <BodyText style={styles.metaText}>{formatTime(event.startsAt)}</BodyText>
-          </View>
-          <View style={styles.bottomRow}>
-            <Text style={[styles.price, { color: colors.onImage }]}><Text style={[styles.from, { color: colors.onImageMuted }]}>from </Text>{formatUGX(event.price)}</Text>
-            {soldOut ? <Text style={[styles.soldOut, { color: colors.destructive }]}>Sold out</Text> : low ? <Text style={[styles.lowStock, { color: colors.warning }]}>{event.remaining} left</Text> : null}
+          <View style={styles.imageDetails}>
+            <Text style={[styles.category, { color: colors.onImageAccent }]}>{event.category}{event.seated ? "  ·  SEATED" : ""}</Text>
+            <Text style={[styles.title, { color: colors.onImage }]} numberOfLines={2}>{event.title}</Text>
+            <View style={styles.meta}>
+              <Feather name="map-pin" size={13} color={colors.onImageMuted} />
+              <BodyText numberOfLines={1} style={styles.metaText}>{event.venue}, {event.city}</BodyText>
+              <Text style={[styles.dot, { color: colors.onImageSubtle }]}>·</Text>
+              <BodyText style={styles.metaText}>{formatTime(event.startsAt)}</BodyText>
+            </View>
+            <View style={styles.bottomRow}>
+              <Text style={[styles.price, { color: colors.onImage }]}><Text style={[styles.from, { color: colors.onImageMuted }]}>from </Text>{formatUGX(event.price)}</Text>
+              {soldOut ? <Text style={[styles.soldOut, { color: colors.destructive }]}>Sold out</Text> : low ? <Text style={[styles.lowStock, { color: colors.warning }]}>{event.remaining} left</Text> : null}
+            </View>
           </View>
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={saved.isSaved(event.id) ? "Remove saved event" : "Save event"}
+        testID={`button-save-${event.id}`}
+        onPress={() => void saved.toggle(event.id)}
+        style={[styles.saveButton, { borderColor: saved.isSaved(event.id) ? colors.primary : colors.imagePillBorder, backgroundColor: saved.isSaved(event.id) ? colors.primary : colors.imagePill }]}
+      >
+        <Feather name="heart" size={17} color={saved.isSaved(event.id) ? colors.primaryForeground : colors.onImage} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 7, overflow: "hidden" },
+  card: { borderWidth: 1, borderRadius: 7, overflow: "hidden", position: "relative" },
   imageFrame: { height: 278, position: "relative" },
-  imageTop: { position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  imageTop: { position: "absolute", top: 12, left: 12 },
+  saveButton: { position: "absolute", top: 12, right: 12, width: 39, height: 39, alignItems: "center", justifyContent: "center", borderRadius: 6, borderWidth: 1 },
   datePill: { alignItems: "center", minWidth: 48, paddingVertical: 6, paddingHorizontal: 8, borderWidth: 1, borderRadius: 5 },
   month: { fontFamily: "DMSans_700Bold", fontSize: 10, letterSpacing: 1 },
   day: { fontFamily: "DMSans_700Bold", fontSize: 18, lineHeight: 22 },
