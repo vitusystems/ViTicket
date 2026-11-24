@@ -458,6 +458,55 @@ select.vt-input { appearance:none; background-image: linear-gradient(45deg,trans
 
 @keyframes vt-travel-run { from { transform: translateX(-100%);} to { transform: translateX(300%);} }
 .vt-travel-run { animation: vt-travel-run 2.4s cubic-bezier(.5,0,.5,1) infinite; }
+.vt-ticket {
+  overflow: hidden;
+  border: 1px solid #28573a;
+  background: linear-gradient(110deg, #07130c, #10251a 72%, #07130c);
+  color: #eff7f1;
+}
+.vt-ticket-main { display: grid; grid-template-columns: 150px minmax(0, 1fr) 172px; min-height: 226px; }
+.vt-ticket-art { padding: 12px 0 12px 12px; }
+.vt-ticket-art > div, .vt-ticket-art img { width: 100%; height: 100%; min-height: 200px; object-fit: cover; }
+.vt-ticket-info { display: flex; min-width: 0; flex-direction: column; padding: 15px 18px 12px; }
+.vt-ticket-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; color: #9bb39f; font-size: 10px; letter-spacing: .04em; }
+.vt-ticket-brand span:first-child { color: #26d76c; font-size: 16px; font-weight: 800; }
+.vt-ticket-eyebrow, .vt-ticket-facts span, .vt-ticket-attendee span, .vt-ticket-code-label {
+  display: block; color: #27d66b; font-size: 9px; font-weight: 800; letter-spacing: .1em;
+}
+.vt-ticket-title { margin-top: 2px; font-size: clamp(17px, 2vw, 24px); font-weight: 800; line-height: 1.1; }
+.vt-ticket-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 13px; }
+.vt-ticket-facts strong, .vt-ticket-attendee strong { display: block; overflow: hidden; margin-top: 3px; color: #f0f6f1; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.vt-ticket-attendee { display: flex; flex-wrap: wrap; gap: 15px 22px; margin-top: auto; border-top: 1px solid #294332; padding-top: 10px; }
+.vt-ticket-attendee > div { min-width: 85px; }
+.vt-ticket-instruction { margin-top: 9px; color: #9bb39f; font-size: 10px; }
+.vt-ticket-stub { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 6px; border-left: 1px dashed #65816b; padding: 10px; text-align: center; }
+.vt-ticket-stub-brand { color: #26d76c; font-size: 14px; font-weight: 800; }
+.vt-ticket-stub .rounded-lg { width: 104px !important; height: 104px !important; border-radius: 2px !important; }
+.vt-ticket-code-label { color: #a9bcae; font-size: 8px; }
+.vt-ticket-code { max-width: 100%; color: #eef6f0; font-family: var(--app-font-mono); font-size: 10px; overflow-wrap: anywhere; }
+.vt-ticket-valid { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 5px 14px; border-radius: 999px; background: #15924c; color: white; font-size: 11px; font-weight: 800; }
+.vt-ticket-valid.is-used { background: #34463a; }
+.vt-ticket-travel { color: #d9bc58; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+.vt-ticket-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #1a2b21; padding: 10px 12px; background: #0c1911; }
+@media (max-width: 700px) {
+  .vt-ticket-main { grid-template-columns: 82px minmax(0, 1fr) 105px; min-height: 0; }
+  .vt-ticket-art { padding: 9px 0 9px 9px; }
+  .vt-ticket-art > div, .vt-ticket-art img { min-height: 180px; }
+  .vt-ticket-info { padding: 10px 9px; }
+  .vt-ticket-brand { gap: 6px; margin-bottom: 10px; font-size: 7px; }
+  .vt-ticket-brand span:first-child { font-size: 13px; }
+  .vt-ticket-title { font-size: 15px; }
+  .vt-ticket-facts { grid-template-columns: 1fr; gap: 6px; margin-top: 9px; }
+  .vt-ticket-facts span, .vt-ticket-attendee span { font-size: 8px; }
+  .vt-ticket-facts strong, .vt-ticket-attendee strong { font-size: 10px; }
+  .vt-ticket-attendee { gap: 6px 10px; margin-top: 10px; padding-top: 8px; }
+  .vt-ticket-attendee > div { min-width: 60px; }
+  .vt-ticket-instruction { font-size: 9px; }
+  .vt-ticket-stub { padding: 8px 5px; }
+  .vt-ticket-stub .rounded-lg { width: 84px !important; height: 84px !important; }
+  .vt-ticket-code { font-size: 8px; }
+  .vt-ticket-valid { padding: 4px 9px; font-size: 10px; }
+}
 @media (prefers-reduced-motion: reduce) { .vt-travel-run, .vt-kenburns { animation: none; } }
 .cl-formFieldInput::placeholder { color: #5b7465; opacity: 1; }
 .cl-formButtonPrimary:hover { background: #2bd96a; }

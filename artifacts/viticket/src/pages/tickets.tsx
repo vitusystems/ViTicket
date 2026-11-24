@@ -74,9 +74,9 @@ export default function Tickets() {
                 <h2 className="vt-label mb-3 no-print">Upcoming</h2>
                 <div className="space-y-6">
                   {active.map((o) => (
-                    <div key={o.id} className="vt-surface overflow-hidden print-ticket" data-testid={`order-${o.id}`}>
-                      <div className="flex gap-4 p-4 md:p-5 items-center border-b border-[#1a2b21]">
-                        <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0 no-print"><EventImage src={o.travel ? travelImage(o.travel, o.eventImage) : o.eventImage} alt={o.eventTitle} /></div>
+                    <div key={o.id} className="vt-surface overflow-hidden" data-testid={`order-${o.id}`}>
+                      <div className="flex flex-wrap gap-4 p-4 md:p-5 items-center border-b border-[#1a2b21] no-print">
+                        <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0"><EventImage src={o.travel ? travelImage(o.travel, o.eventImage) : o.eventImage} alt={o.eventTitle} /></div>
                         <div className="flex-1 min-w-0">
                           <Link href={o.travel ? `/travel/${o.eventId}` : `/events/${o.eventId}`} className="font-bold text-lg leading-snug hover:text-[#22C35D]">{o.eventTitle}</Link>
                           {o.travel ? (
@@ -88,40 +88,49 @@ export default function Tickets() {
                         <span className={`text-[11px] font-semibold rounded-full border px-2.5 py-1 ${STATUS[o.status]?.cls}`} data-testid={`status-order-${o.id}`}>{STATUS[o.status]?.label}</span>
                       </div>
                       {o.travel && (
-                        <div className="px-4 md:px-5 py-4 border-b border-[#1a2b21] bg-[#0f1a14]" data-testid={`travel-summary-${o.id}`}>
+                        <div className="px-4 md:px-5 py-4 border-b border-[#1a2b21] bg-[#0f1a14] no-print" data-testid={`travel-summary-${o.id}`}>
                           <TravelSummary travel={o.travel} seats={o.seats} quantity={o.quantity} />
                         </div>
                       )}
                       <div className="divide-y divide-dashed divide-[#213528]">
                         {o.tickets.map((t) => (
-                          <div key={t.id} className="flex flex-col sm:flex-row gap-5 p-4 md:p-5 items-start sm:items-center print-ticket" data-testid={`ticket-${t.id}`}>
-                            <div className="flex flex-col items-center gap-1.5">
-                              <QR value={t.code} size={120} />
-                              {(t.travel || o.travel) && <span className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-300" data-testid={`label-travel-pass-${t.id}`}>Travel pass</span>}
+                          <div key={t.id} className="vt-ticket print-ticket" data-testid={`ticket-${t.id}`}>
+                            <div className="vt-ticket-main">
+                              <div className="vt-ticket-art">
+                                <EventImage src={o.travel ? travelImage(o.travel, o.eventImage) : o.eventImage} alt="" />
+                              </div>
+                              <div className="vt-ticket-info">
+                                <div className="vt-ticket-brand"><span>ViTicket</span><span>BOOK · PAY · ATTEND</span></div>
+                                <div className="vt-ticket-eyebrow">EVENT</div>
+                                <div className="vt-ticket-title" data-testid={`text-ticket-event-${t.id}`}>{o.eventTitle}</div>
+                                <div className="vt-ticket-facts">
+                                  <div><span>DATE & TIME</span><strong>{o.travel ? `${ugDate(o.eventDate, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${ugTime(o.eventDate)}` : `${eventDate(o.eventDate, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${eventTime(o.eventDate)}`}</strong></div>
+                                  <div><span>VENUE</span><strong>{o.travel ? `${o.travel.origin} → ${o.travel.destination}` : o.venue}</strong></div>
+                                </div>
+                                <div className="vt-ticket-attendee">
+                                  <div><span>ATTENDEE</span><strong data-testid={`text-attendee-${t.id}`}>{t.attendeeName}</strong></div>
+                                  <div><span>TICKET TYPE</span><strong>{t.tier}</strong></div>
+                                  {t.seat && t.seat !== 'General admission' && <div><span>{o.travel ? 'SEAT' : 'SEAT / ZONE'}</span><strong>{t.seat}</strong></div>}
+                                </div>
+                                <div className="vt-ticket-instruction">{o.travel ? 'Show this pass when boarding' : 'Present this ticket at the entrance'}</div>
+                              </div>
                             </div>
-                            <div className="flex-1 min-w-0 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-                              <div><div className="vt-label mb-0.5">Name</div><div className="font-semibold truncate" data-testid={`text-attendee-${t.id}`}>{t.attendeeName}</div></div>
-                              <div><div className="vt-label mb-0.5">{t.seat ? 'Seat' : 'Tier'}</div><div className="font-semibold">{t.seat ? `${t.seat} · ${t.tier}` : t.tier}</div></div>
-                              <div><div className="vt-label mb-0.5">Code</div><div className="font-mono text-[#9bd8ad]" data-testid={`text-code-${t.id}`}>{t.code}</div></div>
-                              <div><div className="vt-label mb-0.5">{o.travel ? 'Boarding' : 'Door'}</div>{t.checkedIn ? <span className="text-[#22C35D] font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{o.travel ? 'Boarded' : 'Checked in'}</span> : <span className="text-[#B9CCBF]">Not yet scanned</span>}</div>
+                            <div className="vt-ticket-stub">
+                              <div className="vt-ticket-stub-brand">ViTicket</div>
+                              <QR value={t.code} size={112} />
+                              <span className="vt-ticket-code-label">TICKET NO.</span>
+                              <strong className="vt-ticket-code" data-testid={`text-code-${t.id}`}>{t.code}</strong>
+                              <span className={`vt-ticket-valid ${t.checkedIn ? 'is-used' : ''}`}><CheckCircle2 className="w-4 h-4" />{t.checkedIn ? (o.travel ? 'Boarded' : 'Used') : 'Valid'}</span>
+                              {(t.travel || o.travel) && <span className="vt-ticket-travel" data-testid={`label-travel-pass-${t.id}`}>Travel pass</span>}
                             </div>
-                            {o.status === 'confirmed' && !t.checkedIn && (
-                              <button className="vt-btn vt-ghost h-9 text-xs no-print" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>
-                            )}
-                            {o.status === 'confirmed' && (
-                              <button
-                                className="vt-btn vt-ghost h-9 text-xs no-print"
-                                onClick={() => void downloadTicketPdf(t, o).catch(() => toast({ title: 'Could not download ticket', description: 'Please try again.', variant: 'destructive' }))}
-                                data-testid={`button-download-ticket-${t.id}`}
-                              >
-                                <Download className="w-4 h-4" />PDF ticket
-                              </button>
-                            )}
+                            <div className="vt-ticket-actions no-print">
+                              {o.status === 'confirmed' && !t.checkedIn && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>}
+                              {o.status === 'confirmed' && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => void downloadTicketPdf(t, o).catch(() => toast({ title: 'Could not download ticket', description: 'Please try again.', variant: 'destructive' }))} data-testid={`button-download-ticket-${t.id}`}><Download className="w-4 h-4" />Download ticket</button>}
+                            </div>
                           </div>
                         ))}
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-5 py-3 bg-[#0e1813] text-xs text-[#7E9A88]">
-                        <span>Order {o.id.slice(0, 8)} · {ugx(o.total)}</span>
+                      <div className="flex flex-wrap items-center justify-end gap-3 px-4 md:px-5 py-3 bg-[#0e1813] text-xs text-[#7E9A88] no-print">
                         {o.status === 'confirmed' && (
                           <button className="text-[#f0857a] font-semibold flex items-center gap-1 hover:underline no-print" onClick={() => setRefund(o)} data-testid={`button-refund-${o.id}`}><Undo2 className="w-3.5 h-3.5" />Request refund</button>
                         )}

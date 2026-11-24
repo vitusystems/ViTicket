@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,7 +9,7 @@ import type { Ticket } from "@workspace/api-client-react";
 import { AuthRequired } from "@/components/AuthRequired";
 import { AppButton, BodyText, EmptyState, ErrorState, Heading, LoadingState, Notice, Page, Panel } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatTime, imageUrl } from "@/lib/format";
 import { shareTicketPdf } from "@/lib/ticket-pdf";
 
 export default function TicketDetailScreen() {
@@ -19,7 +19,9 @@ export default function TicketDetailScreen() {
   const router = useRouter();
   const colors = useColors();
   const orders = useListOrders({ query: { enabled: Boolean(userId) } });
-  const ticket = orders.data?.flatMap((order) => order.tickets ?? []).find((item) => item.id === id);
+  const ticketOrder = orders.data?.find((order) => order.tickets?.some((item) => item.id === id));
+  const ticket = ticketOrder?.tickets.find((item) => item.id === id);
+  const eventFlyer = imageUrl(ticketOrder?.eventImage);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState("");
 
@@ -27,7 +29,7 @@ export default function TicketDetailScreen() {
     setSharing(true);
     setShareError("");
     try {
-      await shareTicketPdf(value);
+      await shareTicketPdf(value, ticketOrder?.eventImage);
     } catch {
       setShareError("The PDF could not be created or shared on this device. Try again or use the print option.");
     } finally {
@@ -46,19 +48,31 @@ export default function TicketDetailScreen() {
       ) : null}
       {ticket ? (
         <>
-          <Panel style={{ alignItems: "center", paddingVertical: 24 }}>
-            <View style={{ padding: 16, backgroundColor: colors.ticketQrSurface, borderRadius: 6 }}>
-              <QRCode value={ticket.code} size={210} color={colors.ticketQrInk} backgroundColor={colors.ticketQrSurface} />
+          <Panel style={{ padding: 0, overflow: "hidden", borderColor: "#28573a", backgroundColor: "#0a1f13" }}>
+            {eventFlyer ? <Image source={{ uri: eventFlyer }} resizeMode="cover" style={{ width: "100%", height: 150 }} /> : null}
+            <View style={{ padding: 16, gap: 12 }}>
+              <BodyText style={{ color: colors.primary, fontFamily: "DMSans_700Bold", fontSize: 12, letterSpacing: 1.4 }}>VITICKET · EVENT</BodyText>
+              <BodyText style={{ fontFamily: "DMSans_700Bold", fontSize: 23, lineHeight: 29 }}>{ticket.eventTitle}</BodyText>
+              <View style={{ gap: 8, borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 13 }}>
+                <View><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>DATE & TIME</BodyText><BodyText style={{ fontSize: 13 }}>{formatDate(ticket.eventDate)} · {formatTime(ticket.eventDate)}</BodyText></View>
+                <View><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>{ticket.travel ? "ROUTE" : "VENUE"}</BodyText><BodyText style={{ fontSize: 13 }}>{ticket.travel ? `${ticket.travel.origin} → ${ticket.travel.destination}` : ticket.venue}</BodyText></View>
+              </View>
+              <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap" }}>
+                <View style={{ flex: 1, minWidth: 120 }}><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>ATTENDEE</BodyText><BodyText numberOfLines={1} style={{ fontFamily: "DMSans_700Bold" }}>{ticket.attendeeName}</BodyText></View>
+                <View style={{ flex: 1, minWidth: 90 }}><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>TICKET TYPE</BodyText><BodyText style={{ fontFamily: "DMSans_700Bold" }}>{ticket.tier}</BodyText></View>
+                {ticket.seat && ticket.seat !== "General admission" ? <View style={{ minWidth: 70 }}><BodyText style={{ color: colors.primary, fontSize: 10, fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>SEAT</BodyText><BodyText style={{ fontFamily: "DMSans_700Bold" }}>{ticket.seat}</BodyText></View> : null}
+              </View>
             </View>
-            <BodyText style={{ fontFamily: "DMSans_700Bold", fontSize: 22, textAlign: "center" }}>{ticket.eventTitle}</BodyText>
-            <BodyText style={{ color: colors.mutedForeground, textAlign: "center" }}>{formatDate(ticket.eventDate)} · {ticket.venue}</BodyText>
-          </Panel>
-          <Panel>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}><BodyText style={{ color: colors.mutedForeground }}>Ticket type</BodyText><BodyText style={{ fontFamily: "DMSans_700Bold" }}>{ticket.tier}</BodyText></View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}><BodyText style={{ color: colors.mutedForeground }}>Attendee</BodyText><BodyText style={{ fontFamily: "DMSans_600SemiBold", flexShrink: 1 }}>{ticket.attendeeName}</BodyText></View>
-            {ticket.seat ? <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}><BodyText style={{ color: colors.mutedForeground }}>Seat</BodyText><BodyText style={{ fontFamily: "DMSans_700Bold" }}>{ticket.seat}</BodyText></View> : null}
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}><BodyText style={{ color: colors.mutedForeground }}>Ticket code</BodyText><BodyText style={{ fontFamily: "DMSans_600SemiBold", letterSpacing: 1 }}>{ticket.code}</BodyText></View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}><BodyText style={{ color: colors.mutedForeground }}>Status</BodyText><BodyText style={{ color: ticket.checkedIn ? colors.mutedForeground : colors.primary, fontFamily: "DMSans_700Bold" }}>{ticket.checkedIn ? "CHECKED IN" : ticket.status.toUpperCase()}</BodyText></View>
+            <View style={{ alignItems: "center", gap: 7, borderTopWidth: 1, borderStyle: "dashed", borderColor: "#65816b", paddingVertical: 16, backgroundColor: "#07130c" }}>
+              <View style={{ padding: 8, backgroundColor: colors.ticketQrSurface, borderRadius: 3 }}>
+                <QRCode value={ticket.code} size={190} color={colors.ticketQrInk} backgroundColor={colors.ticketQrSurface} />
+              </View>
+              <BodyText style={{ color: colors.mutedForeground, fontSize: 10, letterSpacing: 1 }}>TICKET NO.</BodyText>
+              <BodyText style={{ fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>{ticket.code}</BodyText>
+              <View style={{ paddingHorizontal: 18, paddingVertical: 6, borderRadius: 30, backgroundColor: ticket.checkedIn ? "#34463a" : "#15924c" }}>
+                <BodyText style={{ color: "#fff", fontFamily: "DMSans_700Bold", fontSize: 12 }}>{ticket.checkedIn ? (ticket.travel ? "BOARDED" : "USED") : "VALID TICKET"}</BodyText>
+              </View>
+            </View>
           </Panel>
           <Notice>Show the QR code at the entrance. A ticket can only be scanned once. Do not share your ticket code publicly.</Notice>
           {shareError ? <Notice tone="warning">{shareError}</Notice> : null}

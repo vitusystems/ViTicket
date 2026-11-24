@@ -3,7 +3,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import QRCode from "qrcode";
 import type { Ticket } from "@workspace/api-client-react";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatTime, imageUrl } from "@/lib/format";
 import colors from "@/constants/colors";
 
 function escapeHtml(value: string): string {
@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-export async function shareTicketPdf(ticket: Ticket): Promise<void> {
+export async function shareTicketPdf(ticket: Ticket, eventImage?: string): Promise<void> {
   const palette = colors.dark;
   const qr = await QRCode.toString(ticket.code, {
     type: "svg",
@@ -24,21 +24,37 @@ export async function shareTicketPdf(ticket: Ticket): Promise<void> {
     margin: 2,
     color: { dark: palette.ticketQrInk, light: palette.ticketQrSurface },
   });
+  const safeEventImage = eventImage ? escapeHtml(imageUrl(eventImage) ?? "") : "";
   const html = `<!doctype html>
   <html><head><meta charset="utf-8"><style>
-    * { box-sizing: border-box } body { margin: 0; padding: 34px; font-family: Arial, sans-serif; color: ${palette.pdfInk}; }
-    .ticket { max-width: 640px; margin: 0 auto; border: 1px solid ${palette.pdfBorder}; padding: 28px; }
-    .brand { color: ${palette.pdfAccent}; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
-    h1 { font-size: 27px; margin: 18px 0 8px; } .muted { color: ${palette.pdfMuted}; line-height: 1.55; }
-    .row { margin-top: 22px; padding-top: 18px; border-top: 1px solid ${palette.pdfRule}; }
-    .qr { text-align: center; margin-top: 22px; } .code { font-family: monospace; letter-spacing: .16em; margin-top: 8px; }
+    * { box-sizing: border-box } @page { size: A4 landscape; margin: 12mm; }
+    body { margin: 0; padding: 0; font-family: Arial, sans-serif; color: #eff7f1; background: #06130b; }
+    .ticket { width: 100%; min-height: 175mm; display: grid; grid-template-columns: 1fr 68mm; border: 1px solid #28573a; background: #0a1f13; }
+    .main { display: grid; grid-template-columns: 48mm 1fr; padding: 8mm; gap: 7mm; }
+    .art { width: 48mm; height: 72mm; object-fit: cover; align-self: center; background: #14261a; }
+    .info { display: flex; flex-direction: column; }
+    .brand { color: #26d76c; font-weight: 800; font-size: 18px; }.tag { color: #9bb39f; font-size: 9px; margin-left: 10px; }
+    .eyebrow, .label { display:block; color: #27d66b; font-size: 9px; font-weight: 800; letter-spacing: .12em; margin-top: 13px; }
+    h1 { font-size: 25px; line-height: 1.1; margin: 6px 0 0; color: #f5f9f6; }
+    .value { color: #eff7f1; font-size: 13px; margin-top: 4px; }
+    .person { display:flex; gap: 24px; border-top: 1px solid #294332; padding-top: 12px; margin-top: auto; }
+    .stub { display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 7px; border-left: 1px dashed #65816b; padding: 12px; text-align:center; }
+    .qr { width: 45mm; height:45mm; display:grid; place-items:center; background:#fff; padding:2mm; }.qr svg { width:100%; height:100%; }
+    .code { font-family: monospace; letter-spacing: .06em; font-size: 12px; overflow-wrap:anywhere; }
+    .valid { color:white; background:#15924c; padding:7px 18px; border-radius:20px; font-weight:800; font-size:12px; }
+    .muted { color: ${palette.pdfMuted}; font-size: 10px; }
   </style></head><body><main class="ticket">
-    <div class="brand">ViTicket · Verified admission</div>
-    <h1>${escapeHtml(ticket.eventTitle)}</h1>
-    <p class="muted">${escapeHtml(formatDate(ticket.eventDate))} · ${escapeHtml(ticket.venue)}</p>
-    <div class="row"><strong>${escapeHtml(ticket.tier)} ticket</strong><p class="muted">${ticket.seat ? `Seat ${escapeHtml(ticket.seat)}` : "General admission"}<br>Attendee: ${escapeHtml(ticket.attendeeName)}</p></div>
-    <div class="qr">${qr}<div class="code">${escapeHtml(ticket.code)}</div></div>
-    <p class="muted" style="text-align:center;font-size:12px">Present this QR code at the event entrance. Keep your ticket code private.</p>
+    <section class="main">${safeEventImage ? `<img class="art" src="${safeEventImage}" />` : `<div class="art"></div>`}
+      <div class="info"><div><span class="brand">ViTicket</span><span class="tag">BOOK · PAY · ATTEND</span></div>
+        <span class="eyebrow">EVENT</span><h1>${escapeHtml(ticket.eventTitle)}</h1>
+        <span class="label">DATE & TIME</span><div class="value">${escapeHtml(formatDate(ticket.eventDate))} · ${escapeHtml(formatTime(ticket.eventDate))}</div>
+        <span class="label">${ticket.travel ? "ROUTE" : "VENUE"}</span><div class="value">${escapeHtml(ticket.travel ? `${ticket.travel.origin} → ${ticket.travel.destination}` : ticket.venue)}</div>
+        <div class="person"><div><span class="label">ATTENDEE</span><div class="value">${escapeHtml(ticket.attendeeName)}</div></div>
+        <div><span class="label">TICKET TYPE</span><div class="value">${escapeHtml(ticket.tier)}</div></div>
+        ${ticket.seat && ticket.seat !== "General admission" ? `<div><span class="label">SEAT</span><div class="value">${escapeHtml(ticket.seat)}</div></div>` : ""}</div>
+      </div>
+    </section>
+    <aside class="stub"><span class="brand">ViTicket</span><div class="qr">${qr}</div><span class="muted">TICKET NO.</span><strong class="code">${escapeHtml(ticket.code)}</strong><span class="valid">${ticket.checkedIn ? (ticket.travel ? "BOARDED" : "USED") : "VALID TICKET"}</span><span class="muted">Present at the entrance</span></aside>
   </main></body></html>`;
 
   if (Platform.OS === "web") {
