@@ -24,12 +24,12 @@ const TICKET_CODE_ALPHABET = TICKET_CODE_GROUPS.join("");
 export function createTicketCode() {
   // Include every character class, then fill and shuffle with cryptographic randomness.
   const characters = TICKET_CODE_GROUPS.map(group => group[randomInt(group.length)]);
-  while (characters.length < 48) characters.push(TICKET_CODE_ALPHABET[randomInt(TICKET_CODE_ALPHABET.length)]);
+  while (characters.length < 8) characters.push(TICKET_CODE_ALPHABET[randomInt(TICKET_CODE_ALPHABET.length)]);
   for (let index = characters.length - 1; index > 0; index -= 1) {
     const swapIndex = randomInt(index + 1);
     [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
   }
-  return `VT-${characters.join("")}`;
+  return `VT${characters.join("")}`;
 }
 export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }

@@ -25,7 +25,7 @@ try {
   const ticketCodes = Array.from({ length: 100 }, () => createTicketCode());
   assert.equal(new Set(ticketCodes).size, ticketCodes.length, "New ticket codes must be unique.");
   for (const code of ticketCodes) {
-    assert.match(code, /^VT-[A-Za-z0-9!_~-]{48}$/, "Ticket numbers use the ViTicket prefix and 48 mixed characters.");
+    assert.match(code, /^VT[A-Za-z0-9!_~-]{8}$/, "Ticket numbers use the ViTicket prefix followed by exactly eight mixed characters.");
     assert.match(code, /[A-Z]/, "Ticket numbers include uppercase letters.");
     assert.match(code, /[a-z]/, "Ticket numbers include lowercase letters.");
     assert.match(code, /\d/, "Ticket numbers include digits.");
