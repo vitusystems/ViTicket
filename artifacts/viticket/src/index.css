@@ -481,7 +481,7 @@ select.vt-input { appearance:none; background-image: linear-gradient(45deg,trans
 .vt-ticket-instruction { margin-top: 9px; color: #9bb39f; font-size: 10px; }
 .vt-ticket-stub { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 6px; border-left: 1px dashed #65816b; padding: 10px; text-align: center; }
 .vt-ticket-stub-brand { color: #26d76c; font-size: 14px; font-weight: 800; }
-.vt-ticket-stub .rounded-lg { width: 104px !important; height: 104px !important; border-radius: 2px !important; }
+.vt-ticket-stub .rounded-lg { width: 124px !important; height: 124px !important; border-radius: 2px !important; }
 .vt-ticket-code-label { color: #a9bcae; font-size: 8px; }
 .vt-ticket-code { max-width: 100%; color: #eef6f0; font-family: var(--app-font-mono); font-size: 10px; overflow-wrap: anywhere; }
 .vt-ticket-valid { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 5px 14px; border-radius: 999px; background: #15924c; color: white; font-size: 11px; font-weight: 800; }
@@ -503,7 +503,7 @@ select.vt-input { appearance:none; background-image: linear-gradient(45deg,trans
   .vt-ticket-attendee > div { min-width: 60px; }
   .vt-ticket-instruction { font-size: 9px; }
   .vt-ticket-stub { padding: 8px 5px; }
-  .vt-ticket-stub .rounded-lg { width: 84px !important; height: 84px !important; }
+  .vt-ticket-stub .rounded-lg { width: 96px !important; height: 96px !important; }
   .vt-ticket-code { font-size: 8px; }
   .vt-ticket-valid { padding: 4px 9px; font-size: 10px; }
 }

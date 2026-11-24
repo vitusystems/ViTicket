@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView, serviceFeePercentToBasisPoints } from "./ticketing";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView, serviceFeePercentToBasisPoints, createTicketCode } from "./ticketing";
 import { decryptKyc, encryptKyc } from "./kyc";
 import { deleteAccountAndData } from "./account-deletion";
 
@@ -22,6 +22,15 @@ const rejected = async (fn: () => Promise<unknown>, status: number) => assert.re
 const testIdentity = async (_owner: string) => ({ email: "buyer@example.com", name: "Verified test buyer" });
 const namedTestIdentity = (email: string, name: string) => async (_owner: string) => ({ email, name });
 try {
+  const ticketCodes = Array.from({ length: 100 }, () => createTicketCode());
+  assert.equal(new Set(ticketCodes).size, ticketCodes.length, "New ticket codes must be unique.");
+  for (const code of ticketCodes) {
+    assert.match(code, /^VT-[A-Za-z0-9!_~-]{48}$/, "Ticket numbers use the ViTicket prefix and 48 mixed characters.");
+    assert.match(code, /[A-Z]/, "Ticket numbers include uppercase letters.");
+    assert.match(code, /[a-z]/, "Ticket numbers include lowercase letters.");
+    assert.match(code, /\d/, "Ticket numbers include digits.");
+    assert.match(code, /[-_~!]/, "Ticket numbers include symbols.");
+  }
   const originalSessionSecret = process.env.SESSION_SECRET;
   process.env.SESSION_SECRET = `test-session-secret-${prefix}`;
   const privateFields = { nin: "CF000000000000", phonePrimary: "+256700000001" };

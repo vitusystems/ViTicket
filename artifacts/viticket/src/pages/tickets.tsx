@@ -117,7 +117,7 @@ export default function Tickets() {
                             </div>
                             <div className="vt-ticket-stub">
                               <div className="vt-ticket-stub-brand">ViTicket</div>
-                              <QR value={t.code} size={112} />
+                              <QR value={t.code} size={132} />
                               <span className="vt-ticket-code-label">TICKET NO.</span>
                               <strong className="vt-ticket-code" data-testid={`text-code-${t.id}`}>{t.code}</strong>
                               <span className={`vt-ticket-valid ${t.checkedIn ? 'is-used' : ''}`}><CheckCircle2 className="w-4 h-4" />{t.checkedIn ? (o.travel ? 'Boarded' : 'Used') : 'Valid'}</span>

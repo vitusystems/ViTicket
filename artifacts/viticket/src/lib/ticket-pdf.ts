@@ -134,8 +134,8 @@ export async function downloadTicketPdf(ticket: Ticket, order: Order) {
   pdf.setFontSize(9);
   pdf.text('ViTicket', 182, 15, { align: 'center' });
   pdf.setFillColor(255, 255, 255);
-  pdf.roundedRect(167, 20, 30, 30, 2, 2, 'F');
-  pdf.addImage(qr, 'PNG', 168.5, 21.5, 27, 27);
+  pdf.roundedRect(165, 18, 34, 34, 2, 2, 'F');
+  pdf.addImage(qr, 'PNG', 166, 19, 32, 32);
   pdf.setTextColor(157, 184, 165);
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(7);

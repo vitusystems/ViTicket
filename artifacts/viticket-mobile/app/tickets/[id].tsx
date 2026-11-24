@@ -64,7 +64,7 @@ export default function TicketDetailScreen() {
             </View>
             <View style={{ alignItems: "center", gap: 7, borderTopWidth: 1, borderStyle: "dashed", borderColor: "#65816b", paddingVertical: 16, backgroundColor: "#07130c" }}>
               <View style={{ padding: 8, backgroundColor: colors.ticketQrSurface, borderRadius: 3 }}>
-                <QRCode value={ticket.code} size={190} color={colors.ticketQrInk} backgroundColor={colors.ticketQrSurface} />
+                <QRCode value={ticket.code} size={220} color={colors.ticketQrInk} backgroundColor={colors.ticketQrSurface} />
               </View>
               <BodyText style={{ color: colors.mutedForeground, fontSize: 10, letterSpacing: 1 }}>TICKET NO.</BodyText>
               <BodyText style={{ fontFamily: "DMSans_700Bold", letterSpacing: 1 }}>{ticket.code}</BodyText>

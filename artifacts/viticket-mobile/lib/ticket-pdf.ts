@@ -29,7 +29,7 @@ export async function shareTicketPdf(ticket: Ticket, eventImage?: string): Promi
   <html><head><meta charset="utf-8"><style>
     * { box-sizing: border-box } @page { size: A4 landscape; margin: 12mm; }
     body { margin: 0; padding: 0; font-family: Arial, sans-serif; color: #eff7f1; background: #06130b; }
-    .ticket { width: 100%; min-height: 175mm; display: grid; grid-template-columns: 1fr 68mm; border: 1px solid #28573a; background: #0a1f13; }
+    .ticket { width: 100%; min-height: 175mm; display: grid; grid-template-columns: 1fr 78mm; border: 1px solid #28573a; background: #0a1f13; }
     .main { display: grid; grid-template-columns: 48mm 1fr; padding: 8mm; gap: 7mm; }
     .art { width: 48mm; height: 72mm; object-fit: cover; align-self: center; background: #14261a; }
     .info { display: flex; flex-direction: column; }
@@ -39,7 +39,7 @@ export async function shareTicketPdf(ticket: Ticket, eventImage?: string): Promi
     .value { color: #eff7f1; font-size: 13px; margin-top: 4px; }
     .person { display:flex; gap: 24px; border-top: 1px solid #294332; padding-top: 12px; margin-top: auto; }
     .stub { display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 7px; border-left: 1px dashed #65816b; padding: 12px; text-align:center; }
-    .qr { width: 45mm; height:45mm; display:grid; place-items:center; background:#fff; padding:2mm; }.qr svg { width:100%; height:100%; }
+    .qr { width: 55mm; height:55mm; display:grid; place-items:center; background:#fff; padding:2mm; }.qr svg { width:100%; height:100%; }
     .code { font-family: monospace; letter-spacing: .06em; font-size: 12px; overflow-wrap:anywhere; }
     .valid { color:white; background:#15924c; padding:7px 18px; border-radius:20px; font-weight:800; font-size:12px; }
     .muted { color: ${palette.pdfMuted}; font-size: 10px; }
