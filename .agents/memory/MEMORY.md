@@ -1,2 +1,3 @@
 - [Account and inventory boundaries](account-boundaries.md) — organizer enrollment is self-service but ownership-limited; anonymous demo data must not be claimed.
 - [Ticket fees and organizer settlement](ticket-fees-and-settlement.md) — the 6% platform fee comes out of ticket proceeds; organizers receive the remaining 94%.
+- [Expo preview API routing](expo-preview-api-routing.md) — use the Expo host for same-origin `/api` requests; retain the app domain for image assets.
