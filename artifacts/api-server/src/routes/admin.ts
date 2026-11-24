@@ -9,6 +9,7 @@ import {
   UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
   AdjustAdminOrganizerActivationFeeParams, AdjustAdminOrganizerActivationFeeBody, AdjustAdminOrganizerActivationFeeResponse,
+  AdjustAdminOrganizerServiceFeeParams, AdjustAdminOrganizerServiceFeeBody, AdjustAdminOrganizerServiceFeeResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
   ReviewAdminOrganizerApplicationBody, ReviewAdminOrganizerApplicationResponse,
 } from "@workspace/api-zod";
@@ -17,6 +18,7 @@ import { clearAdminSessionCookie, checkDashboardPassword, hasAdminSession, isPla
 import { decryptKyc } from "../lib/kyc";
 import { privateFile, streamPrivateFile } from "../lib/objectStorage";
 import { fail, getEvents } from "../lib/ticketing";
+import { updateOrganizerServiceFee } from "../lib/organizer-service-fees";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import type { EventData } from "../lib/ticketing";
 import { Readable } from "node:stream";
@@ -152,8 +154,9 @@ router.get("/admin/users", async (req, res): Promise<void> => {
       id: string; role: string; paidTickets: number; paidOrders: number;
       organizerApplicationId: string | null; organizerStatus: string | null;
       organizerFeeStatus: string | null; organizerFeeAmount: number | null; hasActiveFeePayment: boolean;
+      serviceFeeBasisPoints: number;
     }>(
-      `SELECT a.id,a.role,
+      `SELECT a.id,a.role,a.service_fee_basis_points AS "serviceFeeBasisPoints",
         COALESCE(paid.paid_tickets,0)::integer AS "paidTickets",
         COALESCE(paid.paid_orders,0)::integer AS "paidOrders",
         app.id AS "organizerApplicationId",
@@ -180,6 +183,7 @@ router.get("/admin/users", async (req, res): Promise<void> => {
       id: string; role: string; paidTickets: number; paidOrders: number;
       organizerApplicationId: string | null; organizerStatus: string | null;
       organizerFeeStatus: string | null; organizerFeeAmount: number | null; hasActiveFeePayment: boolean;
+      serviceFeeBasisPoints: number;
     }[] };
   const accountById = new Map(accounts.rows.map((account) => [account.id, account]));
   const applicationIds = accounts.rows.flatMap((account) => account.organizerApplicationId ? [account.organizerApplicationId] : []);
@@ -208,6 +212,32 @@ router.get("/admin/users", async (req, res): Promise<void> => {
     history.push(adjustment);
     adjustmentsByApplication.set(adjustment.applicationId, history);
   }
+  const organizerIds = accounts.rows.filter((account) => account.role === "organizer").map((account) => account.id);
+  const serviceFeeAdjustments = organizerIds.length
+    ? await pool.query<{
+      userId: string; id: string; previousBasisPoints: number; newBasisPoints: number; adjustedBy: string; adjustedAt: Date;
+    }>(
+      `WITH ranked AS (
+         SELECT user_id AS "userId",id,previous_basis_points AS "previousBasisPoints",
+           new_basis_points AS "newBasisPoints",adjusted_by AS "adjustedBy",created_at AS "adjustedAt",
+           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC) AS row_number
+         FROM viticket_organizer_service_fee_adjustments
+         WHERE user_id=ANY($1::text[])
+       )
+       SELECT "userId",id,"previousBasisPoints","newBasisPoints","adjustedBy","adjustedAt"
+       FROM ranked WHERE row_number<=10
+       ORDER BY "userId","adjustedAt" DESC`,
+      [organizerIds],
+    )
+    : { rows: [] as {
+      userId: string; id: string; previousBasisPoints: number; newBasisPoints: number; adjustedBy: string; adjustedAt: Date;
+    }[] };
+  const serviceFeeAdjustmentsByUser = new Map<string, typeof serviceFeeAdjustments.rows>();
+  for (const adjustment of serviceFeeAdjustments.rows) {
+    const history = serviceFeeAdjustmentsByUser.get(adjustment.userId) ?? [];
+    history.push(adjustment);
+    serviceFeeAdjustmentsByUser.set(adjustment.userId, history);
+  }
   const users = result.data.map((user) => {
     const primaryEmail = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId);
     const phone = user.phoneNumbers.find((entry) => entry.id === user.primaryPhoneNumberId) ?? user.phoneNumbers[0];
@@ -228,6 +258,16 @@ router.get("/admin/users", async (req, res): Promise<void> => {
       organizerFeeStatus: account?.organizerFeeStatus ?? null,
       feeAdjustments: account?.organizerApplicationId
         ? (adjustmentsByApplication.get(account.organizerApplicationId) ?? []).map(({ applicationId: _applicationId, ...entry }) => entry)
+        : [],
+      serviceFeePercent: Number(account?.serviceFeeBasisPoints ?? 600) / 100,
+      serviceFeeAdjustments: account?.role === "organizer"
+        ? (serviceFeeAdjustmentsByUser.get(user.id) ?? []).map((entry) => ({
+          id: entry.id,
+          previousPercent: Number(entry.previousBasisPoints) / 100,
+          newPercent: Number(entry.newBasisPoints) / 100,
+          adjustedBy: entry.adjustedBy,
+          adjustedAt: entry.adjustedAt,
+        }))
         : [],
     };
   });
@@ -297,6 +337,13 @@ router.post("/admin/users/:userId/activation-fee", async (req, res): Promise<voi
     client.release();
   }
   res.json(AdjustAdminOrganizerActivationFeeResponse.parse(adjustment));
+});
+
+router.post("/admin/users/:userId/service-fee", async (req, res): Promise<void> => {
+  const { userId } = AdjustAdminOrganizerServiceFeeParams.parse(req.params);
+  const { serviceFeePercent } = AdjustAdminOrganizerServiceFeeBody.parse(req.body);
+  const adjustment = await updateOrganizerServiceFee(userId, serviceFeePercent, res.locals.owner as string);
+  res.json(AdjustAdminOrganizerServiceFeeResponse.parse(adjustment));
 });
 
 router.get("/admin/performance", async (req, res): Promise<void> => {

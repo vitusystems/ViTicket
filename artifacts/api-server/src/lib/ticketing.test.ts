@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { pool } from "@workspace/db";
-import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView } from "./ticketing";
+import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView, serviceFeePercentToBasisPoints } from "./ticketing";
 import { decryptKyc, encryptKyc } from "./kyc";
 import { deleteAccountAndData } from "./account-deletion";
 
@@ -31,7 +31,25 @@ try {
   for (const id of users) await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,$2)", [id, [organizer, otherOrganizer].includes(id) ? "organizer" : "buyer"]);
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
+  assert.equal(event.serviceFeePercent, 6, "Organizers default to the six-percent ViTicket service fee.");
   await rejected(() => saveEvent(otherOrganizer, input, event.id), 404);
+  const customFeeEvent = await saveEvent(otherOrganizer, { ...input, capacity: 10 }); ids.push(customFeeEvent.id);
+  await pool.query("UPDATE viticket_accounts SET service_fee_basis_points=250 WHERE id=$1", [otherOrganizer]);
+  const reducedFeeHold = await reserve(buyers[0], { eventId: customFeeEvent.id, tier: "Regular", quantity: 1 });
+  assert.equal(reducedFeeHold.serviceFeePercent, 2.5);
+  assert.equal(reducedFeeHold.fee, 25, "The reduced organizer rate is deducted from the ticket sale.");
+  await pool.query("UPDATE viticket_accounts SET service_fee_basis_points=0 WHERE id=$1", [otherOrganizer]);
+  const waivedFeeHold = await reserve(buyers[1], { eventId: customFeeEvent.id, tier: "Regular", quantity: 1 });
+  assert.equal(waivedFeeHold.serviceFeePercent, 0);
+  assert.equal(waivedFeeHold.fee, 0, "A zero-percent service fee is fully waived.");
+  const customOrganizerOrders = await getOrganizerOrders(otherOrganizer);
+  assert.deepEqual(customOrganizerOrders.map((order) => [order.serviceFeePercent, order.fee]).sort((a, b) => Number(a[0]) - Number(b[0])), [[0, 0], [2.5, 25]], "Changing the current organizer rate must not change an existing hold's fee snapshot.");
+  assert.equal(serviceFeePercentToBasisPoints(6), 600);
+  assert.equal(serviceFeePercentToBasisPoints(2.5), 250);
+  assert.equal(serviceFeePercentToBasisPoints(0), 0);
+  for (const invalidRate of [-0.01, 6.01, 1.001]) {
+    assert.throws(() => serviceFeePercentToBasisPoints(invalidRate), (error: unknown) => (error as { status?: number }).status === 400, `Rate ${invalidRate} must be rejected.`);
+  }
   const tiered = await saveEvent(organizer, {
     ...input,
     price: 5000,
@@ -86,7 +104,7 @@ try {
   assert.equal((await getOrders(wins[0].owner))[0].tickets[0].id, confirmed.tickets[0].id, "Same account recovers its ticket without a browser cookie.");
   assert.equal(confirmed.tickets[0].identityVerified, true, "Issued tickets are linked to an account with a verified email.");
   assert.equal((await getOrganizerOrders(organizer)).length, 4, "Organizer orders include the two new tiered test holds.");
-  assert.equal((await getOrganizerOrders(otherOrganizer)).length, 0);
+  assert.equal((await getOrganizerOrders(otherOrganizer)).length, 2, "The other organizer sees only its own fee-test reservations.");
   await rejected(() => getOrganizerOrders(buyers[0]), 403);
   const scan = { eventId: event.id, gate: "North", code: confirmed.tickets[0].code };
   await rejected(() => checkIn(otherOrganizer, scan), 403);
@@ -131,7 +149,8 @@ try {
   assert.equal(deletedIdentity, organizer, "Account deletion must remove the matching sign-in identity.");
   assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [organizer])).rowCount, 0);
   assert.equal((await pool.query("SELECT id FROM viticket_events WHERE owner=$1", [organizer])).rowCount, 0);
-  assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE owner=ANY($1::text[]) OR event_id=ANY($2::text[])", [users, ids])).rowCount, 0);
+  assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE owner=$1 OR event_id=ANY($2::text[])", [organizer, ids.filter((id) => id !== customFeeEvent.id)])).rowCount, 0);
+  assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE event_id=$1", [customFeeEvent.id])).rowCount, 2, "Deleting one organizer must not remove another organizer's ticket orders.");
   assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [buyers[0]])).rowCount, 1, "Deleting an organizer must not remove other users' accounts.");
   const rollbackOwner = `${prefix}_rollback`;
   const rollbackEvent = `rollback_${randomUUID()}`;

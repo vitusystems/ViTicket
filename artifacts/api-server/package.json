@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:accounts": "tsx src/lib/ticketing.test.ts",
     "test:payments": "tsx src/lib/ticket-payments.test.ts",
+    "test:service-fees": "tsx src/lib/organizer-service-fees.test.ts",
     "test:organizer-fees": "tsx src/lib/organizer-fee-payments.test.ts",
     "test:payouts": "tsx src/lib/organizer-payouts.test.ts",
     "test:presence": "tsx src/lib/presence.test.ts",

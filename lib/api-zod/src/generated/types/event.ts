@@ -17,6 +17,12 @@ export type Event = EventInput & {
   remaining: number;
   reservedSeats: string[];
   isOwned: boolean;
+  /**
+     * Current organizer service-fee rate
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
   visibility?: EventVisibility;
   travel?: TravelDetails;
 };

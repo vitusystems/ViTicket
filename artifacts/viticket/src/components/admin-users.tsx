@@ -5,6 +5,7 @@ import {
   getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
   useAdjustAdminOrganizerActivationFee,
+  useAdjustAdminOrganizerServiceFee,
   useListAdminUsers,
 } from '@workspace/api-client-react';
 import type { AdminUser } from '@workspace/api-client-react';
@@ -62,6 +63,7 @@ function UserDetails({ user, onClose }: { user: AdminUser | null; onClose: () =>
             <Detail label="Phone" value={user.phone ?? 'No phone number'} />
             <Detail label="Role" value={user.role.replaceAll('_', ' ')} />
             <Detail label="Organizer application" value={organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)} />
+            {user.role === 'organizer' && <Detail label="Ticket service fee" value={`${user.serviceFeePercent}%${user.serviceFeePercent === 0 ? ' · waived' : ''}`} />}
             <Detail
               label="Organizer activation fee"
               value={user.organizerFeeAmount === null
@@ -89,6 +91,19 @@ function UserDetails({ user, onClose }: { user: AdminUser | null; onClose: () =>
             </ul>
           </section>
         ) : null}
+        {user?.serviceFeeAdjustments.length ? (
+          <section className="mt-5 border-t border-[#203126] pt-4">
+            <h3 className="text-sm font-semibold text-[#dce8df]">Ticket service-fee history</h3>
+            <ul className="mt-2 space-y-2">
+              {user.serviceFeeAdjustments.map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9ab1a0]">
+                  <span>{entry.previousPercent}% → {entry.newPercent === 0 ? 'Waived (0%)' : `${entry.newPercent}%`}</span>
+                  <span>{dateTime.format(new Date(entry.adjustedAt))} · admin {entry.adjustedBy}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -106,6 +121,7 @@ function Detail({ label, value, mono = false }: { label: string; value: string; 
 export function AdminUsers() {
   const queryClient = useQueryClient();
   const adjustActivationFee = useAdjustAdminOrganizerActivationFee();
+  const adjustServiceFee = useAdjustAdminOrganizerServiceFee();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
@@ -113,6 +129,9 @@ export function AdminUsers() {
   const [feeUser, setFeeUser] = useState<AdminUser | null>(null);
   const [feeAmount, setFeeAmount] = useState('');
   const [feeError, setFeeError] = useState('');
+  const [serviceFeeUser, setServiceFeeUser] = useState<AdminUser | null>(null);
+  const [serviceFeeInput, setServiceFeeInput] = useState('');
+  const [serviceFeeError, setServiceFeeError] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setQuery(search.trim());
@@ -136,6 +155,11 @@ export function AdminUsers() {
   const requestedFee = feeAmount === '' ? Number.NaN : Number(feeAmount);
   const feeIsValid = Number.isInteger(requestedFee) &&
     (requestedFee === 0 || requestedFee >= 500) && requestedFee < currentFee;
+  const requestedServiceFee = serviceFeeInput === '' ? Number.NaN : Number(serviceFeeInput);
+  const serviceFeeIsValid = Number.isFinite(requestedServiceFee) &&
+    requestedServiceFee >= 0 && requestedServiceFee <= 6 &&
+    Math.abs(requestedServiceFee * 100 - Math.round(requestedServiceFee * 100)) <= 1e-8 &&
+    requestedServiceFee !== serviceFeeUser?.serviceFeePercent;
 
   const openFeeEditor = (user: AdminUser) => {
     setFeeUser(user);
@@ -155,6 +179,28 @@ export function AdminUsers() {
       ]);
     } catch (error) {
       setFeeError(error instanceof Error ? error.message : 'The fee could not be changed. Try again.');
+    }
+  };
+
+  const openServiceFeeEditor = (user: AdminUser) => {
+    setServiceFeeUser(user);
+    setServiceFeeInput(String(user.serviceFeePercent));
+    setServiceFeeError('');
+  };
+
+  const saveServiceFee = async () => {
+    if (!serviceFeeUser || !serviceFeeIsValid) return;
+    setServiceFeeError('');
+    try {
+      await adjustServiceFee.mutateAsync({
+        userId: serviceFeeUser.id,
+        data: { serviceFeePercent: requestedServiceFee },
+      });
+      if (selected?.id === serviceFeeUser.id) setSelected(null);
+      setServiceFeeUser(null);
+      await queryClient.invalidateQueries();
+    } catch (error) {
+      setServiceFeeError(error instanceof Error ? error.message : 'The ticket service fee could not be changed. Try again.');
     }
   };
 
@@ -197,11 +243,12 @@ export function AdminUsers() {
       ) : (
         <>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1180px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#1b2b21] text-[10px] font-semibold uppercase tracking-wide text-[#718679]">
                   <th scope="col" className="px-3 py-2.5">Contact</th>
                   <th scope="col" className="px-3 py-2.5">Role / organizer</th>
+                  <th scope="col" className="px-3 py-2.5">Ticket service fee</th>
                   <th scope="col" className="px-3 py-2.5">Activation fee</th>
                   <th scope="col" className="px-3 py-2.5">Paid tickets</th>
                   <th scope="col" className="px-3 py-2.5">Paid orders</th>
@@ -225,6 +272,11 @@ export function AdminUsers() {
                       </span>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
+                      {user.role === 'organizer'
+                        ? <><div className="font-medium tabular-nums text-[#dce8df]">{user.serviceFeePercent}%</div><div className="mt-0.5 text-[10px] text-[#829889]">{user.serviceFeePercent === 0 ? 'Waived' : 'Deducted from sale'}</div></>
+                        : <span className="text-xs text-[#718679]">—</span>}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
                       {user.organizerFeeAmount === null
                         ? <span className="text-xs text-[#718679]">—</span>
                         : <>
@@ -244,6 +296,11 @@ export function AdminUsers() {
                           </button>
                         )}
                         {user.organizerStatus === 'pending_payment' && user.hasActiveFeePayment && <span className="text-[10px] text-[#829889]">Payment started</span>}
+                        {user.role === 'organizer' && (
+                          <button type="button" onClick={() => openServiceFeeEditor(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2b6840] px-2.5 text-xs text-[#91dba4] hover:bg-[#173322]" aria-label={`Adjust ticket service fee for ${user.name}`} data-testid={`button-adjust-organizer-service-fee-${user.id}`}>
+                            <SlidersHorizontal className="h-3.5 w-3.5" />Adjust ticket fee
+                          </button>
+                        )}
                         <button type="button" onClick={() => setSelected(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#24372b] px-2.5 text-xs text-[#a6b8ac] hover:border-[#386447] hover:text-[#e7efe9]" aria-label={`View ${user.name}`} data-testid={`button-view-admin-user-${user.id}`}>
                           <Eye className="h-3.5 w-3.5" />View
                         </button>
@@ -252,7 +309,7 @@ export function AdminUsers() {
                   </tr>
                 ))}
                 {!users.data?.users.length && (
-                  <tr><td colSpan={8} className="px-3 py-10 text-center text-sm text-[#829889]">No accounts match this search.</td></tr>
+                  <tr><td colSpan={9} className="px-3 py-10 text-center text-sm text-[#829889]">No accounts match this search.</td></tr>
                 )}
               </tbody>
             </table>
@@ -303,6 +360,45 @@ export function AdminUsers() {
             <button type="button" onClick={() => setFeeUser(null)} disabled={adjustActivationFee.isPending} className="vt-btn vt-ghost">Cancel</button>
             <button type="button" onClick={() => void saveFee()} disabled={!feeIsValid || adjustActivationFee.isPending} className="vt-btn vt-primary disabled:opacity-50" data-testid="button-save-organizer-fee">
               {adjustActivationFee.isPending ? 'Saving…' : requestedFee === 0 ? 'Waive fee and send to review' : 'Apply reduced fee'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!serviceFeeUser} onOpenChange={(open) => { if (!open && !adjustServiceFee.isPending) setServiceFeeUser(null); }}>
+        <DialogContent className="border-[#213528] bg-[#111D17] sm:rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Adjust ticket service fee</DialogTitle>
+            <DialogDescription className="text-[#7E9A88]">
+              {serviceFeeUser?.name} currently has a {serviceFeeUser?.serviceFeePercent}% ViTicket service fee. The change applies to new reservations; existing holds and paid tickets keep their original rate.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="mt-2 block text-xs font-medium text-[#a6b8ac]" htmlFor="admin-organizer-service-fee-percent">New rate (%)</label>
+          <input
+            id="admin-organizer-service-fee-percent"
+            type="number"
+            min={0}
+            max={6}
+            step={0.01}
+            inputMode="decimal"
+            value={serviceFeeInput}
+            onChange={(event) => setServiceFeeInput(event.target.value)}
+            className="vt-input mt-1"
+            placeholder="0–6"
+            aria-describedby="admin-organizer-service-fee-help"
+            data-testid="input-organizer-service-fee-percent"
+          />
+          <div id="admin-organizer-service-fee-help" className="mt-2 rounded-md border border-[#203126] bg-[#0e1812] p-3 text-xs leading-relaxed text-[#9ab1a0]">
+            {serviceFeeInput === '0'
+              ? 'A 0% rate waives ViTicket’s service fee. The organizer receives the full ticket sale amount.'
+              : Number.isFinite(requestedServiceFee) && requestedServiceFee >= 0 && requestedServiceFee <= 6
+                ? `ViTicket will deduct ${requestedServiceFee}% from each new ticket sale; it will not be added to the buyer’s price.`
+                : 'Enter a rate from 0% to 6%, using up to two decimal places.'}
+          </div>
+          {serviceFeeError && <p role="alert" className="text-xs text-[#f0a89c]">{serviceFeeError}</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setServiceFeeUser(null)} disabled={adjustServiceFee.isPending} className="vt-btn vt-ghost">Cancel</button>
+            <button type="button" onClick={() => void saveServiceFee()} disabled={!serviceFeeIsValid || adjustServiceFee.isPending} className="vt-btn vt-primary disabled:opacity-50" data-testid="button-save-organizer-service-fee">
+              {adjustServiceFee.isPending ? 'Saving…' : 'Save rate'}
             </button>
           </div>
         </DialogContent>

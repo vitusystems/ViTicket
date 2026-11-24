@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminOrganizerActivationFeeAdjustmentLog } from './adminOrganizerActivationFeeAdjustmentLog';
+import type { AdminOrganizerServiceFeeAdjustmentLog } from './adminOrganizerServiceFeeAdjustmentLog';
 import type { OrganizerApplicationFeeStatus } from './organizerApplicationFeeStatus';
 
 export interface AdminUser {
@@ -32,4 +33,10 @@ export interface AdminUser {
   organizerFeeAmount: number | null;
   hasActiveFeePayment: boolean;
   feeAdjustments: AdminOrganizerActivationFeeAdjustmentLog[];
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
+  serviceFeeAdjustments: AdminOrganizerServiceFeeAdjustmentLog[];
 }

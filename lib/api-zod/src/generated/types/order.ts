@@ -22,6 +22,11 @@ export interface Order {
   subtotal: number;
   discount: number;
   fee: number;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
   total: number;
   currency: string;
   status: OrderStatus;

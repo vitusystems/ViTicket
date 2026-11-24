@@ -28,9 +28,9 @@ export function eventTime(iso: string) {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function pricing(unit: number, qty: number) {
+export function pricing(unit: number, qty: number, serviceFeePercent = 6) {
   const subtotal = unit * qty;
-  const fee = Math.round(subtotal * 0.06);
+  const fee = Math.round(subtotal * serviceFeePercent / 100);
   return { subtotal, fee, total: subtotal };
 }
 

@@ -14,6 +14,7 @@ const payments: { id: string; reference: string; orderId: string; amount: number
 const eventIds: string[] = [];
 try {
   await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,'organizer'),($2,'buyer')", [organizer, buyer]);
+  await pool.query("UPDATE viticket_accounts SET service_fee_basis_points=250 WHERE id=$1", [organizer]);
   const event = await saveEvent(organizer, {
     title: "Payment callback test", description: "Isolated payment test", category: "Music",
     city: "Kampala", venue: "Test venue", startsAt: future, price: 1000,
@@ -21,6 +22,9 @@ try {
   });
   eventIds.push(event.id);
   const first = await reserve(buyer, { eventId: event.id, tier: "Regular", quantity: 1 });
+  assert.equal(first.fee, 25);
+  assert.equal(first.serviceFeePercent, 2.5);
+  await pool.query("UPDATE viticket_accounts SET service_fee_basis_points=0 WHERE id=$1", [organizer]);
   const firstPayment = { id: randomUUID(), reference: randomUUID(), orderId: first.id, amount: first.total };
   payments.push(firstPayment);
   await pool.query(
@@ -58,14 +62,16 @@ try {
   };
   assert.equal(await recordTicketPaymentWebhook(firstPayment.reference, completed, identityResolver), true);
   assert.equal(await recordTicketPaymentWebhook(firstPayment.reference, completed, identityResolver), true);
-  const paid = await pool.query<{ status: string; ticket_count: number }>(
-    `SELECT p.status,jsonb_array_length(o.data->'tickets')::integer AS ticket_count
+  const paid = await pool.query<{ status: string; ticket_count: number; fee: number; service_fee_percent: string }>(
+    `SELECT p.status,jsonb_array_length(o.data->'tickets')::integer AS ticket_count,
+       (o.data->>'fee')::integer AS fee,(o.data->>'serviceFeePercent')::numeric AS service_fee_percent
      FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id WHERE p.id=$1`,
     [firstPayment.id],
   );
-  assert.deepEqual(paid.rows[0], { status: "paid", ticket_count: 1 }, "Duplicate successful callbacks must issue one ticket.");
+  assert.deepEqual(paid.rows[0], { status: "paid", ticket_count: 1, fee: 25, service_fee_percent: "2.5" }, "Paid orders retain their original fee rate after a setting changes.");
 
   const second = await reserve(buyer, { eventId: event.id, tier: "VIP", quantity: 1 });
+  assert.equal(second.fee, 0, "A new reservation uses the organizer's newly waived service fee.");
   const secondPayment = { id: randomUUID(), reference: randomUUID(), orderId: second.id, amount: second.total };
   payments.push(secondPayment);
   await pool.query(

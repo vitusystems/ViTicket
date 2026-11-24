@@ -386,6 +386,12 @@ export type Event = EventInput & {
   remaining: number;
   reservedSeats: string[];
   isOwned: boolean;
+  /**
+     * Current organizer service-fee rate
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
   visibility?: EventVisibility;
   travel?: TravelDetails;
 };
@@ -492,6 +498,11 @@ export interface Order {
   subtotal: number;
   discount: number;
   fee: number;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
   total: number;
   currency: string;
   status: OrderStatus;
@@ -720,6 +731,22 @@ export interface AdminOrganizerActivationFeeAdjustmentLog {
   adjustedAt: string;
 }
 
+export interface AdminOrganizerServiceFeeAdjustmentLog {
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  previousPercent: number;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  newPercent: number;
+  adjustedBy: string;
+  adjustedAt: string;
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -744,6 +771,37 @@ export interface AdminUser {
   organizerFeeAmount: number | null;
   hasActiveFeePayment: boolean;
   feeAdjustments: AdminOrganizerActivationFeeAdjustmentLog[];
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
+  serviceFeeAdjustments: AdminOrganizerServiceFeeAdjustmentLog[];
+}
+
+export interface AdminOrganizerServiceFeeUpdate {
+  /**
+     * Set 0 to waive the ViTicket service fee for future reservations.
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
+}
+
+export interface AdminOrganizerServiceFeeAdjustment {
+  userId: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  previousPercent: number;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  serviceFeePercent: number;
+  adjustedBy: string;
+  adjustedAt: string;
 }
 
 export interface AdminOrganizerActivationFeeAdjustmentInput {

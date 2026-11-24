@@ -122,7 +122,7 @@ export default function Documentation() {
               <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#22C35D]" />
               <p className="text-xs leading-relaxed text-[#B9CCBF]">Nylon Pay processes mobile-money payments. Tickets are issued only after the full amount is verified. If checkout is unavailable, no payment is taken from that page; try again later or contact the event organizer about the event.</p>
             </div>
-            <p>The buyer pays the listed order total, less any discount shown at checkout. ViTicket’s 6% system fee is taken from the ticket sale, not added on top of the buyer’s total. The organizer’s share is the remaining 94%.</p>
+            <p>The buyer pays the listed order total, less any discount shown at checkout. The organizer’s ViTicket service-fee rate is set by an administrator from 0% to 6% and is deducted from the sale, not added on top of the buyer’s total. Checkout shows the exact fee and organizer share for that booking.</p>
           </DocSection>
 
           <DocSection id="your-tickets" eyebrow="04 · After checkout" title="Find, download, transfer, or request a refund">
@@ -169,8 +169,8 @@ export default function Documentation() {
               </div>
               <div className="vt-surface p-4">
                 <div className="vt-label">Ticket sale split</div>
-                <div className="mt-2 text-xl font-bold">6% / 94%</div>
-                <p className="mt-2 text-xs leading-relaxed text-[#7E9A88]">ViTicket retains 6%; the organizer receives the remaining 94% of the ticket sale.</p>
+                <div className="mt-2 text-xl font-bold">0%–6%</div>
+                <p className="mt-2 text-xs leading-relaxed text-[#7E9A88]">An administrator sets each organizer’s fee rate. A 0% rate waives the ViTicket fee; otherwise the remaining sale proceeds go to the organizer.</p>
               </div>
             </div>
             <p>Automatic organizer transfers use Nylon Pay. The organizer’s verified payout phone must be ready to receive transfers. Accrued organizer shares below UGX 5,000 carry forward; eligible transfers are sent once the balance reaches UGX 5,000. A transfer is only shown as paid after provider confirmation. The organizer Settlements page shows sales totals, the available share, payout readiness, and payout history.</p>
@@ -192,7 +192,7 @@ export default function Documentation() {
               'Live users separates active signed-in accounts from anonymous browser sessions. Counts refresh every 15 seconds, and inactive presence expires after 2 minutes.',
               'Performance provides ticket-sales line, bar, and category-share charts over 7, 30, or 90 days.',
               'Payments displays recent ticket-sale and organizer activation-fee records, with paid amount and successful, pending, and failed counts, plus status filters.',
-              'Users supports search and paginated account details. Admins can lower an organizer activation fee or waive it; a fee cannot be changed after its payment has started.',
+              'Users supports search and paginated account details. Admins can lower an organizer activation fee or waive it, and set each approved organizer’s ticket service fee from 0% to 6%.',
               'Applications lets administrators review identity submissions and approve or decline organizer applications.',
               'Events provides marketplace listing controls, while Homepage CMS edits public homepage text and announcements.',
             ]} />

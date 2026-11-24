@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { TicketPaymentStatus } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
-import { complete, fail, mutateOrder, verifiedClerkIdentity, type TicketPaymentSettlement, type VerifiedIdentity } from "./ticketing";
+import { calculateServiceFee, complete, fail, mutateOrder, verifiedClerkIdentity, type TicketPaymentSettlement, type VerifiedIdentity } from "./ticketing";
 import {
   assertTicketCollectionReady,
   createTicketCollection,
@@ -23,6 +23,7 @@ type OrderPaymentRow = {
     subtotal: number;
     discount: number;
     fee: number;
+    serviceFeePercent?: number;
     total: number;
     travel?: unknown;
     currency: string;
@@ -226,7 +227,8 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     const subtotal = Math.max(0, Number(order.data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(order.data.discount) || 0));
     const buyerTotal = subtotal - discount;
-    const fee = Math.round(buyerTotal * 0.06);
+    const serviceFeePercent = Number(order.data.serviceFeePercent ?? 6);
+    const fee = calculateServiceFee(subtotal, discount, serviceFeePercent);
     if (!Number.isSafeInteger(buyerTotal) || buyerTotal < 500 || buyerTotal > 10_000_000) {
       fail(400, "Nylon Pay accepts ticket totals from UGX 500 to UGX 10,000,000.");
     }
@@ -235,7 +237,7 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     const reference = randomUUID();
     const paymentId = randomUUID();
     const extendedExpiry = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
-    order.data = { ...order.data, fee, total: buyerTotal };
+    order.data = { ...order.data, fee, serviceFeePercent, total: buyerTotal };
     const stored = {
       ...order.data,
       expiresAt: extendedExpiry,

@@ -90,7 +90,7 @@ export default function EventDetail() {
   const unit = chosenTier?.price ?? event.price;
   const count = event.seated ? seats.length : qty;
   const maxQty = Math.min(8, event.remaining);
-  const p = pricing(unit, count);
+  const p = pricing(unit, count, event.serviceFeePercent);
   const soldOut = event.remaining <= 0;
   const canReserve = !!chosenTier && !soldOut && count >= 1 && count <= 8 && payment.data?.mode === 'live';
 
@@ -287,9 +287,9 @@ export default function EventDetail() {
 
             <div className="mt-5 pt-4 border-t border-dashed border-[#213528] space-y-2 text-sm">
               <Row l={`${count} x ${chosenTier?.name ?? 'ticket'}`} v={ugx(p.subtotal)} />
-              <Row l="Viticket system fee (6%, from sale)" v={ugx(p.fee)} />
+              <Row l={`ViTicket system fee (${event.serviceFeePercent}%, from sale)`} v={ugx(p.fee)} />
               <div className="flex justify-between pt-2 text-base font-bold"><span>Total due</span><span data-testid="text-total">{ugx(p.total)}</span></div>
-              <p className="text-[11px] leading-relaxed text-[#7E9A88]">The 6% fee is deducted from the ticket sale, not added to your price. The organizer receives the remaining 94%.</p>
+              <p className="text-[11px] leading-relaxed text-[#7E9A88]">{event.serviceFeePercent === 0 ? 'No ViTicket service fee is deducted from this sale.' : `The ${event.serviceFeePercent}% fee is deducted from the ticket sale, not added to your price. The organizer receives the remainder.`}</p>
             </div>
 
             <button className="vt-btn vt-primary w-full h-12 mt-5 text-[15px]" disabled={!canReserve || reserve.isPending || payment.isLoading || payment.isError} onClick={submit} data-testid="button-reserve">

@@ -8,7 +8,7 @@ export default function OrganizerPayouts() {
   const summary = useGetOrganizerPayouts();
   return (
     <div className="mx-auto max-w-5xl px-4 md:px-8 pt-8 md:pt-14">
-      <PageHeader eyebrow="Organizer finance" title="Settlements & payouts" sub="ViTicket retains 6% of each verified ticket sale. Nylon Pay automatically transfers the remaining 94% after recipient verification and once your accrued share reaches UGX 5,000." />
+      <PageHeader eyebrow="Organizer finance" title="Settlements & payouts" sub="Each verified sale uses the ViTicket service-fee rate shown at checkout. Nylon Pay automatically transfers your remaining share after recipient verification and once your accrued balance reaches UGX 5,000." />
       {summary.isError ? <div className="mt-8"><ErrorState onRetry={() => summary.refetch()} /></div> : (
         <>
           <div className="grid sm:grid-cols-2 gap-4 mt-8">
@@ -20,7 +20,7 @@ export default function OrganizerPayouts() {
             <section className="vt-surface p-6 bg-[#1E3A24] border-[#2a4d33]">
               <div className="vt-label">Organizer share not transferred</div>
               <div className="text-3xl font-extrabold mt-2">{ugx(summary.data?.available ?? 0)}</div>
-              <div className="text-sm text-[#cfe0d4] mt-2">After ViTicket’s 6% system fee. Balances below UGX 5,000 carry forward.</div>
+              <div className="text-sm text-[#cfe0d4] mt-2">After applicable service fees. Balances below UGX 5,000 carry forward.</div>
             </section>
           </div>
 

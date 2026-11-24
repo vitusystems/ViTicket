@@ -42,6 +42,10 @@ export const listTravelResponseOneTicketTypesMax = 4;
 export const listTravelResponseOneCapacityMin = 10;
 export const listTravelResponseOneCapacityMax = 10000;
 
+export const listTravelResponseTwoServiceFeePercentMin = 0;
+export const listTravelResponseTwoServiceFeePercentMax = 6;
+export const listTravelResponseTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -69,6 +73,7 @@ export const ListTravelResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(listTravelResponseTwoServiceFeePercentMin).max(listTravelResponseTwoServiceFeePercentMax).multipleOf(listTravelResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -314,6 +319,16 @@ export const ListAdminUsersQueryParams = zod.object({
 export const listAdminUsersResponseUsersItemOrganizerFeeAmountMin = 0;
 export const listAdminUsersResponseUsersItemOrganizerFeeAmountMax = 50000;
 
+export const listAdminUsersResponseUsersItemServiceFeePercentMin = 0;
+export const listAdminUsersResponseUsersItemServiceFeePercentMax = 6;
+export const listAdminUsersResponseUsersItemServiceFeePercentMultipleOf = 0.01;
+
+export const listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemPreviousPercentMin = 0;
+export const listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemPreviousPercentMax = 6;
+
+export const listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemNewPercentMin = 0;
+export const listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemNewPercentMax = 6;
+
 
 
 export const ListAdminUsersResponse = zod.object({
@@ -335,6 +350,14 @@ export const ListAdminUsersResponse = zod.object({
   "id": zod.string(),
   "previousAmount": zod.number().int(),
   "newAmount": zod.number().int(),
+  "adjustedBy": zod.string(),
+  "adjustedAt": zod.coerce.date()
+})),
+  "serviceFeePercent": zod.number().min(listAdminUsersResponseUsersItemServiceFeePercentMin).max(listAdminUsersResponseUsersItemServiceFeePercentMax).multipleOf(listAdminUsersResponseUsersItemServiceFeePercentMultipleOf),
+  "serviceFeeAdjustments": zod.array(zod.object({
+  "id": zod.string(),
+  "previousPercent": zod.number().min(listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemPreviousPercentMin).max(listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemPreviousPercentMax),
+  "newPercent": zod.number().min(listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemNewPercentMin).max(listAdminUsersResponseUsersItemServiceFeeAdjustmentsItemNewPercentMax),
   "adjustedBy": zod.string(),
   "adjustedAt": zod.coerce.date()
 }))
@@ -368,6 +391,37 @@ export const AdjustAdminOrganizerActivationFeeResponse = zod.object({
   "feeAmount": zod.number().int().min(adjustAdminOrganizerActivationFeeResponseFeeAmountMin).max(adjustAdminOrganizerActivationFeeResponseFeeAmountMax),
   "status": zod.enum(['pending_payment', 'pending_review', 'approved', 'rejected']),
   "feeStatus": zod.enum(['pending', 'paid', 'waived']),
+  "adjustedBy": zod.string(),
+  "adjustedAt": zod.coerce.date()
+})
+
+
+export const AdjustAdminOrganizerServiceFeeParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const adjustAdminOrganizerServiceFeeBodyServiceFeePercentMin = 0;
+export const adjustAdminOrganizerServiceFeeBodyServiceFeePercentMax = 6;
+export const adjustAdminOrganizerServiceFeeBodyServiceFeePercentMultipleOf = 0.01;
+
+
+
+export const AdjustAdminOrganizerServiceFeeBody = zod.object({
+  "serviceFeePercent": zod.number().min(adjustAdminOrganizerServiceFeeBodyServiceFeePercentMin).max(adjustAdminOrganizerServiceFeeBodyServiceFeePercentMax).multipleOf(adjustAdminOrganizerServiceFeeBodyServiceFeePercentMultipleOf).describe('Set 0 to waive the ViTicket service fee for future reservations.')
+})
+
+export const adjustAdminOrganizerServiceFeeResponsePreviousPercentMin = 0;
+export const adjustAdminOrganizerServiceFeeResponsePreviousPercentMax = 6;
+
+export const adjustAdminOrganizerServiceFeeResponseServiceFeePercentMin = 0;
+export const adjustAdminOrganizerServiceFeeResponseServiceFeePercentMax = 6;
+
+
+
+export const AdjustAdminOrganizerServiceFeeResponse = zod.object({
+  "userId": zod.string(),
+  "previousPercent": zod.number().min(adjustAdminOrganizerServiceFeeResponsePreviousPercentMin).max(adjustAdminOrganizerServiceFeeResponsePreviousPercentMax),
+  "serviceFeePercent": zod.number().min(adjustAdminOrganizerServiceFeeResponseServiceFeePercentMin).max(adjustAdminOrganizerServiceFeeResponseServiceFeePercentMax),
   "adjustedBy": zod.string(),
   "adjustedAt": zod.coerce.date()
 })
@@ -497,6 +551,10 @@ export const listAdminEventsResponseOneOneTicketTypesMax = 4;
 export const listAdminEventsResponseOneOneCapacityMin = 10;
 export const listAdminEventsResponseOneOneCapacityMax = 10000;
 
+export const listAdminEventsResponseOneTwoServiceFeePercentMin = 0;
+export const listAdminEventsResponseOneTwoServiceFeePercentMax = 6;
+export const listAdminEventsResponseOneTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -524,6 +582,7 @@ export const ListAdminEventsResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(listAdminEventsResponseOneTwoServiceFeePercentMin).max(listAdminEventsResponseOneTwoServiceFeePercentMax).multipleOf(listAdminEventsResponseOneTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -576,6 +635,10 @@ export const updateAdminEventResponseOneOneTicketTypesMax = 4;
 export const updateAdminEventResponseOneOneCapacityMin = 10;
 export const updateAdminEventResponseOneOneCapacityMax = 10000;
 
+export const updateAdminEventResponseOneTwoServiceFeePercentMin = 0;
+export const updateAdminEventResponseOneTwoServiceFeePercentMax = 6;
+export const updateAdminEventResponseOneTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -603,6 +666,7 @@ export const UpdateAdminEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(updateAdminEventResponseOneTwoServiceFeePercentMin).max(updateAdminEventResponseOneTwoServiceFeePercentMax).multipleOf(updateAdminEventResponseOneTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -918,6 +982,10 @@ export const listEventsResponseOneTicketTypesMax = 4;
 export const listEventsResponseOneCapacityMin = 10;
 export const listEventsResponseOneCapacityMax = 10000;
 
+export const listEventsResponseTwoServiceFeePercentMin = 0;
+export const listEventsResponseTwoServiceFeePercentMax = 6;
+export const listEventsResponseTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -945,6 +1013,7 @@ export const ListEventsResponseItem = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(listEventsResponseTwoServiceFeePercentMin).max(listEventsResponseTwoServiceFeePercentMax).multipleOf(listEventsResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1029,6 +1098,10 @@ export const createEventResponseOneTicketTypesMax = 4;
 export const createEventResponseOneCapacityMin = 10;
 export const createEventResponseOneCapacityMax = 10000;
 
+export const createEventResponseTwoServiceFeePercentMin = 0;
+export const createEventResponseTwoServiceFeePercentMax = 6;
+export const createEventResponseTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1056,6 +1129,7 @@ export const CreateEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(createEventResponseTwoServiceFeePercentMin).max(createEventResponseTwoServiceFeePercentMax).multipleOf(createEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1124,6 +1198,10 @@ export const getEventResponseOneTicketTypesMax = 4;
 export const getEventResponseOneCapacityMin = 10;
 export const getEventResponseOneCapacityMax = 10000;
 
+export const getEventResponseTwoServiceFeePercentMin = 0;
+export const getEventResponseTwoServiceFeePercentMax = 6;
+export const getEventResponseTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1151,6 +1229,7 @@ export const GetEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(getEventResponseTwoServiceFeePercentMin).max(getEventResponseTwoServiceFeePercentMax).multipleOf(getEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1238,6 +1317,10 @@ export const updateEventResponseOneTicketTypesMax = 4;
 export const updateEventResponseOneCapacityMin = 10;
 export const updateEventResponseOneCapacityMax = 10000;
 
+export const updateEventResponseTwoServiceFeePercentMin = 0;
+export const updateEventResponseTwoServiceFeePercentMax = 6;
+export const updateEventResponseTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1265,6 +1348,7 @@ export const UpdateEventResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(updateEventResponseTwoServiceFeePercentMin).max(updateEventResponseTwoServiceFeePercentMax).multipleOf(updateEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1311,6 +1395,10 @@ export const getDiscoveryResponseFeaturedItemOneTicketTypesMax = 4;
 export const getDiscoveryResponseFeaturedItemOneCapacityMin = 10;
 export const getDiscoveryResponseFeaturedItemOneCapacityMax = 10000;
 
+export const getDiscoveryResponseFeaturedItemTwoServiceFeePercentMin = 0;
+export const getDiscoveryResponseFeaturedItemTwoServiceFeePercentMax = 6;
+export const getDiscoveryResponseFeaturedItemTwoServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1342,6 +1430,7 @@ export const GetDiscoveryResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMin).max(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMax).multipleOf(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1357,6 +1446,10 @@ export const GetDiscoveryResponse = zod.object({
 })))
 })
 
+
+export const listOrdersResponseServiceFeePercentMin = 0;
+export const listOrdersResponseServiceFeePercentMax = 6;
+export const listOrdersResponseServiceFeePercentMultipleOf = 0.01;
 
 
 
@@ -1375,6 +1468,7 @@ export const ListOrdersResponseItem = zod.object({
   "subtotal": zod.number().int(),
   "discount": zod.number().int(),
   "fee": zod.number().int(),
+  "serviceFeePercent": zod.number().min(listOrdersResponseServiceFeePercentMin).max(listOrdersResponseServiceFeePercentMax).multipleOf(listOrdersResponseServiceFeePercentMultipleOf),
   "total": zod.number().int(),
   "currency": zod.string(),
   "status": zod.enum(['held', 'confirmed', 'expired', 'refund_requested']),
@@ -1436,6 +1530,10 @@ export const ReserveTicketsBody = zod.object({
   "seats": zod.array(zod.string()).max(reserveTicketsBodySeatsMax).optional()
 })
 
+export const reserveTicketsResponseServiceFeePercentMin = 0;
+export const reserveTicketsResponseServiceFeePercentMax = 6;
+export const reserveTicketsResponseServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1453,6 +1551,7 @@ export const ReserveTicketsResponse = zod.object({
   "subtotal": zod.number().int(),
   "discount": zod.number().int(),
   "fee": zod.number().int(),
+  "serviceFeePercent": zod.number().min(reserveTicketsResponseServiceFeePercentMin).max(reserveTicketsResponseServiceFeePercentMax).multipleOf(reserveTicketsResponseServiceFeePercentMultipleOf),
   "total": zod.number().int(),
   "currency": zod.string(),
   "status": zod.enum(['held', 'confirmed', 'expired', 'refund_requested']),
@@ -1603,6 +1702,10 @@ export const RequestRefundBody = zod.object({
   "reason": zod.string().min(requestRefundBodyReasonMin).max(requestRefundBodyReasonMax)
 })
 
+export const requestRefundResponseServiceFeePercentMin = 0;
+export const requestRefundResponseServiceFeePercentMax = 6;
+export const requestRefundResponseServiceFeePercentMultipleOf = 0.01;
+
 
 
 
@@ -1620,6 +1723,7 @@ export const RequestRefundResponse = zod.object({
   "subtotal": zod.number().int(),
   "discount": zod.number().int(),
   "fee": zod.number().int(),
+  "serviceFeePercent": zod.number().min(requestRefundResponseServiceFeePercentMin).max(requestRefundResponseServiceFeePercentMax).multipleOf(requestRefundResponseServiceFeePercentMultipleOf),
   "total": zod.number().int(),
   "currency": zod.string(),
   "status": zod.enum(['held', 'confirmed', 'expired', 'refund_requested']),
@@ -1695,6 +1799,14 @@ export const getOrganizerSummaryResponseEventsItemOneTicketTypesMax = 4;
 export const getOrganizerSummaryResponseEventsItemOneCapacityMin = 10;
 export const getOrganizerSummaryResponseEventsItemOneCapacityMax = 10000;
 
+export const getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMin = 0;
+export const getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMax = 6;
+export const getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMultipleOf = 0.01;
+
+
+export const getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMin = 0;
+export const getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMax = 6;
+export const getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMultipleOf = 0.01;
 
 
 
@@ -1732,6 +1844,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "remaining": zod.number().int(),
   "reservedSeats": zod.array(zod.string()),
   "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMin).max(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMax).multipleOf(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
@@ -1758,6 +1871,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "subtotal": zod.number().int(),
   "discount": zod.number().int(),
   "fee": zod.number().int(),
+  "serviceFeePercent": zod.number().min(getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMin).max(getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMax).multipleOf(getOrganizerSummaryResponseRecentOrdersItemServiceFeePercentMultipleOf),
   "total": zod.number().int(),
   "currency": zod.string(),
   "status": zod.enum(['held', 'confirmed', 'expired', 'refund_requested']),

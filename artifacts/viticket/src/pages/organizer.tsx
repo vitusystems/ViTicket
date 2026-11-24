@@ -26,7 +26,7 @@ export default function Organizer() {
   const s = summary.data;
   const mine = (all.data ?? []).filter((e) => e.isOwned);
   const stats = s ? [
-    { l: 'Organizer share (94%)', v: ugx(s.revenue), sub: 'After viticket’s 6% system fee' },
+    { l: 'Organizer share', v: ugx(s.revenue), sub: 'After the applicable per-sale fee' },
     { l: 'Tickets sold', v: s.ticketCount.toLocaleString(), sub: `${s.checkedInCount} checked in` },
     { l: 'Your events', v: String(s.eventCount), sub: 'Live in the catalogue' },
     { l: 'Refund requests', v: String(s.refundCount), sub: s.refundCount ? 'Needs a look' : 'All quiet' },

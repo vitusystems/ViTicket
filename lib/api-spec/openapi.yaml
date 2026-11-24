@@ -185,6 +185,26 @@ paths:
               schema: { $ref: "#/components/schemas/AdminOrganizerActivationFeeAdjustment" }
         "409":
           description: Fee cannot be changed after payment starts or completes
+  /admin/users/{userId}/service-fee:
+    post:
+      operationId: adjustAdminOrganizerServiceFee
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminOrganizerServiceFeeUpdate" }
+      responses:
+        "200":
+          description: Organizer ticket service-fee rate updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrganizerServiceFeeAdjustment" }
+        "403":
+          description: Only an unlocked platform admin can change organizer service fees
+        "404":
+          description: Organizer account not found
   /admin/performance:
     get:
       operationId: getAdminPerformance
@@ -879,7 +899,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/EventInput" }
         - type: object
-          required: [id, image, featured, organizer, remaining, reservedSeats, isOwned]
+          required: [id, image, featured, organizer, remaining, reservedSeats, isOwned, serviceFeePercent]
           properties:
             id: { type: string }
             image: { type: string }
@@ -888,6 +908,7 @@ components:
             remaining: { type: integer }
             reservedSeats: { type: array, items: { type: string } }
             isOwned: { type: boolean }
+            serviceFeePercent: { type: number, minimum: 0, maximum: 6, multipleOf: 0.01, description: Current organizer service-fee rate, set by ViTicket administration }
             visibility: { type: string, enum: [published, hidden] }
             travel: { $ref: "#/components/schemas/TravelDetails" }
     Discovery:
@@ -953,7 +974,7 @@ components:
         travel: { $ref: "#/components/schemas/TravelDetails" }
     Order:
       type: object
-      required: [id, eventId, eventTitle, eventImage, eventDate, venue, tier, quantity, seats, subtotal, discount, fee, total, currency, status, expiresAt, createdAt, tickets]
+      required: [id, eventId, eventTitle, eventImage, eventDate, venue, tier, quantity, seats, subtotal, discount, fee, serviceFeePercent, total, currency, status, expiresAt, createdAt, tickets]
       properties:
         id: { type: string }
         eventId: { type: string }
@@ -967,6 +988,7 @@ components:
         subtotal: { type: integer }
         discount: { type: integer }
         fee: { type: integer }
+        serviceFeePercent: { type: number, minimum: 0, maximum: 6, multipleOf: 0.01 }
         total: { type: integer }
         currency: { type: string }
         status: { type: string, enum: [held, confirmed, expired, refund_requested] }
@@ -978,7 +1000,7 @@ components:
       type: object
       required: [revenue, grossSales, serviceFees, ticketCount, checkedInCount, eventCount, refundCount, events, recentOrders]
       properties:
-        # revenue is the organizer's 94% share after viticket's 6% system fee.
+        # revenue is the organizer's sale total after the applicable ViTicket service fee.
         revenue: { type: integer }
         grossSales: { type: integer }
         serviceFees: { type: integer }
@@ -1110,7 +1132,7 @@ components:
         expiresInSeconds: { type: integer, const: 120 }
     AdminUser:
       type: object
-      required: [id, name, email, phone, role, createdAt, lastActiveAt, paidTickets, paidOrders, organizerStatus, organizerFeeStatus, organizerFeeAmount, hasActiveFeePayment, feeAdjustments]
+      required: [id, name, email, phone, role, createdAt, lastActiveAt, paidTickets, paidOrders, organizerStatus, organizerFeeStatus, organizerFeeAmount, hasActiveFeePayment, feeAdjustments, serviceFeePercent, serviceFeeAdjustments]
       properties:
         id: { type: string }
         name: { type: string }
@@ -1126,6 +1148,31 @@ components:
         organizerFeeAmount: { type: ["integer", "null"], minimum: 0, maximum: 50000 }
         hasActiveFeePayment: { type: boolean }
         feeAdjustments: { type: array, items: { $ref: "#/components/schemas/AdminOrganizerActivationFeeAdjustmentLog" } }
+        serviceFeePercent: { type: number, minimum: 0, maximum: 6, multipleOf: 0.01 }
+        serviceFeeAdjustments: { type: array, items: { $ref: "#/components/schemas/AdminOrganizerServiceFeeAdjustmentLog" } }
+    AdminOrganizerServiceFeeUpdate:
+      type: object
+      required: [serviceFeePercent]
+      properties:
+        serviceFeePercent: { type: number, minimum: 0, maximum: 6, multipleOf: 0.01, description: "Set 0 to waive the ViTicket service fee for future reservations." }
+    AdminOrganizerServiceFeeAdjustmentLog:
+      type: object
+      required: [id, previousPercent, newPercent, adjustedBy, adjustedAt]
+      properties:
+        id: { type: string }
+        previousPercent: { type: number, minimum: 0, maximum: 6 }
+        newPercent: { type: number, minimum: 0, maximum: 6 }
+        adjustedBy: { type: string }
+        adjustedAt: { type: string, format: date-time }
+    AdminOrganizerServiceFeeAdjustment:
+      type: object
+      required: [userId, previousPercent, serviceFeePercent, adjustedBy, adjustedAt]
+      properties:
+        userId: { type: string }
+        previousPercent: { type: number, minimum: 0, maximum: 6 }
+        serviceFeePercent: { type: number, minimum: 0, maximum: 6 }
+        adjustedBy: { type: string }
+        adjustedAt: { type: string, format: date-time }
     AdminOrganizerActivationFeeAdjustmentInput:
       type: object
       required: [amount]

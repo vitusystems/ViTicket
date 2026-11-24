@@ -23,9 +23,21 @@ export class TicketingError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 export function fail(status: number, message: string): never { throw new TicketingError(status, message); }
-export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; visibility?: "published" | "hidden"; travel?: TravelDetails };
-type StoredEventData = Omit<EventData, "ticketTypes"> & { ticketTypes?: EventTicketType[] };
-type EventRow = { id: string; owner: string | null; data: StoredEventData };
+export const DEFAULT_SERVICE_FEE_PERCENT = 6;
+export function serviceFeePercentToBasisPoints(percent: number) {
+  const scaled = percent * 100;
+  if (!Number.isFinite(percent) || percent < 0 || percent > DEFAULT_SERVICE_FEE_PERCENT || Math.abs(scaled - Math.round(scaled)) > 1e-8) {
+    fail(400, "Set the service fee from 0% to 6% in increments of 0.01%.");
+  }
+  return Math.round(scaled);
+}
+export function calculateServiceFee(subtotal: number, discount: number, serviceFeePercent: number) {
+  const buyerTotal = Math.max(0, subtotal - Math.min(subtotal, Math.max(0, discount)));
+  return Math.round(buyerTotal * serviceFeePercent / 100);
+}
+export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; serviceFeePercent: number; visibility?: "published" | "hidden"; travel?: TravelDetails };
+type StoredEventData = Omit<EventData, "ticketTypes" | "serviceFeePercent"> & { ticketTypes?: EventTicketType[]; serviceFeePercent?: number };
+type EventRow = { id: string; owner: string | null; data: StoredEventData; service_fee_basis_points?: number };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "nylonpay" | "marzpay" | "free" };
 type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null }> };
@@ -36,11 +48,18 @@ export function orderView(row: OrderRow): Order {
   const data = { ...row.data };
   const paymentData = data as Order & { nylonpay?: { state?: string }; marzpay?: { state?: string } };
   const paymentState = paymentData.nylonpay?.state ?? paymentData.marzpay?.state ?? "";
+  const requestedPercent = Number((data as Order & { serviceFeePercent?: number }).serviceFeePercent);
+  const serviceFeePercent = Number.isFinite(requestedPercent) &&
+    requestedPercent >= 0 && requestedPercent <= DEFAULT_SERVICE_FEE_PERCENT &&
+    Math.abs(requestedPercent * 100 - Math.round(requestedPercent * 100)) <= 1e-8
+    ? requestedPercent
+    : DEFAULT_SERVICE_FEE_PERCENT;
+  data.serviceFeePercent = serviceFeePercent;
   if (row.status === "held" && !["initiating", "processing", "paid"].includes(paymentState)) {
     const subtotal = Math.max(0, Number(data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(data.discount) || 0));
     const buyerTotal = subtotal - discount;
-    data.fee = Math.round(buyerTotal * 0.06);
+    data.fee = calculateServiceFee(subtotal, discount, serviceFeePercent);
     data.total = buyerTotal;
   }
   return { ...data, status };
@@ -56,12 +75,13 @@ function legacyTicketTypes(event: Pick<EventInput, "price" | "vipPrice">): Event
     { name: "VIP", price: Number(event.vipPrice) },
   ];
 }
-function normalizeEventData(data: StoredEventData): EventData {
+function normalizeEventData(data: StoredEventData, serviceFeePercent: number): EventData {
   const ticketTypes = data.ticketTypes?.length ? data.ticketTypes : legacyTicketTypes(data);
   const lowestPrice = Math.min(...ticketTypes.map((ticket) => ticket.price));
   return {
     ...data,
     ticketTypes,
+    serviceFeePercent,
     price: lowestPrice,
     vipPrice: ticketTypes.find((ticket) => ticket.name === "VIP")?.price ?? lowestPrice,
   };
@@ -72,12 +92,12 @@ export async function getOrders(owner: string) {
 }
 export async function getEvents(owner: string | null) {
   const events = await pool.query<EventRow>(
-    "SELECT id, owner, data FROM viticket_events WHERE owner IS NOT NULL AND EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=viticket_events.owner) ORDER BY data->>'startsAt'",
+    "SELECT e.id,e.owner,e.data,a.service_fee_basis_points FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE e.owner IS NOT NULL ORDER BY e.data->>'startsAt'",
   );
   const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE (o.status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (o.status='held' AND o.expires_at>NOW())");
   const orders = held.rows.map(orderView);
   return events.rows.map(row => {
-    const event = normalizeEventData(row.data);
+    const event = normalizeEventData(row.data, Number(row.service_fee_basis_points ?? 600) / 100);
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
     return {
       ...event, id: row.id, isOwned: Boolean(owner && row.owner === owner),
@@ -162,6 +182,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
     const event: EventData = {
       ...normalizedInput, ticketTypes, id: eventId, image: savedImage,
       featured: adminFeatured, visibility: adminVisibility, organizer: "Your events",
+      serviceFeePercent: DEFAULT_SERVICE_FEE_PERCENT,
     };
     await client.query("INSERT INTO viticket_events(id, owner, data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data", [eventId, owner, JSON.stringify(event)]);
     await client.query("COMMIT");
@@ -176,10 +197,13 @@ export async function reserve(owner: string, input: { eventId: string; tier: Tic
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.eventId]);
-    const { rows } = await client.query<EventRow>("SELECT id,owner,data FROM viticket_events WHERE id=$1 AND owner IS NOT NULL AND EXISTS(SELECT 1 FROM viticket_accounts a WHERE a.id=owner)", [input.eventId]);
+    const { rows } = await client.query<EventRow>(
+      "SELECT e.id,e.owner,e.data,a.service_fee_basis_points FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE e.id=$1 AND e.owner IS NOT NULL",
+      [input.eventId],
+    );
     const storedEvent = rows[0]?.data;
     if (!storedEvent) fail(404, "Event not found.");
-    const event = normalizeEventData(storedEvent);
+    const event = normalizeEventData(storedEvent, Number(rows[0].service_fee_basis_points ?? 600) / 100);
     if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
     if (event.travel) fail(503, "Travel bookings are coming soon.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
@@ -202,12 +226,12 @@ export async function reserve(owner: string, input: { eventId: string; tier: Tic
     if (!chosenTicketType) fail(400, "This ticket type is not available for this event.");
     const subtotal = chosenTicketType.price * input.quantity;
     const discount = 0;
-    const fee = Math.round((subtotal - discount) * 0.06);
+    const fee = calculateServiceFee(subtotal, discount, event.serviceFeePercent);
     const now = new Date();
     const order: Order = {
       id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: publicEventImage(event.id, event.image),
       eventDate: event.startsAt, venue: event.venue, tier: input.tier, quantity: input.quantity, seats,
-      subtotal, discount, fee, total: subtotal - discount, currency: "UGX", status: "held",
+      subtotal, discount, fee, serviceFeePercent: event.serviceFeePercent, total: subtotal - discount, currency: "UGX", status: "held",
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 600000).toISOString(), tickets: [],
       ...(event.travel ? { travel: event.travel } : {}),
     };

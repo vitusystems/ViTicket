@@ -32,6 +32,8 @@ import type {
   AdminOrganizerActivationFeeAdjustment,
   AdminOrganizerActivationFeeAdjustmentInput,
   AdminOrganizerApplication,
+  AdminOrganizerServiceFeeAdjustment,
+  AdminOrganizerServiceFeeUpdate,
   AdminOverview,
   AdminPayments,
   AdminPerformance,
@@ -1419,6 +1421,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAdjustAdminOrganizerActivationFeeMutationOptions(options), queryClient);
+    }
+
+export const getAdjustAdminOrganizerServiceFeeUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/service-fee`
+}
+
+export const adjustAdminOrganizerServiceFee = async (userId: string,
+    adminOrganizerServiceFeeUpdate: AdminOrganizerServiceFeeUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminOrganizerServiceFeeAdjustment> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminOrganizerServiceFeeAdjustment>(getAdjustAdminOrganizerServiceFeeUrl(userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminOrganizerServiceFeeUpdate)
+  }
+);}
+
+
+
+
+
+export const getAdjustAdminOrganizerServiceFeeMutationKey = () => ['adjustAdminOrganizerServiceFee'] as const;
+
+export const getAdjustAdminOrganizerServiceFeeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>, TError,AdjustAdminOrganizerServiceFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>, TError,AdjustAdminOrganizerServiceFeeMutationVariables, TContext> => {
+
+const mutationKey = getAdjustAdminOrganizerServiceFeeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>, AdjustAdminOrganizerServiceFeeMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  adjustAdminOrganizerServiceFee(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdjustAdminOrganizerServiceFeeMutationResult = NonNullable<Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>>
+    export type AdjustAdminOrganizerServiceFeeMutationBody = BodyType<AdminOrganizerServiceFeeUpdate>
+    export type AdjustAdminOrganizerServiceFeeMutationError = ErrorType<void>
+    export type AdjustAdminOrganizerServiceFeeMutationVariables = {userId: string;data: BodyType<AdminOrganizerServiceFeeUpdate>}
+
+    export const useAdjustAdminOrganizerServiceFee = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>, TError,AdjustAdminOrganizerServiceFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adjustAdminOrganizerServiceFee>>,
+        TError,
+        AdjustAdminOrganizerServiceFeeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdjustAdminOrganizerServiceFeeMutationOptions(options), queryClient);
     }
 
 export const getGetAdminPerformanceUrl = (params?: GetAdminPerformanceParams,) => {

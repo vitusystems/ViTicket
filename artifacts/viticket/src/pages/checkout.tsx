@@ -90,7 +90,9 @@ export default function Checkout() {
                   <span>Total due</span><span>{ugx(order.total)}</span>
                 </div>
                 <p className="mt-2 rounded-lg border border-[#294333] bg-[#0b1510] p-3 text-xs leading-relaxed text-[#9db4a4]" data-testid="text-fee-allocation">
-                  Viticket retains a 6% system fee ({ugx(order.fee)}) from this sale. It is not added to your total; the organizer receives the remaining 94% ({ugx(order.total - order.fee)}).
+                  {order.serviceFeePercent === 0
+                    ? `No ViTicket service fee applies. The organizer receives ${ugx(order.total)} from this sale.`
+                    : `ViTicket retains ${order.serviceFeePercent}% (${ugx(order.fee)}) from this sale. It is not added to your total; the organizer receives ${ugx(order.total - order.fee)}.`}
                 </p>
               </div>
             </div>
