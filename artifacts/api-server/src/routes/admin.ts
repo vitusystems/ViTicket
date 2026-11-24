@@ -5,8 +5,9 @@ import { pool } from "@workspace/db";
 import {
   GetAdminSessionResponse, UnlockAdminDashboardBody, UnlockAdminDashboardResponse,
   GetAdminOverviewResponse, GetAdminPaymentsResponse, GetAdminPresenceResponse, GetAdminSiteContentResponse, UpdateAdminSiteContentBody,
-  UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams,
-  UpdateAdminEventBody, UpdateAdminEventResponse, ListAdminOrganizerApplicationsResponse,
+  UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams, DeleteAdminEventParams,
+  UpdateAdminEventBody, UpdateAdminEventResponse, UpdateAdminEventDetailsParams,
+  UpdateAdminEventDetailsBody, UpdateAdminEventDetailsResponse, ListAdminOrganizerApplicationsResponse,
   ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
   AdjustAdminOrganizerActivationFeeParams, AdjustAdminOrganizerActivationFeeBody, AdjustAdminOrganizerActivationFeeResponse,
   AdjustAdminOrganizerServiceFeeParams, AdjustAdminOrganizerServiceFeeBody, AdjustAdminOrganizerServiceFeeResponse,
@@ -17,7 +18,7 @@ import { accountContext } from "../middlewares/account";
 import { clearAdminSessionCookie, checkDashboardPassword, hasAdminSession, isPlatformAdmin, requireUnlockedAdmin, setAdminSessionCookie } from "../lib/admin-auth";
 import { decryptKyc } from "../lib/kyc";
 import { privateFile, streamPrivateFile } from "../lib/objectStorage";
-import { fail, getEvents } from "../lib/ticketing";
+import { fail, getEvents, saveEvent } from "../lib/ticketing";
 import { updateOrganizerServiceFee } from "../lib/organizer-service-fees";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import type { EventData } from "../lib/ticketing";
@@ -63,8 +64,8 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
   const [counts, sales] = await Promise.all([
     pool.query(
       `SELECT
-        (SELECT COUNT(*)::integer FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner) AS "eventCount",
-        (SELECT COUNT(*)::integer FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE COALESCE(e.data->>'visibility','published')='published') AS "publishedEventCount",
+        (SELECT COUNT(*)::integer FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE COALESCE(e.data->>'archived','false') <> 'true') AS "eventCount",
+        (SELECT COUNT(*)::integer FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE COALESCE(e.data->>'archived','false') <> 'true' AND COALESCE(e.data->>'visibility','published')='published') AS "publishedEventCount",
         (SELECT COUNT(*)::integer FROM viticket_accounts WHERE role='organizer') AS "organizerCount",
         (SELECT COUNT(*)::integer FROM viticket_organizer_applications WHERE status IN ('pending_payment','pending_review')) AS "pendingApplicationCount"`,
     ),
@@ -438,8 +439,26 @@ router.get("/admin/events", async (_req, res): Promise<void> => {
     ...event,
     ownerId: ownerById.get(event.id)!,
     visibility: (event as EventData).visibility ?? "published",
+    archived: event.archived,
   }));
   res.json(ListAdminEventsResponse.parse(items));
+});
+
+router.put("/admin/events/:id", async (req, res): Promise<void> => {
+  const { id } = UpdateAdminEventDetailsParams.parse(req.params);
+  const input = UpdateAdminEventDetailsBody.parse(req.body);
+  const owner = await pool.query<{ owner: string }>(
+    "SELECT owner FROM viticket_events WHERE id=$1 AND owner IS NOT NULL",
+    [id],
+  );
+  if (!owner.rows[0]) fail(404, "Event not found.");
+  const event = await saveEvent(owner.rows[0].owner, { ...input, startsAt: input.startsAt.toISOString() }, id);
+  res.json(UpdateAdminEventDetailsResponse.parse({
+    ...event,
+    ownerId: owner.rows[0].owner,
+    visibility: event.visibility ?? "published",
+    archived: event.archived,
+  }));
 });
 
 router.patch("/admin/events/:id", async (req, res): Promise<void> => {
@@ -455,7 +474,12 @@ router.patch("/admin/events/:id", async (req, res): Promise<void> => {
     );
     const row = result.rows[0];
     if (!row) fail(404, "Event not found.");
-    const nextData = { ...row.data, featured: input.featured, visibility: input.visibility };
+    const nextData = {
+      ...row.data,
+      featured: input.featured,
+      visibility: input.visibility,
+      archived: input.archived ?? row.data.archived === true,
+    };
     await client.query("UPDATE viticket_events SET data=$1 WHERE id=$2", [JSON.stringify(nextData), id]);
     await client.query("COMMIT");
   } catch (error) {
@@ -470,7 +494,36 @@ router.patch("/admin/events/:id", async (req, res): Promise<void> => {
     ...event,
     ownerId: (await pool.query<{ owner: string }>("SELECT owner FROM viticket_events WHERE id=$1", [id])).rows[0].owner,
     visibility: (event as EventData).visibility ?? input.visibility,
+    archived: event.archived,
   }));
+});
+
+router.delete("/admin/events/:id", async (req, res): Promise<void> => {
+  const { id } = DeleteAdminEventParams.parse(req.params);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [id]);
+    const result = await client.query<{ data: EventData }>(
+      "SELECT data FROM viticket_events WHERE id=$1 AND owner IS NOT NULL FOR UPDATE",
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row) fail(404, "Event not found.");
+    if (!row.data.archived) {
+      await client.query(
+        "UPDATE viticket_events SET data=$1 WHERE id=$2",
+        [JSON.stringify({ ...row.data, archived: true }), id],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  res.sendStatus(204);
 });
 
 async function adminApplication(id: string) {

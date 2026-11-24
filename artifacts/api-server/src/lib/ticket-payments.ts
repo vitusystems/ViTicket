@@ -32,6 +32,7 @@ type OrderPaymentRow = {
     nylonpay?: { state?: string; reference?: string; transactionId?: string; paymentId?: string; method?: string };
     marzpay?: { state?: string; reference?: string; transactionId?: string; paymentId?: string; method?: string };
   };
+  event_archived?: string;
   status: string;
   expires_at: Date;
 };
@@ -78,7 +79,8 @@ function toStatus(row: PaymentRow | undefined, amount: number): TicketPaymentSta
 
 async function ownedOrder(owner: string, id: string) {
   const result = await pool.query<OrderPaymentRow>(
-    "SELECT id,event_id,owner,data,status,expires_at FROM viticket_orders WHERE id=$1 AND owner=$2",
+    `SELECT o.id,o.event_id,o.owner,o.data,o.status,o.expires_at,e.data->>'archived' AS event_archived
+     FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id WHERE o.id=$1 AND o.owner=$2`,
     [id, owner],
   );
   if (!result.rows[0]) fail(404, "Booking not found in your account.");
@@ -162,6 +164,7 @@ async function tryAutomaticPayoutForOrder(orderId: string) {
 
 export async function startTicketPayment(owner: string, orderId: string, rawPhone: string): Promise<TicketPaymentStatus> {
   const initialOrder = await ownedOrder(owner, orderId);
+  if (initialOrder.event_archived === "true") fail(409, "This event has been removed from public listings, so checkout is no longer available.");
   if (initialOrder.data.travel) fail(503, "Travel bookings are coming soon.");
   const initialSubtotal = Math.max(0, Number(initialOrder.data.subtotal) || 0);
   const initialDiscount = Math.min(initialSubtotal, Math.max(0, Number(initialOrder.data.discount) || 0));
@@ -200,11 +203,14 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     if (!found.rows[0]) fail(404, "Booking not found in your account.");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [found.rows[0].event_id]);
     const orderResult = await client.query<OrderPaymentRow>(
-      "SELECT id,event_id,owner,data,status,expires_at FROM viticket_orders WHERE id=$1 AND owner=$2 FOR UPDATE",
+      `SELECT o.id,o.event_id,o.owner,o.data,o.status,o.expires_at,e.data->>'archived' AS event_archived
+       FROM viticket_orders o JOIN viticket_events e ON e.id=o.event_id
+       WHERE o.id=$1 AND o.owner=$2 FOR UPDATE OF o`,
       [orderId, owner],
     );
     const order = orderResult.rows[0];
     if (!order) fail(404, "Booking not found in your account.");
+    if (order.event_archived === "true") fail(409, "This event has been removed from public listings, so checkout is no longer available.");
     if (order.data.travel) fail(503, "Travel bookings are coming soon.");
     const current = await client.query<PaymentRow>(
       `SELECT p.id,p.order_id,p.reference,p.provider_transaction_id,p.status,p.amount,p.currency,p.message,p.created_at,p.updated_at,o.owner

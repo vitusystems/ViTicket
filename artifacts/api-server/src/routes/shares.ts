@@ -29,13 +29,13 @@ function requestOrigin(req: Request) {
   }
 }
 
-async function publicEvent(id: string, userId: string | null): Promise<ShareEventRow> {
+async function publicEvent(id: string, userId: string | null, allowArchived = false): Promise<ShareEventRow> {
   const result = await pool.query<ShareEventRow>(
     "SELECT e.id,e.owner,e.data FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE e.id=$1 AND e.owner IS NOT NULL",
     [id],
   );
   const event = result.rows[0];
-  if (!event || (event.data.visibility === "hidden" && event.owner !== userId)) fail(404, "Event not found.");
+  if (!event || (!allowArchived && event.data.archived === true) || (event.data.visibility === "hidden" && event.owner !== userId)) fail(404, "Event not found.");
   return event;
 }
 
@@ -93,7 +93,7 @@ router.get("/share/events/:id", async (req, res): Promise<void> => {
 
 router.get("/share/events/:id/image", async (req, res): Promise<void> => {
   const { id } = GetEventShareImageParams.parse(req.params);
-  const event = await publicEvent(id, getAuth(req).userId);
+  const event = await publicEvent(id, getAuth(req).userId, true);
   if (!event.data.image.startsWith("/objects/event-flyers/")) {
     res.redirect(302, event.data.image || "/images/vitickets-neon-orbit.png");
     return;

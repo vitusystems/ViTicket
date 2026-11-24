@@ -64,6 +64,21 @@ try {
   assert.equal(vvipOrder.subtotal, 10_000, "VVIP orders use the event's configured tier price.");
   const tableOrder = await reserve(buyers[1], { eventId: tiered.id, tier: "Table", quantity: 1 });
   assert.equal(tableOrder.subtotal, 25_000, "Table orders use the event's configured table price.");
+  const customTypesEvent = await saveEvent(organizer, {
+    ...input,
+    capacity: 20,
+    ticketTypes: [{ name: "Early Bird", price: 2500 }, { name: "Backstage", price: 12_000 }],
+  });
+  ids.push(customTypesEvent.id);
+  assert.deepEqual(customTypesEvent.ticketTypes, [
+    { name: "Early Bird", price: 2500 },
+    { name: "Backstage", price: 12_000 },
+  ], "Organizers can add ticket types beyond the built-in options.");
+  await rejected(() => saveEvent(organizer, {
+    ...input,
+    capacity: 20,
+    ticketTypes: [{ name: "Student", price: 1000 }, { name: "student", price: 1500 }],
+  }), 400);
   await rejected(() => saveEvent(organizer, {
     ...input,
     seated: true,
@@ -106,6 +121,13 @@ try {
   assert.equal((await getOrganizerOrders(organizer)).length, 4, "Organizer orders include the two new tiered test holds.");
   assert.equal((await getOrganizerOrders(otherOrganizer)).length, 2, "The other organizer sees only its own fee-test reservations.");
   await rejected(() => getOrganizerOrders(buyers[0]), 403);
+  const customTierOrder = await reserve(buyers[2], { eventId: customTypesEvent.id, tier: "Early Bird", quantity: 2 });
+  assert.equal(customTierOrder.subtotal, 5000, "Custom ticket labels are accepted for booking and use their configured price.");
+  await rejected(() => reserve(buyers[3], { eventId: customTypesEvent.id, tier: "General Admission", quantity: 1 }), 400);
+  await pool.query("UPDATE viticket_events SET data=data || '{\"archived\":true}'::jsonb WHERE id=$1", [customTypesEvent.id]);
+  assert.equal((await getEvents(organizer)).find(event => event.id === customTypesEvent.id)?.archived, true);
+  assert.equal((await getOrders(buyers[2])).some(order => order.id === customTierOrder.id), true, "Removing an event from the public site must retain existing order records.");
+  await rejected(() => reserve(buyers[4], { eventId: customTypesEvent.id, tier: "Early Bird", quantity: 1 }), 404);
   const scan = { eventId: event.id, gate: "North", code: confirmed.tickets[0].code };
   await rejected(() => checkIn(otherOrganizer, scan), 403);
   await rejected(() => checkIn(staff, scan), 403);

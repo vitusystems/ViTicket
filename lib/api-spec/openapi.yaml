@@ -257,6 +257,21 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AdminEvent" } }
   /admin/events/{id}:
+    put:
+      operationId: updateAdminEventDetails
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Event details updated by a platform administrator
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEvent" }
     patch:
       operationId: updateAdminEvent
       parameters:
@@ -272,6 +287,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminEvent" }
+    delete:
+      operationId: deleteAdminEvent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Event removed from public listings; ticket and payment history is retained
   /admin/organizer-applications:
     get:
       operationId: listAdminOrganizerApplications
@@ -890,7 +912,7 @@ components:
         ticketTypes:
           type: array
           minItems: 1
-          maxItems: 4
+          maxItems: 12
           items: { $ref: "#/components/schemas/TicketType" }
         capacity: { type: integer, minimum: 10, maximum: 10000 }
         seated: { type: boolean }
@@ -899,7 +921,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/EventInput" }
         - type: object
-          required: [id, image, featured, organizer, remaining, reservedSeats, isOwned, serviceFeePercent]
+          required: [id, image, featured, organizer, remaining, reservedSeats, isOwned, serviceFeePercent, archived]
           properties:
             id: { type: string }
             image: { type: string }
@@ -910,6 +932,7 @@ components:
             isOwned: { type: boolean }
             serviceFeePercent: { type: number, minimum: 0, maximum: 6, multipleOf: 0.01, description: Current organizer service-fee rate, set by ViTicket administration }
             visibility: { type: string, enum: [published, hidden] }
+            archived: { type: boolean }
             travel: { $ref: "#/components/schemas/TravelDetails" }
     Discovery:
       type: object
@@ -924,14 +947,14 @@ components:
       required: [eventId, tier, quantity]
       properties:
         eventId: { type: string }
-        tier: { type: string, enum: [Regular, VIP, VVIP, Table] }
+        tier: { type: string, minLength: 1, maxLength: 40 }
         quantity: { type: integer, minimum: 1, maximum: 8 }
         seats: { type: array, items: { type: string }, maxItems: 8 }
     TicketType:
       type: object
       required: [name, price]
       properties:
-        name: { type: string, enum: [Regular, VIP, VVIP, Table] }
+        name: { type: string, minLength: 1, maxLength: 40 }
         price: { type: integer, minimum: 0, maximum: 10000000 }
     TransferInput:
       type: object
@@ -1273,13 +1296,15 @@ components:
       allOf:
         - { $ref: "#/components/schemas/Event" }
         - type: object
-          required: [ownerId, visibility]
+          required: [ownerId, visibility, archived]
           properties:
             ownerId: { type: string }
             visibility: { type: string, enum: [published, hidden] }
+            archived: { type: boolean, description: Whether the event has been removed from public listings }
     AdminEventUpdate:
       type: object
       required: [featured, visibility]
       properties:
         featured: { type: boolean }
         visibility: { type: string, enum: [published, hidden] }
+        archived: { type: boolean, description: Restore an archived event when false }

@@ -115,7 +115,7 @@ export default function Documentation() {
           </DocSection>
 
           <DocSection id="booking-tickets" eyebrow="03 · Buy securely" title="Choose tickets and pay">
-            <p>Each organizer chooses which ticket tiers to offer. Listings can include any combination of Regular, VIP, VVIP, and Table, with a separate price set for each enabled type. Table is priced per table booking and is available for general-admission events only. Event capacity is shared across the offered types.</p>
+            <p>Each organizer chooses which ticket types to offer. Listings can include Regular, VIP, VVIP, Table, or custom types such as Early Bird or Backstage. Each type has its own UGX price, and up to 12 types can be offered. Table is priced per table booking and is available for general-admission events only. Event capacity is shared across the offered types.</p>
             <p>For seated events, select an available seat from the A1–H10 seating grid before continuing. Seats already reserved or sold cannot be selected. The current seating tool supports up to 80 seats.</p>
             <p>Reserving tickets creates a temporary hold for 10 minutes. Continue to checkout and enter the MTN or Airtel mobile-money number that should receive the payment prompt. Approve the payment on your phone. Checkout checks for provider confirmation automatically; do not submit another payment while one is processing.</p>
             <div className="vt-surface flex gap-3 p-4">
@@ -146,7 +146,7 @@ export default function Documentation() {
             <p>Approved organizers can open Organize to see their own event sales, ticket totals, check-ins, refund requests, recent orders, and current listings. Organizer access is limited to events owned by that account.</p>
             <DocList items={[
               'Create or edit an event with its title, description, category, date and time, city, venue, capacity, and admission format.',
-              'Choose one or more ticket types—Regular, VIP, VVIP, or Table—and set each price in whole UGX amounts.',
+              'Choose Regular, VIP, VVIP, or Table, or add custom ticket names such as Early Bird. Set each price in whole UGX amounts; events support up to 12 types.',
               'Upload a prepared JPEG, PNG, or WebP event flyer/banner or choose a cover image. The image is used on the event page and can appear in share previews.',
               'For seated events, enable seat selection; table bookings are for general-admission events only.',
               'Use Guest list to review attendee and ticket details, and Finance to see event-level sales and the organizer share.',
@@ -194,7 +194,8 @@ export default function Documentation() {
               'Payments displays recent ticket-sale and organizer activation-fee records, with paid amount and successful, pending, and failed counts, plus status filters.',
               'Users supports search and paginated account details. Admins can lower an organizer activation fee or waive it, and set each approved organizer’s ticket service fee from 0% to 6%.',
               'Applications lets administrators review identity submissions and approve or decline organizer applications.',
-              'Events provides marketplace listing controls, while Homepage CMS edits public homepage text and announcements.',
+               'Events lets administrators edit event details, hide or publish listings, and remove events from the public site. Deleted listings can be restored; ticket and payment history is kept.',
+               'Homepage CMS edits public homepage text and announcements.',
             ]} />
             <p>Administrator access and the dashboard password are separate checks. Do not share either with other users.</p>
           </DocSection>

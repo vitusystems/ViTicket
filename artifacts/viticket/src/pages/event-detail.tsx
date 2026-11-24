@@ -9,9 +9,8 @@ import { SEAT_COLS, SEAT_ROWS, errMsg, eventDate, eventTime, pricing, refreshAll
 import { finitePoll } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@clerk/react';
-import type { TicketTypeName } from '@workspace/api-client-react';
 
-const TIER_DESCRIPTIONS: Record<TicketTypeName, string> = {
+const TIER_DESCRIPTIONS: Record<string, string> = {
   Regular: 'General admission',
   VIP: 'Premium entry',
   VVIP: 'Top-tier access',
@@ -29,7 +28,7 @@ export default function EventDetail() {
   });
   usePageMeta(event?.title ?? 'Event', event ? `${event.title} at ${event.venue}, ${event.city}. Tickets from ${ugx(event.price)}.` : undefined, event?.image);
 
-  const [tier, setTier] = useState<TicketTypeName>('Regular');
+  const [tier, setTier] = useState<string>('Regular');
   const [qty, setQty] = useState(1);
   const [seats, setSeats] = useState<string[]>([]);
   const reserve = useReserveTickets();
@@ -253,7 +252,7 @@ export default function EventDetail() {
                     {on && <Check className="absolute top-3 right-3 w-4 h-4 text-[#22C35D]" />}
                     <div className="text-sm font-semibold">{ticket.name}</div>
                     <div className="text-[15px] font-bold mt-1">{ugx(ticket.price)}</div>
-                    <div className="text-[11px] text-[#7E9A88] mt-0.5">{TIER_DESCRIPTIONS[ticket.name]}</div>
+                    <div className="text-[11px] text-[#7E9A88] mt-0.5">{TIER_DESCRIPTIONS[ticket.name] ?? 'Ticket access'}</div>
                   </button>
                 );
               })}

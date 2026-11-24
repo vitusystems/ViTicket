@@ -1975,6 +1975,89 @@ export function useListAdminEvents<TData = Awaited<ReturnType<typeof listAdminEv
 
 
 
+export const getUpdateAdminEventDetailsUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}`
+}
+
+export const updateAdminEventDetails = async (id: string,
+    eventInput: EventInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminEvent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminEvent>(getUpdateAdminEventDetailsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(eventInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminEventDetailsMutationKey = () => ['updateAdminEventDetails'] as const;
+
+export const getUpdateAdminEventDetailsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminEventDetails>>, TError,UpdateAdminEventDetailsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminEventDetails>>, TError,UpdateAdminEventDetailsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminEventDetailsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminEventDetails>>, UpdateAdminEventDetailsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAdminEventDetails(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminEventDetailsMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminEventDetails>>>
+    export type UpdateAdminEventDetailsMutationBody = BodyType<EventInput>
+    export type UpdateAdminEventDetailsMutationError = ErrorType<unknown>
+    export type UpdateAdminEventDetailsMutationVariables = {id: string;data: BodyType<EventInput>}
+
+    export const useUpdateAdminEventDetails = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminEventDetails>>, TError,UpdateAdminEventDetailsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminEventDetails>>,
+        TError,
+        UpdateAdminEventDetailsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminEventDetailsMutationOptions(options), queryClient);
+    }
+
 export const getUpdateAdminEventUrl = (id: string,) => {
 
 
@@ -2056,6 +2139,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateAdminEventMutationOptions(options), queryClient);
+    }
+
+export const getDeleteAdminEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}`
+}
+
+export const deleteAdminEvent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteAdminEventUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAdminEventMutationKey = () => ['deleteAdminEvent'] as const;
+
+export const getDeleteAdminEventMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminEvent>>, TError,DeleteAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAdminEvent>>, TError,DeleteAdminEventMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAdminEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAdminEvent>>, DeleteAdminEventMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAdminEvent(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAdminEventMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAdminEvent>>>
+
+    export type DeleteAdminEventMutationError = ErrorType<unknown>
+    export type DeleteAdminEventMutationVariables = {id: string}
+
+    export const useDeleteAdminEvent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminEvent>>, TError,DeleteAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAdminEvent>>,
+        TError,
+        DeleteAdminEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAdminEventMutationOptions(options), queryClient);
     }
 
 export const getListAdminOrganizerApplicationsUrl = () => {

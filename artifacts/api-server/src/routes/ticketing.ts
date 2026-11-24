@@ -39,7 +39,7 @@ router.get("/site-content", async (_req, res): Promise<void> => {
 });
 router.get("/events", async (req, res): Promise<void> => {
   const query = ListEventsQueryParams.parse(req.query);
-  let events = (await getEvents(res.locals.owner)).filter(e => !e.travel && ((e as { visibility?: string }).visibility !== "hidden" || e.isOwned));
+  let events = (await getEvents(res.locals.owner)).filter(e => !e.archived && !e.travel && ((e as { visibility?: string }).visibility !== "hidden" || e.isOwned));
   if (query.search) {
     const search = query.search.toLowerCase();
     events = events.filter(e => `${e.title} ${e.venue} ${e.city} ${e.description}`.toLowerCase().includes(search));
@@ -63,7 +63,7 @@ router.post("/events/flyer-upload-url", async (req, res): Promise<void> => {
 router.get("/events/:id", async (req, res): Promise<void> => {
   const { id } = GetEventParams.parse(req.params);
   const event = (await getEvents(res.locals.owner)).find(e => e.id === id);
-  if (!event || ((event as { visibility?: string }).visibility === "hidden" && !event.isOwned)) fail(404, "Event not found.");
+  if (!event || event.archived || ((event as { visibility?: string }).visibility === "hidden" && !event.isOwned)) fail(404, "Event not found.");
   res.json(GetEventResponse.parse(event));
 });
 router.post("/events", async (req, res): Promise<void> => {
@@ -78,7 +78,7 @@ router.put("/events/:id", async (req, res): Promise<void> => {
   res.json(UpdateEventResponse.parse(event));
 });
 router.get("/discovery", async (_req, res): Promise<void> => {
-  const events = (await getEvents(res.locals.owner)).filter(e => !e.travel && (e as { visibility?: string }).visibility !== "hidden");
+  const events = (await getEvents(res.locals.owner)).filter(e => !e.archived && !e.travel && (e as { visibility?: string }).visibility !== "hidden");
   res.json(GetDiscoveryResponse.parse({
     eventCount: events.length, cities: [...new Set(events.map(e => e.city))],
     categories, featured: events.filter(e => e.featured),
@@ -141,7 +141,10 @@ router.get("/organizer/summary", async (req, res): Promise<void> => {
   let events: Awaited<ReturnType<typeof getEvents>>;
   let orders: Awaited<ReturnType<typeof getOrganizerOrders>>;
   if (res.locals.role === "organizer") {
-    [events, orders] = await Promise.all([getEvents(owner), getOrganizerOrders(owner)]);
+    [events, orders] = await Promise.all([
+      getEvents(owner).then(items => items.filter(event => !event.archived)),
+      getOrganizerOrders(owner),
+    ]);
     if (eventId) {
       events = events.filter(e => e.id === eventId && e.isOwned);
       orders = orders.filter(o => o.eventId === eventId);

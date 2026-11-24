@@ -5,11 +5,14 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
-import type { ReservationInputTier } from './reservationInputTier';
 
 export interface ReservationInput {
   eventId: string;
-  tier: ReservationInputTier;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  tier: string;
   /**
      * @minimum 1
      * @maximum 8

@@ -24,5 +24,6 @@ export type Event = EventInput & {
      */
   serviceFeePercent: number;
   visibility?: EventVisibility;
+  archived: boolean;
   travel?: TravelDetails;
 };

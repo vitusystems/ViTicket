@@ -6,7 +6,7 @@ import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { useGetEvent, useReserveTickets } from "@workspace/api-client-react";
-import type { ReservationInputTier, TicketType } from "@workspace/api-client-react";
+import type { TicketType } from "@workspace/api-client-react";
 import { AppButton, BodyText, Chip, ChipRow, ErrorState, Heading, LoadingState, Notice, Page, Panel } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { errorMessage, formatDate, formatTime, formatUGX, imageUrl } from "@/lib/format";
@@ -21,7 +21,7 @@ export default function EventDetailScreen() {
   const colors = useColors();
   const eventQuery = useGetEvent(id ?? "", { query: { enabled: Boolean(id), refetchInterval: 20000 } });
   const reserve = useReserveTickets();
-  const [tier, setTier] = useState<ReservationInputTier>("Regular");
+  const [tier, setTier] = useState("Regular");
   const [quantity, setQuantity] = useState(1);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [bookingError, setBookingError] = useState("");
@@ -43,7 +43,7 @@ export default function EventDetailScreen() {
   const soldOut = (event?.remaining ?? 0) <= 0;
 
   const chooseTier = (name: string) => {
-    setTier(name as ReservationInputTier);
+    setTier(name);
     setBookingError("");
   };
 

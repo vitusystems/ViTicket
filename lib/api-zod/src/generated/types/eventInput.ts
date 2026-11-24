@@ -37,7 +37,7 @@ export interface EventInput {
   vipPrice: number;
   /**
      * @minItems 1
-     * @maxItems 4
+     * @maxItems 12
      */
   ticketTypes: TicketType[];
   /**

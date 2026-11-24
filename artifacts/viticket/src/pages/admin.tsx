@@ -5,21 +5,23 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   Activity, ArrowUpRight, CreditCard, Eye, EyeOff, FileCheck2, Globe2,
-  LayoutDashboard, LockKeyhole, LogOut, Save, ShieldCheck, Star, UnlockKeyhole,
+  LayoutDashboard, LockKeyhole, LogOut, Pencil, RotateCcw, Save, ShieldCheck, Star, Trash2, UnlockKeyhole,
   Users, Wallet, Wifi,
 } from 'lucide-react';
 import {
-  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminPresenceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey,
+  getGetAdminOverviewQueryKey, getGetAdminPaymentsQueryKey, getGetAdminPerformanceQueryKey, getGetAdminPresenceQueryKey, getGetAdminSessionQueryKey, getGetAdminSiteContentQueryKey, getGetDiscoveryQueryKey,
+  getListEventsQueryKey,
   getGetSiteContentQueryKey, getListAdminEventsQueryKey, getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
   useGetAccount, useGetAdminOverview, useGetAdminSession, useGetAdminSiteContent,
   useListAdminEvents, useListAdminOrganizerApplications, useLockAdminDashboard,
-  useReviewAdminOrganizerApplication, useUnlockAdminDashboard, useUpdateAdminEvent,
+  useDeleteAdminEvent, useReviewAdminOrganizerApplication, useUnlockAdminDashboard, useUpdateAdminEvent,
   useUpdateAdminSiteContent,
 } from '@workspace/api-client-react';
 import { useForm } from 'react-hook-form';
-import type { SiteContent } from '@workspace/api-client-react';
+import type { AdminEvent, SiteContent } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
+import { EventFormSheet } from '@/components/event-form';
 import { AdminPerformance } from '@/components/admin-performance';
 import { AdminPayments } from '@/components/admin-payments';
 import { AdminLiveUsers } from '@/components/admin-live-users';
@@ -49,7 +51,7 @@ function Metric({ label, value, icon: Icon, note }: { label: string; value: stri
 function Status({ value }: { value: string }) {
   const tone = value === 'approved' || value === 'paid' || value === 'waived' || value === 'published'
     ? 'border-[#2b6840] bg-[#173322] text-[#8ee0a5]'
-    : value === 'rejected' || value === 'hidden'
+    : value === 'rejected' || value === 'hidden' || value === 'deleted'
       ? 'border-[#5a3731] bg-[#2b1c19] text-[#e5a79d]'
       : 'border-[#5b5130] bg-[#2a2718] text-[#e4d58d]';
   return <span className={`inline-flex rounded-md border px-2.5 py-1 text-[11px] font-semibold capitalize ${tone}`}>{value.replace('_', ' ')}</span>;
@@ -116,10 +118,13 @@ export default function AdminPage() {
   const lock = useLockAdminDashboard();
   const updateContent = useUpdateAdminSiteContent();
   const updateEvent = useUpdateAdminEvent();
+  const deleteEvent = useDeleteAdminEvent();
   const review = useReviewAdminOrganizerApplication();
   const [password, setPassword] = useState('');
   const [actionError, setActionError] = useState('');
   const [activeSection, setActiveSection] = useState('overview');
+  const [editingEvent, setEditingEvent] = useState<AdminEvent | null>(null);
+  const [eventFormOpen, setEventFormOpen] = useState(false);
   const form = useForm<SiteContent>({ defaultValues: { title: '', subtitle: '', announcement: '', about: '' } });
   useEffect(() => {
     if (content.data && !form.formState.isDirty) {
@@ -134,6 +139,19 @@ export default function AdminPage() {
     void qc.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     void qc.invalidateQueries({ queryKey: getListAdminOrganizerApplicationsQueryKey() });
     void qc.invalidateQueries({ queryKey: getListAdminEventsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListEventsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getGetDiscoveryQueryKey() });
+  };
+  const handleDeleteEvent = (event: AdminEvent) => {
+    const accepted = window.confirm(
+      `Remove “${event.title}” from the public site? New bookings will stop. Existing tickets and payment history will be kept. You can restore the event later.`,
+    );
+    if (!accepted) return;
+    setActionError('');
+    deleteEvent.mutate({ id: event.id }, {
+      onSuccess: invalidateAdmin,
+      onError: (error) => setActionError(errMsg(error)),
+    });
   };
   const saveContent = form.handleSubmit(async (values) => {
     setActionError('');
@@ -274,13 +292,19 @@ export default function AdminPage() {
           </section>
 
           <section id="events" className="mt-6 scroll-mt-5" aria-labelledby="admin-events-heading">
-            <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Marketplace</div><h2 id="admin-events-heading" className="mt-1 text-[18px] font-bold">Public events</h2></div>
+            <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Marketplace</div><h2 id="admin-events-heading" className="mt-1 text-[18px] font-bold">Event management</h2></div>
             {events.isError ? <ErrorState message="The event list could not be loaded." onRetry={() => void events.refetch()} /> : events.isLoading ? <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-5 space-y-3">{Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-14" />)}</div> : events.data?.length ? <div className="overflow-hidden rounded-xl border border-[#1b2b21] bg-[#101c15]">
-              <div className="hidden md:grid grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] gap-4 border-b border-[#1b2b21] px-5 py-3 text-[9px] font-bold uppercase tracking-[.14em] text-[#7e9a88]"><span>Event</span><span>Organizer</span><span>Visibility</span><span>Controls</span></div>
-              {events.data.map((event) => <div key={event.id} data-testid={`row-admin-event-${event.id}`} className="grid items-center gap-3 border-b border-[#1b2b21] px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1.6fr)_1fr_130px_120px] md:gap-4 md:px-5">
-                <div className="min-w-0"><div className="truncate text-[12px] font-semibold">{event.title}</div><div className="mt-1 text-[10px] text-[#7e9a88]">{event.city} · {stamp(event.startsAt)}</div></div><div className="truncate text-[10px] text-[#9ab1a0]">Owner {event.ownerId}</div><div><Status value={event.visibility} /></div>
-                <div className="flex items-center gap-2"><button type="button" aria-label={event.featured ? 'Remove featured status' : 'Feature event'} title={event.featured ? 'Remove featured status' : 'Feature event'} data-testid={`button-feature-event-${event.id}`} className={`grid h-8 w-8 place-items-center rounded-md border ${event.featured ? 'border-[#75602d] bg-[#302814] text-[#e4d58d]' : 'border-[#294332] text-[#7e9a88] hover:text-[#e4d58d]'}`} disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: !event.featured, visibility: event.visibility } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}><Star className="h-4 w-4" fill={event.featured ? 'currentColor' : 'none'} /></button>
-                  <button type="button" aria-label={event.visibility === 'published' ? 'Hide event' : 'Publish event'} title={event.visibility === 'published' ? 'Hide event' : 'Publish event'} data-testid={`button-toggle-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#294332] text-[#9ab1a0] hover:text-[#e7efe9]" disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: event.featured, visibility: event.visibility === 'published' ? 'hidden' : 'published' } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}>{event.visibility === 'published' ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
+              <div className="hidden md:grid grid-cols-[minmax(0,1.6fr)_1fr_130px_170px] gap-4 border-b border-[#1b2b21] px-5 py-3 text-[9px] font-bold uppercase tracking-[.14em] text-[#7e9a88]"><span>Event</span><span>Organizer</span><span>Status</span><span>Controls</span></div>
+              {events.data.map((event) => <div key={event.id} data-testid={`row-admin-event-${event.id}`} className="grid items-center gap-3 border-b border-[#1b2b21] px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1.6fr)_1fr_130px_170px] md:gap-4 md:px-5">
+                <div className="min-w-0"><div className="truncate text-[12px] font-semibold">{event.title}</div><div className="mt-1 text-[10px] text-[#7e9a88]">{event.city} · {stamp(event.startsAt)}</div></div><div className="truncate text-[10px] text-[#9ab1a0]">Owner {event.ownerId}</div><div><Status value={event.archived ? 'deleted' : event.visibility} /></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" aria-label={`Edit ${event.title}`} title="Edit event" data-testid={`button-edit-admin-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#294332] text-[#9ab1a0] hover:text-[#e7efe9]" onClick={() => { setEditingEvent(event); setEventFormOpen(true); }}><Pencil className="h-4 w-4" /></button>
+                  {event.archived ? <button type="button" aria-label={`Restore ${event.title}`} title="Restore event" data-testid={`button-restore-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#2b6840] text-[#8ee0a5] hover:bg-[#173322]" disabled={updateEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: event.featured, visibility: event.visibility, archived: false } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}><RotateCcw className="h-4 w-4" /></button> : <>
+                    <button type="button" aria-label={event.featured ? 'Remove featured status' : 'Feature event'} title={event.featured ? 'Remove featured status' : 'Feature event'} data-testid={`button-feature-event-${event.id}`} className={`grid h-8 w-8 place-items-center rounded-md border ${event.featured ? 'border-[#75602d] bg-[#302814] text-[#e4d58d]' : 'border-[#294332] text-[#7e9a88] hover:text-[#e4d58d]'}`} disabled={updateEvent.isPending || deleteEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: !event.featured, visibility: event.visibility } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}><Star className="h-4 w-4" fill={event.featured ? 'currentColor' : 'none'} /></button>
+                    <button type="button" aria-label={event.visibility === 'published' ? 'Hide event' : 'Publish event'} title={event.visibility === 'published' ? 'Hide event' : 'Publish event'} data-testid={`button-toggle-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#294332] text-[#9ab1a0] hover:text-[#e7efe9]" disabled={updateEvent.isPending || deleteEvent.isPending} onClick={() => updateEvent.mutate({ id: event.id, data: { featured: event.featured, visibility: event.visibility === 'published' ? 'hidden' : 'published' } }, { onSuccess: invalidateAdmin, onError: (error) => setActionError(errMsg(error)) })}>{event.visibility === 'published' ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                    <button type="button" aria-label={`Delete ${event.title}`} title="Delete event" data-testid={`button-delete-event-${event.id}`} className="grid h-8 w-8 place-items-center rounded-md border border-[#61382f] text-[#e5a79d] hover:bg-[#291c18]" disabled={updateEvent.isPending || deleteEvent.isPending} onClick={() => handleDeleteEvent(event)}><Trash2 className="h-4 w-4" /></button>
+                  </>}
+                </div>
               </div>)}
             </div> : <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] px-6 py-9 text-center text-xs text-[#7e9a88]">No events are available to manage.</div>}
           </section>
@@ -303,6 +327,15 @@ export default function AdminPage() {
         </>}
       </div>
     </main>
+    <EventFormSheet
+      open={eventFormOpen}
+      onOpenChange={(open) => {
+        setEventFormOpen(open);
+        if (!open) setEditingEvent(null);
+      }}
+      event={editingEvent}
+      adminMode
+    />
   </div>;
 }
 

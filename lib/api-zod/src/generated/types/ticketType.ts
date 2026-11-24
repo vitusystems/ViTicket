@@ -5,10 +5,13 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
-import type { TicketTypeName } from './ticketTypeName';
 
 export interface TicketType {
-  name: TicketTypeName;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  name: string;
   /**
      * @minimum 0
      * @maximum 10000000

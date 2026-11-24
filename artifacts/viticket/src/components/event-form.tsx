@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ImagePlus, Upload, X } from 'lucide-react';
-import { useCreateEvent, useCreateEventFlyerUpload, useUpdateEvent, EventInputCategory } from '@workspace/api-client-react';
+import { Check, ImagePlus, Plus, Upload, X } from 'lucide-react';
+import { useCreateEvent, useCreateEventFlyerUpload, useUpdateAdminEventDetails, useUpdateEvent, EventInputCategory } from '@workspace/api-client-react';
 import type { Event, EventInput } from '@workspace/api-client-react';
-import type { TicketTypeName } from '@workspace/api-client-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { PRESET_IMAGES, errMsg, refreshAll } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 
 const CATS = Object.values(EventInputCategory);
-const TIER_OPTIONS: { name: TicketTypeName; description: string }[] = [
+type BuiltInTicketName = 'Regular' | 'VIP' | 'VVIP' | 'Table';
+type CustomTicketForm = { id: string; name: string; price: string };
+const TIER_OPTIONS: { name: BuiltInTicketName; description: string }[] = [
   { name: 'Regular', description: 'General admission' },
   { name: 'VIP', description: 'Premium entry' },
   { name: 'VVIP', description: 'Top-tier access' },
@@ -26,18 +27,20 @@ function toLocal(iso: string) {
 
 const blank = {
   title: '', description: '', category: 'Music' as EventInput['category'], city: 'Kampala', venue: '',
-  startsAt: '', enabledTiers: ['Regular', 'VIP'] as TicketTypeName[],
-  ticketPrices: { Regular: '50000', VIP: '120000', VVIP: '', Table: '' } as Record<TicketTypeName, string>,
+  startsAt: '', enabledTiers: ['Regular', 'VIP'] as BuiltInTicketName[],
+  ticketPrices: { Regular: '50000', VIP: '120000', VVIP: '', Table: '' } as Record<BuiltInTicketName, string>,
   capacity: '80', seated: false, image: PRESET_IMAGES[0].src,
 };
 
-export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; onOpenChange: (o: boolean) => void; event: Event | null }) {
+export function EventFormSheet({ open, onOpenChange, event, adminMode = false }: { open: boolean; onOpenChange: (o: boolean) => void; event: Event | null; adminMode?: boolean }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const create = useCreateEvent();
   const requestFlyerUpload = useCreateEventFlyerUpload();
   const update = useUpdateEvent();
+  const adminUpdate = useUpdateAdminEventDetails();
   const [f, setF] = useState(blank);
+  const [customTicketTypes, setCustomTicketTypes] = useState<CustomTicketForm[]>([]);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [flyerFile, setFlyerFile] = useState<File | null>(null);
   const [flyerPreview, setFlyerPreview] = useState('');
@@ -59,22 +62,31 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
         { name: 'Regular' as const, price: event.price },
         { name: 'VIP' as const, price: event.vipPrice },
       ];
-      const ticketPrices = { Regular: '', VIP: '', VVIP: '', Table: '' } as Record<TicketTypeName, string>;
-      ticketTypes.forEach((ticket) => { ticketPrices[ticket.name] = String(ticket.price); });
+      const builtInTypes = ticketTypes.filter((ticket) => TIER_OPTIONS.some((option) => option.name === ticket.name));
+      const ticketPrices = { Regular: '', VIP: '', VVIP: '', Table: '' } as Record<BuiltInTicketName, string>;
+      builtInTypes.forEach((ticket) => { ticketPrices[ticket.name as BuiltInTicketName] = String(ticket.price); });
+      setCustomTicketTypes(ticketTypes
+        .filter((ticket) => !TIER_OPTIONS.some((option) => option.name === ticket.name))
+        .map((ticket, index) => ({ id: `existing-${index}`, name: ticket.name, price: String(ticket.price) })));
       setF({
         title: event.title, description: event.description, category: event.category, city: event.city, venue: event.venue,
-        startsAt: toLocal(event.startsAt), enabledTiers: ticketTypes.map((ticket) => ticket.name), ticketPrices,
+        startsAt: toLocal(event.startsAt), enabledTiers: builtInTypes.map((ticket) => ticket.name as BuiltInTicketName), ticketPrices,
         capacity: String(event.capacity), seated: event.seated, image: event.image || PRESET_IMAGES[0].src,
       });
-    } else setF(blank);
+    } else {
+      setCustomTicketTypes([]);
+      setF(blank);
+    }
   }, [open, event]);
 
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => setF((p) => ({ ...p, [k]: v }));
-  const setTicketPrice = (name: TicketTypeName, value: string) => setF((p) => ({ ...p, ticketPrices: { ...p.ticketPrices, [name]: value } }));
-  const toggleTier = (name: TicketTypeName) => setF((p) => ({
+  const setTicketPrice = (name: BuiltInTicketName, value: string) => setF((p) => ({ ...p, ticketPrices: { ...p.ticketPrices, [name]: value } }));
+  const toggleTier = (name: BuiltInTicketName) => setF((p) => ({
     ...p,
     enabledTiers: p.enabledTiers.includes(name) ? p.enabledTiers.filter((tier) => tier !== name) : [...p.enabledTiers, name],
   }));
+  const updateCustomType = (id: string, field: 'name' | 'price', value: string) => setCustomTicketTypes((types) =>
+    types.map((type) => type.id === id ? { ...type, [field]: value } : type));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,14 +96,31 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
     if (f.city.trim().length < 2) x.city = 'Required.';
     if (f.venue.trim().length < 2) x.venue = 'Required.';
     if (!f.startsAt || isNaN(new Date(f.startsAt).getTime())) x.startsAt = 'Pick a date and time.';
-    if (!f.enabledTiers.length) x.ticketTypes = 'Choose at least one ticket type to sell.';
+    if (!f.enabledTiers.length && !customTicketTypes.length) x.ticketTypes = 'Choose or add at least one ticket type to sell.';
     if (f.seated && f.enabledTiers.includes('Table')) x.ticketTypes = 'Table bookings are available for general-admission events only.';
-    const ticketTypes = f.enabledTiers.map((name) => ({ name, price: Number(f.ticketPrices[name]) }));
+    const ticketTypes = [
+      ...f.enabledTiers.map((name) => ({ name, price: Number(f.ticketPrices[name]) })),
+      ...customTicketTypes.map((type) => ({ name: type.name.trim(), price: Number(type.price) })),
+    ];
+    if (ticketTypes.length > 12) x.ticketTypes = 'You can offer up to 12 ticket types per event.';
+    customTicketTypes.forEach((type) => {
+      if (!type.name.trim() || type.name.trim().length > 40) x[`custom-name-${type.id}`] = 'Enter a name from 1 to 40 characters.';
+    });
+    if (new Set(ticketTypes.map((ticket) => ticket.name.toLowerCase())).size !== ticketTypes.length) {
+      x.ticketTypes = 'Ticket type names must be unique.';
+    }
     for (const name of f.enabledTiers) {
       const rawPrice = f.ticketPrices[name].trim();
       const value = Number(rawPrice);
       if (!rawPrice || !Number.isInteger(value) || value < 0 || value > 10_000_000) {
         x[`ticket-${name}`] = 'Enter a whole-number price from 0 to 10,000,000 UGX.';
+      }
+    }
+    for (const type of customTicketTypes) {
+      const rawPrice = type.price.trim();
+      const value = Number(rawPrice);
+      if (!rawPrice || !Number.isInteger(value) || value < 0 || value > 10_000_000) {
+        x[`custom-price-${type.id}`] = 'Enter a whole-number price from 0 to 10,000,000 UGX.';
       }
     }
     const cap = Number(f.capacity);
@@ -132,11 +161,12 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
       onSuccess: () => { refreshAll(qc); toast({ title: event ? 'Event updated' : 'Event published', description: data.title }); onOpenChange(false); },
       onError: (err: unknown) => toast({ title: 'Could not save', description: errMsg(err), variant: 'destructive' as const }),
     };
-    if (event) update.mutate({ id: event.id, data }, opts);
+    if (event && adminMode) adminUpdate.mutate({ id: event.id, data }, opts);
+    else if (event) update.mutate({ id: event.id, data }, opts);
     else create.mutate({ data }, opts);
   };
 
-  const pending = create.isPending || update.isPending || requestFlyerUpload.isPending || uploading;
+  const pending = create.isPending || update.isPending || adminUpdate.isPending || requestFlyerUpload.isPending || uploading;
   const E = ({ k }: { k: string }) => (errs[k] ? <div className="text-xs text-[#f0857a] mt-1.5">{errs[k]}</div> : null);
 
   return (
@@ -144,7 +174,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
       <SheetContent side="right" className="w-full sm:max-w-xl bg-[#0e1813] border-[#1a2b21] overflow-y-auto p-0">
         <SheetHeader className="p-6 pb-2 text-left">
           <SheetTitle className="text-2xl font-extrabold tracking-tight">{event ? 'Edit event' : 'New event'}</SheetTitle>
-          <SheetDescription className="text-[#7E9A88]">{event ? 'Title, date, venue and seating lock once people have booked.' : 'Your event will appear in listings after you save it.'}</SheetDescription>
+          <SheetDescription className="text-[#7E9A88]">{adminMode ? 'Update the listing as an administrator. Existing booking protections still apply.' : event ? 'Title, date, venue and seating lock once people have booked.' : 'Your event will appear in listings after you save it.'}</SheetDescription>
         </SheetHeader>
         <form onSubmit={submit} className="p-6 pt-4 space-y-5" noValidate>
           <div><label className="vt-label">Title</label><input className="vt-input" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Kadongo Kamu Sundays" data-testid="input-event-title" /><E k="title" /></div>
@@ -179,6 +209,41 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
                 </div>;
               })}
             </div>
+            <div className="mt-3 space-y-2">
+              {customTicketTypes.map((type, index) => (
+                <div key={type.id} className="rounded-lg border border-[#31523b] bg-[#101d15] p-3" data-testid={`row-custom-ticket-type-${index}`}>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-[#c8d9ce]">Custom ticket type {index + 1}</span>
+                    <button
+                      type="button"
+                      className="grid h-8 w-8 place-items-center rounded-md border border-[#3b302d] text-[#c9978e] hover:bg-[#291c18]"
+                      aria-label={`Remove custom ticket type ${index + 1}`}
+                      data-testid={`button-remove-custom-ticket-type-${index}`}
+                      onClick={() => setCustomTicketTypes((types) => types.filter((item) => item.id !== type.id))}
+                    ><X className="h-4 w-4" /></button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="vt-label" htmlFor={`custom-ticket-name-${type.id}`}>Ticket name</label>
+                      <input id={`custom-ticket-name-${type.id}`} className="vt-input" maxLength={40} value={type.name} onChange={(e) => updateCustomType(type.id, 'name', e.target.value)} placeholder="Early Bird, Student, Backstage..." data-testid={`input-custom-ticket-name-${index}`} />
+                      <E k={`custom-name-${type.id}`} />
+                    </div>
+                    <div>
+                      <label className="vt-label" htmlFor={`custom-ticket-price-${type.id}`}>Price · UGX</label>
+                      <input id={`custom-ticket-price-${type.id}`} inputMode="numeric" className="vt-input" value={type.price} onChange={(e) => updateCustomType(type.id, 'price', e.target.value.replace(/\D/g, ''))} data-testid={`input-custom-ticket-price-${index}`} />
+                      <E k={`custom-price-${type.id}`} />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="vt-btn vt-ghost mt-3 h-9 text-xs"
+              data-testid="button-add-custom-ticket-type"
+              disabled={f.enabledTiers.length + customTicketTypes.length >= 12}
+              onClick={() => setCustomTicketTypes((types) => [...types, { id: `custom-${Date.now()}-${types.length}`, name: '', price: '' }])}
+            ><Plus className="h-4 w-4" />Add custom type</button>
             <E k="ticketTypes" />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -193,8 +258,8 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
           </label>
           <div>
             <label className="vt-label">Event flyer or banner</label>
-            <p className="text-xs text-[#7E9A88] mt-1 mb-3">Upload a prepared JPEG, PNG or WebP flyer (up to 10 MB), or choose a cover below.</p>
-            <label className="flex items-center gap-3 rounded-lg border border-dashed border-[#31523b] bg-[#101d15] px-4 py-3 cursor-pointer hover:border-[#22C35D] transition-colors">
+            <p className="text-xs text-[#7E9A88] mt-1 mb-3">{adminMode ? 'Choose a preset cover. An existing custom flyer stays in place unless you select a preset.' : 'Upload a prepared JPEG, PNG or WebP flyer (up to 10 MB), or choose a cover below.'}</p>
+            {!adminMode && <label className="flex items-center gap-3 rounded-lg border border-dashed border-[#31523b] bg-[#101d15] px-4 py-3 cursor-pointer hover:border-[#22C35D] transition-colors">
               <span className="grid w-10 h-10 place-items-center rounded-lg bg-[#1E3A24] text-[#22C35D]"><ImagePlus className="w-5 h-5" /></span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-[#E7EFE9]">{flyerFile ? flyerFile.name : 'Choose a flyer or banner'}</span>
@@ -217,7 +282,7 @@ export function EventFormSheet({ open, onOpenChange, event }: { open: boolean; o
                   setFlyerFile(file);
                 }}
               />
-            </label>
+            </label>}
             {(flyerPreview || f.image) && (
               <div className="relative mt-3 aspect-[16/9] overflow-hidden rounded-lg border border-[#213528] bg-[#0B1410]">
                 <img src={flyerPreview || f.image} alt="Event flyer preview" className="h-full w-full object-cover" />

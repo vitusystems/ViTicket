@@ -34,10 +34,12 @@ export const listTravelResponseOnePriceMax = 10000000;
 export const listTravelResponseOneVipPriceMin = 0;
 export const listTravelResponseOneVipPriceMax = 10000000;
 
+export const listTravelResponseOneTicketTypesItemNameMax = 40;
+
 export const listTravelResponseOneTicketTypesItemPriceMin = 0;
 export const listTravelResponseOneTicketTypesItemPriceMax = 10000000;
 
-export const listTravelResponseOneTicketTypesMax = 4;
+export const listTravelResponseOneTicketTypesMax = 12;
 
 export const listTravelResponseOneCapacityMin = 10;
 export const listTravelResponseOneCapacityMax = 10000;
@@ -59,7 +61,7 @@ export const ListTravelResponseItem = zod.object({
   "price": zod.number().int().min(listTravelResponseOnePriceMin).max(listTravelResponseOnePriceMax),
   "vipPrice": zod.number().int().min(listTravelResponseOneVipPriceMin).max(listTravelResponseOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(listTravelResponseOneTicketTypesItemNameMax),
   "price": zod.number().int().min(listTravelResponseOneTicketTypesItemPriceMin).max(listTravelResponseOneTicketTypesItemPriceMax)
 })).min(1).max(listTravelResponseOneTicketTypesMax),
   "capacity": zod.number().int().min(listTravelResponseOneCapacityMin).max(listTravelResponseOneCapacityMax),
@@ -75,6 +77,7 @@ export const ListTravelResponseItem = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(listTravelResponseTwoServiceFeePercentMin).max(listTravelResponseTwoServiceFeePercentMax).multipleOf(listTravelResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -543,10 +546,12 @@ export const listAdminEventsResponseOneOnePriceMax = 10000000;
 export const listAdminEventsResponseOneOneVipPriceMin = 0;
 export const listAdminEventsResponseOneOneVipPriceMax = 10000000;
 
+export const listAdminEventsResponseOneOneTicketTypesItemNameMax = 40;
+
 export const listAdminEventsResponseOneOneTicketTypesItemPriceMin = 0;
 export const listAdminEventsResponseOneOneTicketTypesItemPriceMax = 10000000;
 
-export const listAdminEventsResponseOneOneTicketTypesMax = 4;
+export const listAdminEventsResponseOneOneTicketTypesMax = 12;
 
 export const listAdminEventsResponseOneOneCapacityMin = 10;
 export const listAdminEventsResponseOneOneCapacityMax = 10000;
@@ -568,7 +573,7 @@ export const ListAdminEventsResponseItem = zod.object({
   "price": zod.number().int().min(listAdminEventsResponseOneOnePriceMin).max(listAdminEventsResponseOneOnePriceMax),
   "vipPrice": zod.number().int().min(listAdminEventsResponseOneOneVipPriceMin).max(listAdminEventsResponseOneOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(listAdminEventsResponseOneOneTicketTypesItemNameMax),
   "price": zod.number().int().min(listAdminEventsResponseOneOneTicketTypesItemPriceMin).max(listAdminEventsResponseOneOneTicketTypesItemPriceMax)
 })).min(1).max(listAdminEventsResponseOneOneTicketTypesMax),
   "capacity": zod.number().int().min(listAdminEventsResponseOneOneCapacityMin).max(listAdminEventsResponseOneOneCapacityMax),
@@ -584,6 +589,7 @@ export const ListAdminEventsResponseItem = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(listAdminEventsResponseOneTwoServiceFeePercentMin).max(listAdminEventsResponseOneTwoServiceFeePercentMax).multipleOf(listAdminEventsResponseOneTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -597,9 +603,138 @@ export const ListAdminEventsResponseItem = zod.object({
 }).optional()
 })).and(zod.object({
   "ownerId": zod.string(),
-  "visibility": zod.enum(['published', 'hidden'])
+  "visibility": zod.enum(['published', 'hidden']),
+  "archived": zod.boolean().describe('Whether the event has been removed from public listings')
 }))
 export const ListAdminEventsResponse = zod.array(ListAdminEventsResponseItem)
+
+
+export const UpdateAdminEventDetailsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateAdminEventDetailsBodyTitleMin = 3;
+export const updateAdminEventDetailsBodyTitleMax = 160;
+
+export const updateAdminEventDetailsBodyDescriptionMin = 10;
+export const updateAdminEventDetailsBodyDescriptionMax = 4000;
+
+export const updateAdminEventDetailsBodyCityMin = 2;
+
+export const updateAdminEventDetailsBodyVenueMin = 2;
+
+export const updateAdminEventDetailsBodyPriceMin = 0;
+export const updateAdminEventDetailsBodyPriceMax = 10000000;
+
+export const updateAdminEventDetailsBodyVipPriceMin = 0;
+export const updateAdminEventDetailsBodyVipPriceMax = 10000000;
+
+export const updateAdminEventDetailsBodyTicketTypesItemNameMax = 40;
+
+export const updateAdminEventDetailsBodyTicketTypesItemPriceMin = 0;
+export const updateAdminEventDetailsBodyTicketTypesItemPriceMax = 10000000;
+
+export const updateAdminEventDetailsBodyTicketTypesMax = 12;
+
+export const updateAdminEventDetailsBodyCapacityMin = 10;
+export const updateAdminEventDetailsBodyCapacityMax = 10000;
+
+
+
+export const UpdateAdminEventDetailsBody = zod.object({
+  "title": zod.string().min(updateAdminEventDetailsBodyTitleMin).max(updateAdminEventDetailsBodyTitleMax),
+  "description": zod.string().min(updateAdminEventDetailsBodyDescriptionMin).max(updateAdminEventDetailsBodyDescriptionMax),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
+  "city": zod.string().min(updateAdminEventDetailsBodyCityMin),
+  "venue": zod.string().min(updateAdminEventDetailsBodyVenueMin),
+  "startsAt": zod.coerce.date(),
+  "price": zod.number().int().min(updateAdminEventDetailsBodyPriceMin).max(updateAdminEventDetailsBodyPriceMax),
+  "vipPrice": zod.number().int().min(updateAdminEventDetailsBodyVipPriceMin).max(updateAdminEventDetailsBodyVipPriceMax),
+  "ticketTypes": zod.array(zod.object({
+  "name": zod.string().min(1).max(updateAdminEventDetailsBodyTicketTypesItemNameMax),
+  "price": zod.number().int().min(updateAdminEventDetailsBodyTicketTypesItemPriceMin).max(updateAdminEventDetailsBodyTicketTypesItemPriceMax)
+})).min(1).max(updateAdminEventDetailsBodyTicketTypesMax),
+  "capacity": zod.number().int().min(updateAdminEventDetailsBodyCapacityMin).max(updateAdminEventDetailsBodyCapacityMax),
+  "seated": zod.boolean(),
+  "image": zod.string().optional()
+})
+
+export const updateAdminEventDetailsResponseOneOneTitleMin = 3;
+export const updateAdminEventDetailsResponseOneOneTitleMax = 160;
+
+export const updateAdminEventDetailsResponseOneOneDescriptionMin = 10;
+export const updateAdminEventDetailsResponseOneOneDescriptionMax = 4000;
+
+export const updateAdminEventDetailsResponseOneOneCityMin = 2;
+
+export const updateAdminEventDetailsResponseOneOneVenueMin = 2;
+
+export const updateAdminEventDetailsResponseOneOnePriceMin = 0;
+export const updateAdminEventDetailsResponseOneOnePriceMax = 10000000;
+
+export const updateAdminEventDetailsResponseOneOneVipPriceMin = 0;
+export const updateAdminEventDetailsResponseOneOneVipPriceMax = 10000000;
+
+export const updateAdminEventDetailsResponseOneOneTicketTypesItemNameMax = 40;
+
+export const updateAdminEventDetailsResponseOneOneTicketTypesItemPriceMin = 0;
+export const updateAdminEventDetailsResponseOneOneTicketTypesItemPriceMax = 10000000;
+
+export const updateAdminEventDetailsResponseOneOneTicketTypesMax = 12;
+
+export const updateAdminEventDetailsResponseOneOneCapacityMin = 10;
+export const updateAdminEventDetailsResponseOneOneCapacityMax = 10000;
+
+export const updateAdminEventDetailsResponseOneTwoServiceFeePercentMin = 0;
+export const updateAdminEventDetailsResponseOneTwoServiceFeePercentMax = 6;
+export const updateAdminEventDetailsResponseOneTwoServiceFeePercentMultipleOf = 0.01;
+
+
+
+
+export const UpdateAdminEventDetailsResponse = zod.object({
+  "title": zod.string().min(updateAdminEventDetailsResponseOneOneTitleMin).max(updateAdminEventDetailsResponseOneOneTitleMax),
+  "description": zod.string().min(updateAdminEventDetailsResponseOneOneDescriptionMin).max(updateAdminEventDetailsResponseOneOneDescriptionMax),
+  "category": zod.enum(['Music', 'Arts & Theatre', 'Nightlife', 'Sports', 'Experiences', 'Business', 'Bus', 'Taxi', 'Tour']),
+  "city": zod.string().min(updateAdminEventDetailsResponseOneOneCityMin),
+  "venue": zod.string().min(updateAdminEventDetailsResponseOneOneVenueMin),
+  "startsAt": zod.coerce.date(),
+  "price": zod.number().int().min(updateAdminEventDetailsResponseOneOnePriceMin).max(updateAdminEventDetailsResponseOneOnePriceMax),
+  "vipPrice": zod.number().int().min(updateAdminEventDetailsResponseOneOneVipPriceMin).max(updateAdminEventDetailsResponseOneOneVipPriceMax),
+  "ticketTypes": zod.array(zod.object({
+  "name": zod.string().min(1).max(updateAdminEventDetailsResponseOneOneTicketTypesItemNameMax),
+  "price": zod.number().int().min(updateAdminEventDetailsResponseOneOneTicketTypesItemPriceMin).max(updateAdminEventDetailsResponseOneOneTicketTypesItemPriceMax)
+})).min(1).max(updateAdminEventDetailsResponseOneOneTicketTypesMax),
+  "capacity": zod.number().int().min(updateAdminEventDetailsResponseOneOneCapacityMin).max(updateAdminEventDetailsResponseOneOneCapacityMax),
+  "seated": zod.boolean(),
+  "image": zod.string()
+}).and(zod.object({
+  "id": zod.string(),
+  "image": zod.string(),
+  "featured": zod.boolean(),
+  "organizer": zod.string(),
+  "remaining": zod.number().int(),
+  "reservedSeats": zod.array(zod.string()),
+  "isOwned": zod.boolean(),
+  "serviceFeePercent": zod.number().min(updateAdminEventDetailsResponseOneTwoServiceFeePercentMin).max(updateAdminEventDetailsResponseOneTwoServiceFeePercentMax).multipleOf(updateAdminEventDetailsResponseOneTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
+  "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
+  "travel": zod.object({
+  "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
+  "origin": zod.string(),
+  "destination": zod.string(),
+  "pickup": zod.string(),
+  "dropoff": zod.string(),
+  "durationMinutes": zod.number().int().min(1),
+  "operator": zod.string(),
+  "amenities": zod.array(zod.string()),
+  "itinerary": zod.array(zod.string())
+}).optional()
+})).and(zod.object({
+  "ownerId": zod.string(),
+  "visibility": zod.enum(['published', 'hidden']),
+  "archived": zod.boolean().describe('Whether the event has been removed from public listings')
+}))
 
 
 export const UpdateAdminEventParams = zod.object({
@@ -608,7 +743,8 @@ export const UpdateAdminEventParams = zod.object({
 
 export const UpdateAdminEventBody = zod.object({
   "featured": zod.boolean(),
-  "visibility": zod.enum(['published', 'hidden'])
+  "visibility": zod.enum(['published', 'hidden']),
+  "archived": zod.boolean().optional().describe('Restore an archived event when false')
 })
 
 export const updateAdminEventResponseOneOneTitleMin = 3;
@@ -627,10 +763,12 @@ export const updateAdminEventResponseOneOnePriceMax = 10000000;
 export const updateAdminEventResponseOneOneVipPriceMin = 0;
 export const updateAdminEventResponseOneOneVipPriceMax = 10000000;
 
+export const updateAdminEventResponseOneOneTicketTypesItemNameMax = 40;
+
 export const updateAdminEventResponseOneOneTicketTypesItemPriceMin = 0;
 export const updateAdminEventResponseOneOneTicketTypesItemPriceMax = 10000000;
 
-export const updateAdminEventResponseOneOneTicketTypesMax = 4;
+export const updateAdminEventResponseOneOneTicketTypesMax = 12;
 
 export const updateAdminEventResponseOneOneCapacityMin = 10;
 export const updateAdminEventResponseOneOneCapacityMax = 10000;
@@ -652,7 +790,7 @@ export const UpdateAdminEventResponse = zod.object({
   "price": zod.number().int().min(updateAdminEventResponseOneOnePriceMin).max(updateAdminEventResponseOneOnePriceMax),
   "vipPrice": zod.number().int().min(updateAdminEventResponseOneOneVipPriceMin).max(updateAdminEventResponseOneOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(updateAdminEventResponseOneOneTicketTypesItemNameMax),
   "price": zod.number().int().min(updateAdminEventResponseOneOneTicketTypesItemPriceMin).max(updateAdminEventResponseOneOneTicketTypesItemPriceMax)
 })).min(1).max(updateAdminEventResponseOneOneTicketTypesMax),
   "capacity": zod.number().int().min(updateAdminEventResponseOneOneCapacityMin).max(updateAdminEventResponseOneOneCapacityMax),
@@ -668,6 +806,7 @@ export const UpdateAdminEventResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(updateAdminEventResponseOneTwoServiceFeePercentMin).max(updateAdminEventResponseOneTwoServiceFeePercentMax).multipleOf(updateAdminEventResponseOneTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -681,8 +820,16 @@ export const UpdateAdminEventResponse = zod.object({
 }).optional()
 })).and(zod.object({
   "ownerId": zod.string(),
-  "visibility": zod.enum(['published', 'hidden'])
+  "visibility": zod.enum(['published', 'hidden']),
+  "archived": zod.boolean().describe('Whether the event has been removed from public listings')
 }))
+
+
+export const DeleteAdminEventParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteAdminEventResponse = zod.void()
 
 
 export const listAdminOrganizerApplicationsResponseFeeAmountMin = 0;
@@ -974,10 +1121,12 @@ export const listEventsResponseOnePriceMax = 10000000;
 export const listEventsResponseOneVipPriceMin = 0;
 export const listEventsResponseOneVipPriceMax = 10000000;
 
+export const listEventsResponseOneTicketTypesItemNameMax = 40;
+
 export const listEventsResponseOneTicketTypesItemPriceMin = 0;
 export const listEventsResponseOneTicketTypesItemPriceMax = 10000000;
 
-export const listEventsResponseOneTicketTypesMax = 4;
+export const listEventsResponseOneTicketTypesMax = 12;
 
 export const listEventsResponseOneCapacityMin = 10;
 export const listEventsResponseOneCapacityMax = 10000;
@@ -999,7 +1148,7 @@ export const ListEventsResponseItem = zod.object({
   "price": zod.number().int().min(listEventsResponseOnePriceMin).max(listEventsResponseOnePriceMax),
   "vipPrice": zod.number().int().min(listEventsResponseOneVipPriceMin).max(listEventsResponseOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(listEventsResponseOneTicketTypesItemNameMax),
   "price": zod.number().int().min(listEventsResponseOneTicketTypesItemPriceMin).max(listEventsResponseOneTicketTypesItemPriceMax)
 })).min(1).max(listEventsResponseOneTicketTypesMax),
   "capacity": zod.number().int().min(listEventsResponseOneCapacityMin).max(listEventsResponseOneCapacityMax),
@@ -1015,6 +1164,7 @@ export const ListEventsResponseItem = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(listEventsResponseTwoServiceFeePercentMin).max(listEventsResponseTwoServiceFeePercentMax).multipleOf(listEventsResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1046,10 +1196,12 @@ export const createEventBodyPriceMax = 10000000;
 export const createEventBodyVipPriceMin = 0;
 export const createEventBodyVipPriceMax = 10000000;
 
+export const createEventBodyTicketTypesItemNameMax = 40;
+
 export const createEventBodyTicketTypesItemPriceMin = 0;
 export const createEventBodyTicketTypesItemPriceMax = 10000000;
 
-export const createEventBodyTicketTypesMax = 4;
+export const createEventBodyTicketTypesMax = 12;
 
 export const createEventBodyCapacityMin = 10;
 export const createEventBodyCapacityMax = 10000;
@@ -1066,7 +1218,7 @@ export const CreateEventBody = zod.object({
   "price": zod.number().int().min(createEventBodyPriceMin).max(createEventBodyPriceMax),
   "vipPrice": zod.number().int().min(createEventBodyVipPriceMin).max(createEventBodyVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(createEventBodyTicketTypesItemNameMax),
   "price": zod.number().int().min(createEventBodyTicketTypesItemPriceMin).max(createEventBodyTicketTypesItemPriceMax)
 })).min(1).max(createEventBodyTicketTypesMax),
   "capacity": zod.number().int().min(createEventBodyCapacityMin).max(createEventBodyCapacityMax),
@@ -1090,10 +1242,12 @@ export const createEventResponseOnePriceMax = 10000000;
 export const createEventResponseOneVipPriceMin = 0;
 export const createEventResponseOneVipPriceMax = 10000000;
 
+export const createEventResponseOneTicketTypesItemNameMax = 40;
+
 export const createEventResponseOneTicketTypesItemPriceMin = 0;
 export const createEventResponseOneTicketTypesItemPriceMax = 10000000;
 
-export const createEventResponseOneTicketTypesMax = 4;
+export const createEventResponseOneTicketTypesMax = 12;
 
 export const createEventResponseOneCapacityMin = 10;
 export const createEventResponseOneCapacityMax = 10000;
@@ -1115,7 +1269,7 @@ export const CreateEventResponse = zod.object({
   "price": zod.number().int().min(createEventResponseOnePriceMin).max(createEventResponseOnePriceMax),
   "vipPrice": zod.number().int().min(createEventResponseOneVipPriceMin).max(createEventResponseOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(createEventResponseOneTicketTypesItemNameMax),
   "price": zod.number().int().min(createEventResponseOneTicketTypesItemPriceMin).max(createEventResponseOneTicketTypesItemPriceMax)
 })).min(1).max(createEventResponseOneTicketTypesMax),
   "capacity": zod.number().int().min(createEventResponseOneCapacityMin).max(createEventResponseOneCapacityMax),
@@ -1131,6 +1285,7 @@ export const CreateEventResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(createEventResponseTwoServiceFeePercentMin).max(createEventResponseTwoServiceFeePercentMax).multipleOf(createEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1190,10 +1345,12 @@ export const getEventResponseOnePriceMax = 10000000;
 export const getEventResponseOneVipPriceMin = 0;
 export const getEventResponseOneVipPriceMax = 10000000;
 
+export const getEventResponseOneTicketTypesItemNameMax = 40;
+
 export const getEventResponseOneTicketTypesItemPriceMin = 0;
 export const getEventResponseOneTicketTypesItemPriceMax = 10000000;
 
-export const getEventResponseOneTicketTypesMax = 4;
+export const getEventResponseOneTicketTypesMax = 12;
 
 export const getEventResponseOneCapacityMin = 10;
 export const getEventResponseOneCapacityMax = 10000;
@@ -1215,7 +1372,7 @@ export const GetEventResponse = zod.object({
   "price": zod.number().int().min(getEventResponseOnePriceMin).max(getEventResponseOnePriceMax),
   "vipPrice": zod.number().int().min(getEventResponseOneVipPriceMin).max(getEventResponseOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(getEventResponseOneTicketTypesItemNameMax),
   "price": zod.number().int().min(getEventResponseOneTicketTypesItemPriceMin).max(getEventResponseOneTicketTypesItemPriceMax)
 })).min(1).max(getEventResponseOneTicketTypesMax),
   "capacity": zod.number().int().min(getEventResponseOneCapacityMin).max(getEventResponseOneCapacityMax),
@@ -1231,6 +1388,7 @@ export const GetEventResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(getEventResponseTwoServiceFeePercentMin).max(getEventResponseTwoServiceFeePercentMax).multipleOf(getEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1265,10 +1423,12 @@ export const updateEventBodyPriceMax = 10000000;
 export const updateEventBodyVipPriceMin = 0;
 export const updateEventBodyVipPriceMax = 10000000;
 
+export const updateEventBodyTicketTypesItemNameMax = 40;
+
 export const updateEventBodyTicketTypesItemPriceMin = 0;
 export const updateEventBodyTicketTypesItemPriceMax = 10000000;
 
-export const updateEventBodyTicketTypesMax = 4;
+export const updateEventBodyTicketTypesMax = 12;
 
 export const updateEventBodyCapacityMin = 10;
 export const updateEventBodyCapacityMax = 10000;
@@ -1285,7 +1445,7 @@ export const UpdateEventBody = zod.object({
   "price": zod.number().int().min(updateEventBodyPriceMin).max(updateEventBodyPriceMax),
   "vipPrice": zod.number().int().min(updateEventBodyVipPriceMin).max(updateEventBodyVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(updateEventBodyTicketTypesItemNameMax),
   "price": zod.number().int().min(updateEventBodyTicketTypesItemPriceMin).max(updateEventBodyTicketTypesItemPriceMax)
 })).min(1).max(updateEventBodyTicketTypesMax),
   "capacity": zod.number().int().min(updateEventBodyCapacityMin).max(updateEventBodyCapacityMax),
@@ -1309,10 +1469,12 @@ export const updateEventResponseOnePriceMax = 10000000;
 export const updateEventResponseOneVipPriceMin = 0;
 export const updateEventResponseOneVipPriceMax = 10000000;
 
+export const updateEventResponseOneTicketTypesItemNameMax = 40;
+
 export const updateEventResponseOneTicketTypesItemPriceMin = 0;
 export const updateEventResponseOneTicketTypesItemPriceMax = 10000000;
 
-export const updateEventResponseOneTicketTypesMax = 4;
+export const updateEventResponseOneTicketTypesMax = 12;
 
 export const updateEventResponseOneCapacityMin = 10;
 export const updateEventResponseOneCapacityMax = 10000;
@@ -1334,7 +1496,7 @@ export const UpdateEventResponse = zod.object({
   "price": zod.number().int().min(updateEventResponseOnePriceMin).max(updateEventResponseOnePriceMax),
   "vipPrice": zod.number().int().min(updateEventResponseOneVipPriceMin).max(updateEventResponseOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(updateEventResponseOneTicketTypesItemNameMax),
   "price": zod.number().int().min(updateEventResponseOneTicketTypesItemPriceMin).max(updateEventResponseOneTicketTypesItemPriceMax)
 })).min(1).max(updateEventResponseOneTicketTypesMax),
   "capacity": zod.number().int().min(updateEventResponseOneCapacityMin).max(updateEventResponseOneCapacityMax),
@@ -1350,6 +1512,7 @@ export const UpdateEventResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(updateEventResponseTwoServiceFeePercentMin).max(updateEventResponseTwoServiceFeePercentMax).multipleOf(updateEventResponseTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1387,10 +1550,12 @@ export const getDiscoveryResponseFeaturedItemOnePriceMax = 10000000;
 export const getDiscoveryResponseFeaturedItemOneVipPriceMin = 0;
 export const getDiscoveryResponseFeaturedItemOneVipPriceMax = 10000000;
 
+export const getDiscoveryResponseFeaturedItemOneTicketTypesItemNameMax = 40;
+
 export const getDiscoveryResponseFeaturedItemOneTicketTypesItemPriceMin = 0;
 export const getDiscoveryResponseFeaturedItemOneTicketTypesItemPriceMax = 10000000;
 
-export const getDiscoveryResponseFeaturedItemOneTicketTypesMax = 4;
+export const getDiscoveryResponseFeaturedItemOneTicketTypesMax = 12;
 
 export const getDiscoveryResponseFeaturedItemOneCapacityMin = 10;
 export const getDiscoveryResponseFeaturedItemOneCapacityMax = 10000;
@@ -1416,7 +1581,7 @@ export const GetDiscoveryResponse = zod.object({
   "price": zod.number().int().min(getDiscoveryResponseFeaturedItemOnePriceMin).max(getDiscoveryResponseFeaturedItemOnePriceMax),
   "vipPrice": zod.number().int().min(getDiscoveryResponseFeaturedItemOneVipPriceMin).max(getDiscoveryResponseFeaturedItemOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(getDiscoveryResponseFeaturedItemOneTicketTypesItemNameMax),
   "price": zod.number().int().min(getDiscoveryResponseFeaturedItemOneTicketTypesItemPriceMin).max(getDiscoveryResponseFeaturedItemOneTicketTypesItemPriceMax)
 })).min(1).max(getDiscoveryResponseFeaturedItemOneTicketTypesMax),
   "capacity": zod.number().int().min(getDiscoveryResponseFeaturedItemOneCapacityMin).max(getDiscoveryResponseFeaturedItemOneCapacityMax),
@@ -1432,6 +1597,7 @@ export const GetDiscoveryResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMin).max(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMax).multipleOf(getDiscoveryResponseFeaturedItemTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),
@@ -1517,6 +1683,8 @@ export const ListOrdersResponseItem = zod.object({
 export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 
 
+export const reserveTicketsBodyTierMax = 40;
+
 export const reserveTicketsBodyQuantityMax = 8;
 
 export const reserveTicketsBodySeatsMax = 8;
@@ -1525,7 +1693,7 @@ export const reserveTicketsBodySeatsMax = 8;
 
 export const ReserveTicketsBody = zod.object({
   "eventId": zod.string(),
-  "tier": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "tier": zod.string().min(1).max(reserveTicketsBodyTierMax),
   "quantity": zod.number().int().min(1).max(reserveTicketsBodyQuantityMax),
   "seats": zod.array(zod.string()).max(reserveTicketsBodySeatsMax).optional()
 })
@@ -1791,10 +1959,12 @@ export const getOrganizerSummaryResponseEventsItemOnePriceMax = 10000000;
 export const getOrganizerSummaryResponseEventsItemOneVipPriceMin = 0;
 export const getOrganizerSummaryResponseEventsItemOneVipPriceMax = 10000000;
 
+export const getOrganizerSummaryResponseEventsItemOneTicketTypesItemNameMax = 40;
+
 export const getOrganizerSummaryResponseEventsItemOneTicketTypesItemPriceMin = 0;
 export const getOrganizerSummaryResponseEventsItemOneTicketTypesItemPriceMax = 10000000;
 
-export const getOrganizerSummaryResponseEventsItemOneTicketTypesMax = 4;
+export const getOrganizerSummaryResponseEventsItemOneTicketTypesMax = 12;
 
 export const getOrganizerSummaryResponseEventsItemOneCapacityMin = 10;
 export const getOrganizerSummaryResponseEventsItemOneCapacityMax = 10000;
@@ -1830,7 +2000,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "price": zod.number().int().min(getOrganizerSummaryResponseEventsItemOnePriceMin).max(getOrganizerSummaryResponseEventsItemOnePriceMax),
   "vipPrice": zod.number().int().min(getOrganizerSummaryResponseEventsItemOneVipPriceMin).max(getOrganizerSummaryResponseEventsItemOneVipPriceMax),
   "ticketTypes": zod.array(zod.object({
-  "name": zod.enum(['Regular', 'VIP', 'VVIP', 'Table']),
+  "name": zod.string().min(1).max(getOrganizerSummaryResponseEventsItemOneTicketTypesItemNameMax),
   "price": zod.number().int().min(getOrganizerSummaryResponseEventsItemOneTicketTypesItemPriceMin).max(getOrganizerSummaryResponseEventsItemOneTicketTypesItemPriceMax)
 })).min(1).max(getOrganizerSummaryResponseEventsItemOneTicketTypesMax),
   "capacity": zod.number().int().min(getOrganizerSummaryResponseEventsItemOneCapacityMin).max(getOrganizerSummaryResponseEventsItemOneCapacityMax),
@@ -1846,6 +2016,7 @@ export const GetOrganizerSummaryResponse = zod.object({
   "isOwned": zod.boolean(),
   "serviceFeePercent": zod.number().min(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMin).max(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMax).multipleOf(getOrganizerSummaryResponseEventsItemTwoServiceFeePercentMultipleOf).describe('Current organizer service-fee rate'),
   "visibility": zod.enum(['published', 'hidden']).optional(),
+  "archived": zod.boolean(),
   "travel": zod.object({
   "kind": zod.enum(['Bus', 'Taxi', 'Tour']),
   "origin": zod.string(),

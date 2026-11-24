@@ -14,7 +14,7 @@ type Ticket = ReturnType<typeof ListAttendeesResponse.parse>[number] & {
   offlineScanId?: string;
 };
 type StoredTicket = Ticket & { checkedInBy?: string; checkedInGate?: string; offlineScanId?: string };
-export type TicketTierName = "Regular" | "VIP" | "VVIP" | "Table";
+export type TicketTierName = string;
 export type EventTicketType = { name: TicketTierName; price: number };
 type StoredEventInput = Omit<EventInput, "startsAt" | "ticketTypes"> & { startsAt: string; ticketTypes?: EventTicketType[] };
 
@@ -35,12 +35,12 @@ export function calculateServiceFee(subtotal: number, discount: number, serviceF
   const buyerTotal = Math.max(0, subtotal - Math.min(subtotal, Math.max(0, discount)));
   return Math.round(buyerTotal * serviceFeePercent / 100);
 }
-export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; serviceFeePercent: number; visibility?: "published" | "hidden"; travel?: TravelDetails };
+export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; serviceFeePercent: number; visibility?: "published" | "hidden"; archived: boolean; travel?: TravelDetails };
 type StoredEventData = Omit<EventData, "ticketTypes" | "serviceFeePercent"> & { ticketTypes?: EventTicketType[]; serviceFeePercent?: number };
 type EventRow = { id: string; owner: string | null; data: StoredEventData; service_fee_basis_points?: number };
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "nylonpay" | "marzpay" | "free" };
-type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null }> };
+type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null; rows: Record<string, unknown>[] }> };
 type TransactionalOrderEffect = (client: EffectClient, order: Order) => Promise<void>;
 
 export function orderView(row: OrderRow): Order {
@@ -82,6 +82,7 @@ function normalizeEventData(data: StoredEventData, serviceFeePercent: number): E
     ...data,
     ticketTypes,
     serviceFeePercent,
+    archived: data.archived === true,
     price: lowestPrice,
     vipPrice: ticketTypes.find((ticket) => ticket.name === "VIP")?.price ?? lowestPrice,
   };
@@ -114,20 +115,25 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   if (!Number.isFinite(Date.parse(data.startsAt)) || Date.parse(data.startsAt) <= Date.now()) fail(400, "Choose an event date in the future.");
   if (data.seated && data.capacity > 80) fail(400, "The seat map supports up to 80 seats. Set capacity to 80 or fewer.");
   const ticketTypes = data.ticketTypes?.length ? data.ticketTypes : legacyTicketTypes(data);
-  if (ticketTypes.length > 4 || new Set(ticketTypes.map((ticket) => ticket.name)).size !== ticketTypes.length) {
-    fail(400, "Choose each ticket type only once.");
+  const normalizedTicketTypes = ticketTypes.map((ticket) => ({ ...ticket, name: ticket.name.trim() }));
+  if (
+    ticketTypes.length > 12 ||
+    normalizedTicketTypes.some((ticket) => !ticket.name || ticket.name.length > 40) ||
+    new Set(normalizedTicketTypes.map((ticket) => ticket.name.toLowerCase())).size !== ticketTypes.length
+  ) {
+    fail(400, "Add up to 12 ticket types with unique names of 1 to 40 characters.");
   }
-  if (!ticketTypes.length || ticketTypes.some((ticket) => !["Regular", "VIP", "VVIP", "Table"].includes(ticket.name) ||
+  if (!ticketTypes.length || normalizedTicketTypes.some((ticket) =>
     !Number.isInteger(ticket.price) || ticket.price < 0 || ticket.price > 10_000_000)) {
     fail(400, "Add at least one ticket type with a valid price in UGX.");
   }
-  if (data.seated && ticketTypes.some((ticket) => ticket.name === "Table")) {
+  if (data.seated && normalizedTicketTypes.some((ticket) => ticket.name.toLowerCase() === "table")) {
     fail(400, "Table bookings are available for general-admission events, not row-and-seat events.");
   }
-  const lowestPrice = Math.min(...ticketTypes.map((ticket) => ticket.price));
+  const lowestPrice = Math.min(...normalizedTicketTypes.map((ticket) => ticket.price));
   const normalizedInput: StoredEventInput = {
     ...data,
-    ticketTypes,
+    ticketTypes: normalizedTicketTypes,
     price: lowestPrice,
     vipPrice: ticketTypes.find((ticket) => ticket.name === "VIP")?.price ?? lowestPrice,
   };
@@ -136,6 +142,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
   let adminFeatured = false;
   let existingImage: string | undefined;
   let savedImage = data.image;
+  let archived = false;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -146,6 +153,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
       existingImage = old.rows[0].data.image;
       adminVisibility = old.rows[0].data.visibility ?? "published";
       adminFeatured = old.rows[0].data.featured;
+      archived = old.rows[0].data.archived === true;
        const active = await client.query("SELECT COALESCE(SUM((o.data->>'quantity')::integer),0)::integer AS quantity FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE event_id=$1 AND ((status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (status='held' AND expires_at>NOW()))", [id]);
       const count = active.rows[0].quantity as number;
       if (count > data.capacity) fail(409, "Capacity cannot be smaller than reserved tickets.");
@@ -180,9 +188,9 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
       fail(400, "Choose a preset image or upload an event flyer.");
     }
     const event: EventData = {
-      ...normalizedInput, ticketTypes, id: eventId, image: savedImage,
+      ...normalizedInput, ticketTypes: normalizedTicketTypes, id: eventId, image: savedImage,
       featured: adminFeatured, visibility: adminVisibility, organizer: "Your events",
-      serviceFeePercent: DEFAULT_SERVICE_FEE_PERCENT,
+      serviceFeePercent: DEFAULT_SERVICE_FEE_PERCENT, archived,
     };
     await client.query("INSERT INTO viticket_events(id, owner, data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data", [eventId, owner, JSON.stringify(event)]);
     await client.query("COMMIT");
@@ -192,7 +200,7 @@ export async function saveEvent(owner: string, data: StoredEventInput, id?: stri
 
 export async function reserve(owner: string, input: { eventId: string; tier: TicketTierName; quantity: number; seats?: string[] }) {
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 8) fail(400, "Choose between 1 and 8 tickets.");
-  if (!["Regular", "VIP", "VVIP", "Table"].includes(input.tier)) fail(400, "Invalid ticket type.");
+  if (typeof input.tier !== "string" || !input.tier.trim() || input.tier.trim().length > 40) fail(400, "Invalid ticket type.");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -204,6 +212,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: Tic
     const storedEvent = rows[0]?.data;
     if (!storedEvent) fail(404, "Event not found.");
     const event = normalizeEventData(storedEvent, Number(rows[0].service_fee_basis_points ?? 600) / 100);
+    if (event.archived) fail(404, "Event not found.");
     if ((event as EventData & { visibility?: string }).visibility === "hidden") fail(404, "Event not found.");
     if (event.travel) fail(503, "Travel bookings are coming soon.");
     if (Date.parse(event.startsAt) <= Date.now()) fail(400, "This event is no longer accepting bookings.");
@@ -222,7 +231,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: Tic
         if (occupied.has(seat)) fail(409, "One of those seats was just reserved. Select another.");
       }
     } else if (seats.length) fail(400, "This event has general admission, not assigned seats.");
-    const chosenTicketType = event.ticketTypes.find((ticket) => ticket.name === input.tier);
+    const chosenTicketType = event.ticketTypes.find((ticket) => ticket.name === input.tier.trim());
     if (!chosenTicketType) fail(400, "This ticket type is not available for this event.");
     const subtotal = chosenTicketType.price * input.quantity;
     const discount = 0;
@@ -230,7 +239,7 @@ export async function reserve(owner: string, input: { eventId: string; tier: Tic
     const now = new Date();
     const order: Order = {
       id: randomUUID(), eventId: event.id, eventTitle: event.title, eventImage: publicEventImage(event.id, event.image),
-      eventDate: event.startsAt, venue: event.venue, tier: input.tier, quantity: input.quantity, seats,
+      eventDate: event.startsAt, venue: event.venue, tier: chosenTicketType.name, quantity: input.quantity, seats,
       subtotal, discount, fee, serviceFeePercent: event.serviceFeePercent, total: subtotal - discount, currency: "UGX", status: "held",
       createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 600000).toISOString(), tickets: [],
       ...(event.travel ? { travel: event.travel } : {}),
@@ -305,12 +314,23 @@ export async function complete(
       checkedIn: false, status: "valid",
       ...(order.travel ? { travel: order.travel } : {}),
     }));
-  }, payment?.paymentId ? async (client) => {
-    const saved = await client.query(
-      "UPDATE viticket_ticket_payments SET status='paid',provider_transaction_id=$1,message='Payment verified and tickets issued.',updated_at=NOW() WHERE id=$2 AND status IN ('initiating','processing','paid')",
-      [payment.transactionId, payment.paymentId],
-    );
-    if (!saved.rowCount) fail(409, "This payment attempt is no longer active.");
+  }, payment?.paymentId || payment?.method === "free" ? async (client, order) => {
+    if (payment.method === "free") {
+      const event = await client.query(
+        "SELECT data->>'archived' AS archived FROM viticket_events WHERE id=$1",
+        [order.eventId],
+      );
+      if (event.rows[0]?.archived === "true") {
+        fail(409, "This event has been removed from public listings, so checkout is no longer available.");
+      }
+    }
+    if (payment.paymentId) {
+      const saved = await client.query(
+        "UPDATE viticket_ticket_payments SET status='paid',provider_transaction_id=$1,message='Payment verified and tickets issued.',updated_at=NOW() WHERE id=$2 AND status IN ('initiating','processing','paid')",
+        [payment.transactionId, payment.paymentId],
+      );
+      if (!saved.rowCount) fail(409, "This payment attempt is no longer active.");
+    }
   } : undefined);
   if (issuedNow && updated.status === "confirmed" && updated.tickets.length) {
     void sendPush(owner, { title: "Your viticket is ready", body: `${updated.eventTitle} · ${updated.quantity} ticket${updated.quantity === 1 ? "" : "s"} added to My tickets.`, url: "tickets" })

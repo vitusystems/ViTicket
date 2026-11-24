@@ -10,4 +10,6 @@ import type { AdminEventUpdateVisibility } from './adminEventUpdateVisibility';
 export interface AdminEventUpdate {
   featured: boolean;
   visibility: AdminEventUpdateVisibility;
+  /** Restore an archived event when false */
+  archived?: boolean;
 }

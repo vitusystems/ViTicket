@@ -310,18 +310,12 @@ export const EventInputCategory = {
   Tour: 'Tour',
 } as const;
 
-export type TicketTypeName = typeof TicketTypeName[keyof typeof TicketTypeName];
-
-
-export const TicketTypeName = {
-  Regular: 'Regular',
-  VIP: 'VIP',
-  VVIP: 'VVIP',
-  Table: 'Table',
-} as const;
-
 export interface TicketType {
-  name: TicketTypeName;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  name: string;
   /**
      * @minimum 0
      * @maximum 10000000
@@ -358,7 +352,7 @@ export interface EventInput {
   vipPrice: number;
   /**
      * @minItems 1
-     * @maxItems 4
+     * @maxItems 12
      */
   ticketTypes: TicketType[];
   /**
@@ -393,6 +387,7 @@ export type Event = EventInput & {
      */
   serviceFeePercent: number;
   visibility?: EventVisibility;
+  archived: boolean;
   travel?: TravelDetails;
 };
 
@@ -403,19 +398,13 @@ export interface Discovery {
   featured: Event[];
 }
 
-export type ReservationInputTier = typeof ReservationInputTier[keyof typeof ReservationInputTier];
-
-
-export const ReservationInputTier = {
-  Regular: 'Regular',
-  VIP: 'VIP',
-  VVIP: 'VVIP',
-  Table: 'Table',
-} as const;
-
 export interface ReservationInput {
   eventId: string;
-  tier: ReservationInputTier;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  tier: string;
   /**
      * @minimum 1
      * @maximum 8
@@ -937,6 +926,8 @@ export const AdminEventVisibility = {
 export type AdminEvent = Event & {
   ownerId: string;
   visibility: AdminEventVisibility;
+  /** Whether the event has been removed from public listings */
+  archived: boolean;
 };
 
 export type AdminEventUpdateVisibility = typeof AdminEventUpdateVisibility[keyof typeof AdminEventUpdateVisibility];
@@ -950,6 +941,8 @@ export const AdminEventUpdateVisibility = {
 export interface AdminEventUpdate {
   featured: boolean;
   visibility: AdminEventUpdateVisibility;
+  /** Restore an archived event when false */
+  archived?: boolean;
 }
 
 export type ListTravelParams = {

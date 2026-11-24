@@ -11,4 +11,6 @@ import type { Event } from './event';
 export type AdminEvent = Event & {
   ownerId: string;
   visibility: AdminEventVisibility;
+  /** Whether the event has been removed from public listings */
+  archived: boolean;
 };
