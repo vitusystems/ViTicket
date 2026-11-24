@@ -246,7 +246,7 @@ router.post("/account/organizer-application/payment", async (_req, res): Promise
     amount: chargeAmount,
     currency: "UGX",
     status: "processing",
-    message: `A UGX ${new Intl.NumberFormat("en-UG").format(chargeAmount)} Nylon Pay request is active. Approve it on your phone; do not submit another payment. Your application moves to review only after payment is verified.`,
+    message: `A UGX ${new Intl.NumberFormat("en-UG").format(chargeAmount)} mobile-money payment request is active. Approve it on your phone; do not submit another payment. Your application moves to review only after payment is verified.`,
     redirectUrl: null,
   });
 });

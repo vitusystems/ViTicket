@@ -352,7 +352,7 @@ export function AdminUsers() {
               : Number.isInteger(requestedFee) && requestedFee > 0 && requestedFee < 500
                 ? 'A paid activation fee must be at least UGX 500. Enter 0 to waive it.'
                 : Number.isInteger(requestedFee) && requestedFee >= 500
-                ? `The organizer will pay UGX ${number.format(requestedFee)} through Nylon Pay.`
+                ? `The organizer will pay UGX ${number.format(requestedFee)} using mobile money.`
                 : 'Enter a whole UGX amount below the current fee. A payment already started cannot be changed.'}
           </div>
           {feeError && <p role="alert" className="text-xs text-[#f0a89c]">{feeError}</p>}

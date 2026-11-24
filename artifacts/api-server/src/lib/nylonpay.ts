@@ -38,7 +38,7 @@ type ReadinessCache = { until: number; result: PaymentConfig };
 let readinessCache: ReadinessCache | null = null;
 
 function unavailable(message: string): PaymentConfig {
-  return { provider: "Nylon Pay", configured: false, mode: "unavailable", message };
+  return { provider: "Mobile Money", configured: false, mode: "unavailable", message };
 }
 
 function apiKeyMode(apiKey: string): "test" | "live" {
@@ -55,12 +55,12 @@ function credentials() {
 
 export function nylonPayClient() {
   const config = credentials();
-  if (!config) fail(503, "Nylon Pay server credentials and webhook signing secret are not configured.");
+  if (!config) fail(503, "Mobile-money payments are not available right now.");
   if (process.env.NODE_ENV === "production" && config.mode !== "live") {
-    fail(503, "Nylon Pay sandbox keys cannot be used for production payments.");
+    fail(503, "Mobile-money payments are not available right now.");
   }
   if (process.env.NODE_ENV !== "production" && config.mode === "live") {
-    fail(503, "Live Nylon Pay keys are blocked in the development preview to prevent real charges.");
+    fail(503, "Mobile-money payments are not available in this preview.");
   }
   return createNylonPay({
     apiKey: config.apiKey,
@@ -79,17 +79,17 @@ export async function paymentConfig(): Promise<PaymentConfig> {
   if (readinessCache && readinessCache.until > Date.now()) return readinessCache.result;
   const config = credentials();
   if (!config) {
-    const result = unavailable("Nylon Pay server keys and a webhook signing secret are required.");
+    const result = unavailable("Mobile-money checkout is temporarily unavailable. Please try again later.");
     readinessCache = { result, until: Date.now() + 10_000 };
     return result;
   }
   if (process.env.NODE_ENV === "production" && config.mode !== "live") {
-    const result = unavailable("Production checkout requires live Nylon Pay credentials.");
+    const result = unavailable("Mobile-money checkout is temporarily unavailable. Please try again later.");
     readinessCache = { result, until: Date.now() + 10_000 };
     return result;
   }
   if (process.env.NODE_ENV !== "production" && config.mode === "live") {
-    const result = unavailable("Live Nylon Pay keys are blocked in the development preview. Use sandbox keys there; live checkout is reserved for production.");
+    const result = unavailable("Mobile-money checkout is unavailable in this preview. Please try again on the live site.");
     readinessCache = { result, until: Date.now() + 10_000 };
     return result;
   }
@@ -100,24 +100,24 @@ export async function paymentConfig(): Promise<PaymentConfig> {
     if (!result.isOk && parseError(result.error).reason !== "NOT_FOUND") {
       const reason = parseError(result.error).reason;
       const message = reason === "AUTH"
-        ? "Nylon Pay rejected the configured keys. Check the key and secret in Replit Secrets."
-        : "Nylon Pay could not be reached or is not ready. Try again shortly.";
+        ? "Mobile-money checkout is temporarily unavailable. Please try again later."
+        : "Mobile-money checkout could not be reached. Try again shortly.";
       const unavailableResult = unavailable(message);
       readinessCache = { result: unavailableResult, until: Date.now() + 10_000 };
       return unavailableResult;
     }
     const ready: PaymentConfig = {
-      provider: "Nylon Pay",
+      provider: "Mobile Money",
       configured: true,
       mode: config.mode,
       message: config.mode === "test"
-        ? "Nylon Pay sandbox is ready. Test payments do not move real money."
-        : "Nylon Pay live mobile-money checkout is ready.",
+        ? "Mobile-money test mode is ready. Test payments do not move real money."
+        : "Mobile-money checkout is ready.",
     };
     readinessCache = { result: ready, until: Date.now() + 30_000 };
     return ready;
   } catch {
-    const result = unavailable("Nylon Pay could not be reached. Try again shortly.");
+    const result = unavailable("Mobile-money checkout could not be reached. Try again shortly.");
     readinessCache = { result, until: Date.now() + 10_000 };
     return result;
   }
@@ -137,7 +137,7 @@ export async function assertTicketCollectionReady(phone: string) {
 
 export async function assertOrganizerFeeCollectionReady(phone: string, amount: number) {
   if (!Number.isInteger(amount) || amount < 500 || amount > 50_000) {
-    fail(400, "Nylon Pay organizer fee payments must be between UGX 500 and UGX 50,000.");
+    fail(400, "Organizer activation payments must be between UGX 500 and UGX 50,000.");
   }
   await assertCollectionReady(phone);
 }
@@ -154,7 +154,7 @@ export async function createTicketCollection({
   customerName: string;
 }): Promise<PaymentInstance> {
   if (!Number.isSafeInteger(amount) || amount < 500 || amount > 10_000_000) {
-    fail(400, "Nylon Pay ticket collections must be between UGX 500 and UGX 10,000,000.");
+    fail(400, "Ticket payments must be between UGX 500 and UGX 10,000,000.");
   }
   return nylonPayClient().collectPayment({
     amount,
@@ -179,7 +179,7 @@ export async function createOrganizerFeeCollection({
   customerName: string;
 }): Promise<PaymentInstance> {
   if (!Number.isInteger(amount) || amount < 500 || amount > 50_000) {
-    fail(400, "Nylon Pay organizer fee payments must be between UGX 500 and UGX 50,000.");
+    fail(400, "Organizer activation payments must be between UGX 500 and UGX 50,000.");
   }
   return nylonPayClient().collectPayment({
     amount,

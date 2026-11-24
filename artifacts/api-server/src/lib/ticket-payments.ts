@@ -61,12 +61,12 @@ function normalizeUgPhone(value: string) {
 function toStatus(row: PaymentRow | undefined, amount: number): TicketPaymentStatus {
   const status = row?.status ?? "not_started";
   const messages: Record<string, string> = {
-    not_started: "Enter your MTN or Airtel number to receive a payment approval prompt.",
-    initiating: "Contacting Nylon Pay. Keep this page open; do not start another payment.",
-    processing: "Approve the payment prompt on your phone. Tickets issue only after Nylon Pay confirms payment.",
-    paid: row?.message ?? "Payment verified. Your tickets are ready.",
-    failed: row?.message ?? "The payment did not complete. You can try again while your hold is active.",
-    cancelled: row?.message ?? "The payment was cancelled. You can try again while your hold is active.",
+    not_started: "Enter your MTN Mobile Money or Airtel Money number to receive a payment approval prompt.",
+    initiating: "Starting your mobile-money payment. Keep this page open; do not start another payment.",
+    processing: "Approve the payment prompt on your phone. Tickets issue only after payment is confirmed.",
+    paid: "Payment verified. Your tickets are ready.",
+    failed: "The payment did not complete. You can try again while your hold is active.",
+    cancelled: "The payment was cancelled. You can try again while your hold is active.",
   };
   return {
     status: status as TicketPaymentStatus["status"],
@@ -229,14 +229,14 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     if (order.status !== "held" || new Date(order.expires_at).getTime() <= Date.now()) {
       fail(409, "This ticket hold has expired. Reserve the tickets again before paying.");
     }
-    if (order.data.currency !== "UGX") fail(400, "Nylon Pay ticket payments are available in UGX only.");
+    if (order.data.currency !== "UGX") fail(400, "Mobile-money ticket payments are available in UGX only.");
     const subtotal = Math.max(0, Number(order.data.subtotal) || 0);
     const discount = Math.min(subtotal, Math.max(0, Number(order.data.discount) || 0));
     const buyerTotal = subtotal - discount;
     const serviceFeePercent = Number(order.data.serviceFeePercent ?? 6);
     const fee = calculateServiceFee(subtotal, discount, serviceFeePercent);
     if (!Number.isSafeInteger(buyerTotal) || buyerTotal < 500 || buyerTotal > 10_000_000) {
-      fail(400, "Nylon Pay accepts ticket totals from UGX 500 to UGX 10,000,000.");
+      fail(400, "Mobile-money ticket payments must be between UGX 500 and UGX 10,000,000.");
     }
     if (Date.parse(order.data.eventDate) <= Date.now()) fail(409, "This event has already started.");
 
@@ -251,14 +251,14 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     };
     await client.query(
       "INSERT INTO viticket_ticket_payments(id,order_id,reference,status,amount,currency,message) VALUES($1,$2,$3,'initiating',$4,'UGX',$5)",
-      [paymentId, orderId, reference, buyerTotal, "Waiting for Nylon Pay to start the mobile money request."],
+      [paymentId, orderId, reference, buyerTotal, "Waiting to start the mobile-money request."],
     );
     await client.query("UPDATE viticket_orders SET data=$1,expires_at=$2 WHERE id=$3 AND owner=$4", [JSON.stringify(stored), extendedExpiry, orderId, owner]);
     await client.query("COMMIT");
     payment = {
       id: paymentId, order_id: orderId, reference, provider_transaction_id: null,
       status: "initiating", amount: buyerTotal, currency: "UGX",
-      message: "Contacting Nylon Pay.", created_at: new Date(), updated_at: new Date(), owner,
+      message: "Starting mobile-money payment.", created_at: new Date(), updated_at: new Date(), owner,
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -285,7 +285,7 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     });
     started.on("error", ({ reason }) => {
       if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
-        void markFailed(payment, "failed", "Nylon Pay could not start the payment. Check your number and try again.");
+        void markFailed(payment, "failed", "The mobile-money request could not start. Check your number and try again.");
       }
     });
     const changed = await pool.query<PaymentRow>(
@@ -385,7 +385,7 @@ async function applyPaymentUpdate(
   const status = isCancelled ? "cancelled" : "failed";
   await markFailed(payment, status, status === "cancelled"
     ? "The mobile money request was cancelled. You can retry while the ticket hold is active."
-    : `${provider === "nylonpay" ? "Nylon Pay" : "The previous payment provider"} reported that this payment failed. You can retry while the ticket hold is active.`,
+     : "The payment did not complete. You can retry while the ticket hold is active.",
   provider);
 }
 

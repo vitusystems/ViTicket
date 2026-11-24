@@ -35,7 +35,7 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
   const alreadySent = Number(sent.rows[0]?.amount ?? 0);
   const payments = await paymentConfig();
   const message = payments.configured
-    ? "Nylon Pay verifies the primary mobile-money account name and automatically transfers accrued organizer shares from UGX 5,000. Smaller balances carry forward."
+    ? "Your verified mobile-money account receives automatic transfers after your accrued share reaches UGX 5,000. Smaller balances carry forward."
     : payments.message;
   res.json(GetOrganizerPayoutsResponse.parse({
     paidSales, available: Math.max(0, paidSales - systemFees - alreadySent), currency: "UGX", requests: requests.rows,
@@ -45,7 +45,7 @@ router.get("/organizer/payouts", async (_req, res): Promise<void> => {
 
 router.post("/organizer/payouts/request", async (req, res): Promise<void> => {
   RequestOrganizerPayoutBody.parse(req.body);
-  return fail(409, "Organizer payouts are automatic. Nylon Pay transfers eligible balances after recipient verification and when the UGX 5,000 minimum is reached.");
+  return fail(409, "Organizer payouts are automatic. Eligible balances are transferred after recipient verification and when the UGX 5,000 minimum is reached.");
 });
 
 export default router;

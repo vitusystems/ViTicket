@@ -120,7 +120,7 @@ export default function Documentation() {
             <p>Reserving tickets creates a temporary hold for 10 minutes. Continue to checkout and enter the MTN or Airtel mobile-money number that should receive the payment prompt. Approve the payment on your phone. Checkout checks for provider confirmation automatically; do not submit another payment while one is processing.</p>
             <div className="vt-surface flex gap-3 p-4">
               <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[#22C35D]" />
-              <p className="text-xs leading-relaxed text-[#B9CCBF]">Nylon Pay processes mobile-money payments. Tickets are issued only after the full amount is verified. If checkout is unavailable, no payment is taken from that page; try again later or contact the event organizer about the event.</p>
+              <p className="text-xs leading-relaxed text-[#B9CCBF]">Pay with MTN Mobile Money or Airtel Money. Tickets are issued only after the full amount is verified. If checkout is unavailable, no payment is taken from that page; try again later or contact the event organizer about the event.</p>
             </div>
             <p>The buyer pays the listed order total, less any discount shown at checkout. The organizer’s ViTicket service-fee rate is set by an administrator from 0% to 6% and is deducted from the sale, not added on top of the buyer’s total. Checkout shows the exact fee and organizer share for that booking.</p>
           </DocSection>
@@ -137,7 +137,7 @@ export default function Documentation() {
 
           <DocSection id="organizers" eyebrow="05 · Organizer access" title="Apply to become an organizer">
             <p>Sign in and open Account, then submit the organizer application. The application requires your NIN, two different active Ugandan phone numbers, an image of the front and back of your national ID, and a clear organizer photo. Accepted image formats are JPG, PNG, or WebP; each application image must be 5 MB or smaller.</p>
-            <p>There is a one-time organizer activation fee of UGX 50,000, paid to ViTicket. An administrator may reduce the fee for an application, including waiving it. If a fee is due, submit the application first and then start its separate Nylon Pay payment. The application is reviewed by an administrator before organizer tools are enabled.</p>
+            <p>There is a one-time organizer activation fee of UGX 50,000, paid to ViTicket. An administrator may reduce the fee for an application, including waiving it. If a fee is due, submit the application first and then pay separately using mobile money. The application is reviewed by an administrator before organizer tools are enabled.</p>
             <p>Account shows whether the application is awaiting payment, under review, approved, or needs changes. National ID images are private and visible only to authorized ViTicket administrators during review.</p>
             <Link href="/account" className="vt-btn vt-ghost w-fit">Open Account<ArrowRight className="h-4 w-4" /></Link>
           </DocSection>
@@ -173,7 +173,7 @@ export default function Documentation() {
                 <p className="mt-2 text-xs leading-relaxed text-[#7E9A88]">An administrator sets each organizer’s fee rate. A 0% rate waives the ViTicket fee; otherwise the remaining sale proceeds go to the organizer.</p>
               </div>
             </div>
-            <p>Automatic organizer transfers use Nylon Pay. The organizer’s verified payout phone must be ready to receive transfers. Accrued organizer shares below UGX 5,000 carry forward; eligible transfers are sent once the balance reaches UGX 5,000. A transfer is only shown as paid after provider confirmation. The organizer Settlements page shows sales totals, the available share, payout readiness, and payout history.</p>
+            <p>Organizer shares are transferred automatically to the organizer’s verified mobile-money account. Accrued shares below UGX 5,000 carry forward; eligible transfers are sent once the balance reaches UGX 5,000. A transfer is only shown as paid after it is confirmed. The organizer Settlements page shows sales totals, the available share, payout readiness, and payout history.</p>
           </DocSection>
 
           <DocSection id="account-settings" eyebrow="09 · Your account" title="Account, push notifications, and deletion">
@@ -210,8 +210,7 @@ export default function Documentation() {
             ]} />
           </DocSection>
 
-          <DocSection id="availability" eyebrow="12 · Current service limits" title="What is available today">
-            <p>Availability can change as services are connected and tested. Checkout is only available when the live Nylon Pay payment service is configured and responds as expected.</p>
+          <DocSection id="availability" eyebrow="12 · Service notes" title="Platform information">
             <DocList items={[
               'Bus, shared-taxi, and guided-tour booking are coming soon. Travel listings cannot currently be reserved or paid for.',
               'Email and SMS notification delivery are not available; browser push notifications can be enabled on supported devices.',

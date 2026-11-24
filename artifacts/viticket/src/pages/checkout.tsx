@@ -80,7 +80,7 @@ export default function Checkout() {
         <>
           <section className="vt-surface mt-7 overflow-hidden">
             <div className="border-b border-[#203328] p-6 md:p-8">
-              <p className="vt-eyebrow">Secure checkout · Nylon Pay</p>
+              <p className="vt-eyebrow">Secure checkout · Mobile Money</p>
               <h1 className="mt-2 text-3xl font-bold text-[#E7EFE9]" data-testid="text-checkout-title">{order.eventTitle}</h1>
               <p className="mt-2 text-sm text-[#9db4a4]">{order.travel ? `${order.travel.origin} → ${order.travel.destination}` : order.venue}</p>
               <div className="mt-6 grid gap-3 text-sm">
@@ -139,11 +139,11 @@ export default function Checkout() {
                     </div>
                   )}
                   {payment.isLoading ? (
-                    <div className="rounded-lg border border-[#203328] p-4 text-sm text-[#B9CCBF]" role="status">Checking Nylon Pay availability…</div>
+                    <div className="rounded-lg border border-[#203328] p-4 text-sm text-[#B9CCBF]" role="status">Checking mobile-money availability…</div>
                   ) : !payment.data?.configured || payment.isError ? (
                     <div className="rounded-lg border border-amber-300/25 bg-amber-300/[.06] p-5" role="status" data-testid="status-payment-unavailable">
                       <div className="flex items-center gap-3 text-amber-100"><TriangleAlert className="h-5 w-5" /><h2 className="font-bold">Mobile money checkout is unavailable</h2></div>
-                      <p className="mt-2 text-sm leading-relaxed text-[#d2c9ad]">{payment.data?.message ?? "We could not verify Nylon Pay. Your booking is still on hold; no payment was taken."}</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#d2c9ad]">{payment.data?.message ?? "We could not verify the mobile-money service. Your booking is still on hold; no payment was taken."}</p>
                     </div>
                   ) : (
                     <Form {...form}>
@@ -166,7 +166,7 @@ export default function Checkout() {
                         />
                         <div className="flex items-start gap-2 text-xs leading-relaxed text-[#7E9A88]">
                           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#22C35D]" />
-                          A payment approval prompt will be sent to your phone. Your tickets are issued only after Nylon Pay verifies the full UGX amount.
+                          A payment approval prompt will be sent to your phone. Your tickets are issued only after the full UGX amount is confirmed.
                         </div>
                         {start.isError && <p className="text-sm text-amber-200" role="alert" data-testid="status-payment-start-error">{errMsg(start.error)}</p>}
                         <button type="submit" className="vt-btn vt-primary w-full justify-center" disabled={!canPay || start.isPending} data-testid="button-pay-tickets">
@@ -179,7 +179,7 @@ export default function Checkout() {
               )}
             </div>
           </section>
-          <p className="mt-4 text-center text-xs text-[#657c6c]">Payments are processed securely by Nylon Pay. We never ask for your mobile money PIN. {payment.data?.mode === "test" ? "Sandbox mode is active; no real money moves." : ""}</p>
+          <p className="mt-4 text-center text-xs text-[#657c6c]">Pay with MTN Mobile Money or Airtel Money. We never ask for your mobile-money PIN. {payment.data?.mode === "test" ? "Mobile-money test mode is active; no real money moves." : ""}</p>
         </>
       )}
     </main>

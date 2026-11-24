@@ -181,7 +181,7 @@ export default function EventDetailScreen() {
             testID="button-reserve-tickets"
             icon={<Feather name={isSignedIn ? "arrow-right" : "log-in"} size={16} color={colors.primaryForeground} />}
           />
-          <BodyText style={{ color: colors.mutedForeground, textAlign: "center", fontSize: 11, lineHeight: 17 }}>Your reservation is held for a limited time. Tickets are issued after Nylon Pay confirms payment.</BodyText>
+          <BodyText style={{ color: colors.mutedForeground, textAlign: "center", fontSize: 11, lineHeight: 17 }}>Your reservation is held for a limited time. Tickets are issued after your payment is confirmed.</BodyText>
         </>
       ) : null}
     </Page>

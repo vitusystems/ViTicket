@@ -63,13 +63,13 @@ export default function CheckoutScreen() {
       });
       applyPaymentResult(result);
     } catch (error) {
-      setPaymentError(errorMessage(error, "Nylon Pay could not start this payment. No payment was taken."));
+      setPaymentError(errorMessage(error, "Mobile-money payment could not be started. No payment was taken."));
     }
   };
 
   return (
     <Page>
-      <Heading eyebrow="Secure checkout · Nylon Pay" title="Complete your booking" subtitle="Your tickets are issued only after Nylon Pay verifies the payment." />
+      <Heading eyebrow="Secure checkout · Mobile Money" title="Complete your booking" subtitle="Your tickets are issued only after your payment is confirmed." />
       {!isSignedIn ? <AuthRequired title="Sign in to finish your booking" message="This reservation is linked to your ViTicket account. Sign in to continue checkout." /> : null}
       {isSignedIn && (orders.isLoading || (orders.isFetching && !orders.data)) ? <LoadingState label="Loading your reservation…" /> : null}
       {isSignedIn && orders.isError ? <ErrorState error={orders.error} onRetry={() => void orders.refetch()} /> : null}
@@ -107,7 +107,7 @@ export default function CheckoutScreen() {
               <AppButton label="View your tickets" onPress={() => router.replace("/(tabs)/tickets")} icon={<Feather name="grid" size={16} color={colors.primaryForeground} />} />
             </Panel>
           ) : pending ? (
-            <Notice tone="success">Approve the Nylon Pay prompt on your phone. This screen checks for confirmation every few seconds. Do not start another payment.</Notice>
+            <Notice tone="success">Approve the payment prompt on your phone. This screen checks for confirmation every few seconds. Do not start another payment.</Notice>
           ) : expired ? (
             <Panel>
               <BodyText style={{ fontFamily: "DMSans_700Bold", fontSize: 16 }}>This ticket hold has expired</BodyText>
@@ -121,9 +121,9 @@ export default function CheckoutScreen() {
               <AppButton label="Claim free ticket" onPress={() => void startPayment()} loading={start.isPending} testID="button-claim-free-ticket" />
             </Panel>
           ) : payment.isLoading ? (
-            <LoadingState label="Checking Nylon Pay availability…" />
+            <LoadingState label="Checking mobile-money availability…" />
           ) : payment.isError || !payment.data?.configured ? (
-            <Notice tone="warning">{payment.data?.message ?? "Nylon Pay availability could not be verified. Your booking is on hold; no payment was taken."}</Notice>
+            <Notice tone="warning">{payment.data?.message ?? "Mobile-money availability could not be verified. Your booking is on hold; no payment was taken."}</Notice>
           ) : (
             <Panel>
               <BodyText style={{ fontFamily: "DMSans_700Bold", fontSize: 17 }}>Pay securely with mobile money</BodyText>
@@ -144,7 +144,7 @@ export default function CheckoutScreen() {
                 <BodyText style={{ flex: 1, color: colors.mutedForeground, fontSize: 12, lineHeight: 18 }}>A payment approval prompt will be sent to this phone. ViTicket never asks for your mobile-money PIN.</BodyText>
               </View>
               <AppButton label={`Pay ${formatUGX(order.total)}`} onPress={() => void startPayment()} disabled={!canPay || !phoneValid} loading={start.isPending} testID="button-pay-tickets" />
-              {payment.data.mode === "test" ? <BodyText style={{ color: colors.mutedForeground, textAlign: "center", fontSize: 11 }}>Nylon Pay test mode is active; no real money moves.</BodyText> : null}
+              {payment.data.mode === "test" ? <BodyText style={{ color: colors.mutedForeground, textAlign: "center", fontSize: 11 }}>Mobile-money test mode is active; no real money moves.</BodyText> : null}
             </Panel>
           )}
         </>
