@@ -822,6 +822,19 @@ export interface AdminUserPage {
   total: number;
 }
 
+export type AdminOrganizerAssignmentRole = typeof AdminOrganizerAssignmentRole[keyof typeof AdminOrganizerAssignmentRole];
+
+
+export const AdminOrganizerAssignmentRole = {
+  organizer: 'organizer',
+} as const;
+
+export interface AdminOrganizerAssignment {
+  userId: string;
+  role: AdminOrganizerAssignmentRole;
+  alreadyOrganizer: boolean;
+}
+
 export interface AdminPerformanceDay {
   date: string;
   paidTickets: number;

@@ -369,6 +369,21 @@ export const ListAdminUsersResponse = zod.object({
 })
 
 
+export const assignAdminOrganizerPathUserIdMax = 255;
+
+
+
+export const AssignAdminOrganizerParams = zod.object({
+  "userId": zod.coerce.string().min(1).max(assignAdminOrganizerPathUserIdMax)
+})
+
+export const AssignAdminOrganizerResponse = zod.object({
+  "userId": zod.string(),
+  "role": zod.enum(['organizer']),
+  "alreadyOrganizer": zod.boolean()
+})
+
+
 export const AdjustAdminOrganizerActivationFeeParams = zod.object({
   "userId": zod.coerce.string()
 })

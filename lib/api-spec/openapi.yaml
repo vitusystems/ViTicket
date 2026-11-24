@@ -167,6 +167,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminUserPage" }
+  /admin/users/{userId}/organizer:
+    post:
+      operationId: assignAdminOrganizer
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 255 } }
+      responses:
+        "200":
+          description: Existing ViTicket account assigned organizer access by an administrator
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrganizerAssignment" }
+        "404":
+          description: User account not found
+        "409":
+          description: Organizer activation cannot proceed while a fee payment is active
   /admin/users/{userId}/activation-fee:
     post:
       operationId: adjustAdminOrganizerActivationFee
@@ -1228,6 +1243,13 @@ components:
       properties:
         users: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
         total: { type: integer }
+    AdminOrganizerAssignment:
+      type: object
+      required: [userId, role, alreadyOrganizer]
+      properties:
+        userId: { type: string }
+        role: { type: string, enum: [organizer] }
+        alreadyOrganizer: { type: boolean }
     AdminPerformanceDay:
       type: object
       required: [date, paidTickets]

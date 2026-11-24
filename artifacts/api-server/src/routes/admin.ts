@@ -8,7 +8,8 @@ import {
   UpdateAdminSiteContentResponse, ListAdminEventsResponse, UpdateAdminEventParams, DeleteAdminEventParams,
   UpdateAdminEventBody, UpdateAdminEventResponse, UpdateAdminEventDetailsParams,
   UpdateAdminEventDetailsBody, UpdateAdminEventDetailsResponse, ListAdminOrganizerApplicationsResponse,
-  ListAdminUsersQueryParams, ListAdminUsersResponse, GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
+  ListAdminUsersQueryParams, ListAdminUsersResponse, AssignAdminOrganizerParams, AssignAdminOrganizerResponse,
+  GetAdminPerformanceQueryParams, GetAdminPerformanceResponse,
   AdjustAdminOrganizerActivationFeeParams, AdjustAdminOrganizerActivationFeeBody, AdjustAdminOrganizerActivationFeeResponse,
   AdjustAdminOrganizerServiceFeeParams, AdjustAdminOrganizerServiceFeeBody, AdjustAdminOrganizerServiceFeeResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
@@ -20,6 +21,7 @@ import { decryptKyc } from "../lib/kyc";
 import { privateFile, streamPrivateFile } from "../lib/objectStorage";
 import { fail, getEvents, saveEvent } from "../lib/ticketing";
 import { updateOrganizerServiceFee } from "../lib/organizer-service-fees";
+import { assignOrganizerAccess } from "../lib/admin-organizers";
 import { SITE_CONTENT_DEFAULTS } from "../lib/site-content";
 import type { EventData } from "../lib/ticketing";
 import { Readable } from "node:stream";
@@ -273,6 +275,17 @@ router.get("/admin/users", async (req, res): Promise<void> => {
     };
   });
   res.json(ListAdminUsersResponse.parse({ users, total: result.totalCount }));
+});
+
+router.post("/admin/users/:userId/organizer", async (req, res): Promise<void> => {
+  const { userId } = AssignAdminOrganizerParams.parse(req.params);
+  try {
+    await clerkClient.users.getUser(userId);
+  } catch {
+    fail(404, "The selected ViTicket account could not be found.");
+  }
+  const assignment = await assignOrganizerAccess(userId, res.locals.owner as string);
+  res.json(AssignAdminOrganizerResponse.parse(assignment));
 });
 
 router.post("/admin/users/:userId/activation-fee", async (req, res): Promise<void> => {

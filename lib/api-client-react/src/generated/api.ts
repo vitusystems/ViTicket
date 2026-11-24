@@ -32,6 +32,7 @@ import type {
   AdminOrganizerActivationFeeAdjustment,
   AdminOrganizerActivationFeeAdjustmentInput,
   AdminOrganizerApplication,
+  AdminOrganizerAssignment,
   AdminOrganizerServiceFeeAdjustment,
   AdminOrganizerServiceFeeUpdate,
   AdminOverview,
@@ -1339,6 +1340,74 @@ export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUse
 
 
 
+
+export const getAssignAdminOrganizerUrl = (userId: string,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/organizer`
+}
+
+export const assignAdminOrganizer = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<AdminOrganizerAssignment> => {
+
+  return customFetch<AdminOrganizerAssignment>(getAssignAdminOrganizerUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAssignAdminOrganizerMutationKey = () => ['assignAdminOrganizer'] as const;
+
+export const getAssignAdminOrganizerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAdminOrganizer>>, TError,AssignAdminOrganizerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignAdminOrganizer>>, TError,AssignAdminOrganizerMutationVariables, TContext> => {
+
+const mutationKey = getAssignAdminOrganizerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignAdminOrganizer>>, AssignAdminOrganizerMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  assignAdminOrganizer(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignAdminOrganizerMutationResult = NonNullable<Awaited<ReturnType<typeof assignAdminOrganizer>>>
+
+    export type AssignAdminOrganizerMutationError = ErrorType<void>
+    export type AssignAdminOrganizerMutationVariables = {userId: string}
+
+    export const useAssignAdminOrganizer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAdminOrganizer>>, TError,AssignAdminOrganizerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignAdminOrganizer>>,
+        TError,
+        AssignAdminOrganizerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignAdminOrganizerMutationOptions(options), queryClient);
+    }
 
 export const getAdjustAdminOrganizerActivationFeeUrl = (userId: string,) => {
 

@@ -93,6 +93,7 @@ router.post("/account/organizer-application/upload-url", async (req, res): Promi
   res.json(CreateOrganizerApplicationUploadResponse.parse({ uploadURL, objectPath }));
 });
 router.post("/account/organizer-application", async (req, res): Promise<void> => {
+  if (res.locals.role === "organizer") fail(409, "This account already has organizer access.");
   const input = SubmitOrganizerApplicationBody.parse(req.body);
   const nin = input.nin.replace(/[\s-]/g, "").toUpperCase();
   if (!/^[A-Z0-9]{10,20}$/.test(nin)) fail(400, "Enter a valid NIN.");

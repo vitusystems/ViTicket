@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:accounts": "tsx src/lib/ticketing.test.ts",
+    "test:admin-organizers": "tsx src/lib/admin-organizers.test.ts",
     "test:payments": "tsx src/lib/ticket-payments.test.ts",
     "test:service-fees": "tsx src/lib/organizer-service-fees.test.ts",
     "test:organizer-fees": "tsx src/lib/organizer-fee-payments.test.ts",

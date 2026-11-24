@@ -18,6 +18,8 @@ export * from './adminOrganizerActivationFeeAdjustment';
 export * from './adminOrganizerActivationFeeAdjustmentInput';
 export * from './adminOrganizerActivationFeeAdjustmentLog';
 export * from './adminOrganizerApplication';
+export * from './adminOrganizerAssignment';
+export * from './adminOrganizerAssignmentRole';
 export * from './adminOrganizerServiceFeeAdjustment';
 export * from './adminOrganizerServiceFeeAdjustmentLog';
 export * from './adminOrganizerServiceFeeUpdate';

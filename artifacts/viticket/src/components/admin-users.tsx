@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
 import {
+  getGetAdminOverviewQueryKey,
   getListAdminOrganizerApplicationsQueryKey,
   getListAdminUsersQueryKey,
+  useAssignAdminOrganizer,
   useAdjustAdminOrganizerActivationFee,
   useAdjustAdminOrganizerServiceFee,
   useListAdminUsers,
@@ -35,8 +37,8 @@ function lastActiveLabel(value: string | null) {
   return dateTime.format(date);
 }
 
-function organizerStatusLabel(status: string | null, feeStatus: string | null) {
-  if (!status) return 'No application';
+function organizerStatusLabel(status: string | null, feeStatus: string | null, role?: string) {
+  if (!status) return role === 'organizer' ? 'Admin activated' : 'No application';
   if (status === 'pending_payment' && feeStatus === 'pending') return 'Fee pending';
   if (status === 'pending_review') return 'In review';
   return status.replaceAll('_', ' ');
@@ -62,7 +64,7 @@ function UserDetails({ user, onClose }: { user: AdminUser | null; onClose: () =>
             <Detail label="Email" value={user.email ?? 'No email address'} />
             <Detail label="Phone" value={user.phone ?? 'No phone number'} />
             <Detail label="Role" value={user.role.replaceAll('_', ' ')} />
-            <Detail label="Organizer application" value={organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)} />
+            <Detail label="Organizer application" value={organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus, user.role)} />
             {user.role === 'organizer' && <Detail label="Ticket service fee" value={`${user.serviceFeePercent}%${user.serviceFeePercent === 0 ? ' · waived' : ''}`} />}
             <Detail
               label="Organizer activation fee"
@@ -120,12 +122,16 @@ function Detail({ label, value, mono = false }: { label: string; value: string; 
 
 export function AdminUsers() {
   const queryClient = useQueryClient();
+  const assignOrganizer = useAssignAdminOrganizer();
   const adjustActivationFee = useAdjustAdminOrganizerActivationFee();
   const adjustServiceFee = useAdjustAdminOrganizerServiceFee();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<AdminUser | null>(null);
+  const [organizerUser, setOrganizerUser] = useState<AdminUser | null>(null);
+  const [assignmentError, setAssignmentError] = useState('');
+  const [assignmentMessage, setAssignmentMessage] = useState('');
   const [feeUser, setFeeUser] = useState<AdminUser | null>(null);
   const [feeAmount, setFeeAmount] = useState('');
   const [feeError, setFeeError] = useState('');
@@ -204,6 +210,24 @@ export function AdminUsers() {
     }
   };
 
+  const confirmOrganizerAssignment = async () => {
+    if (!organizerUser) return;
+    setAssignmentError('');
+    setAssignmentMessage('');
+    try {
+      await assignOrganizer.mutateAsync({ userId: organizerUser.id });
+      setAssignmentMessage(`${organizerUser.name} now has organizer access. Their activation fee was waived.`);
+      setOrganizerUser(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListAdminUsersQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListAdminOrganizerApplicationsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }),
+      ]);
+    } catch (error) {
+      setAssignmentError(error instanceof Error ? error.message : 'Organizer access could not be assigned. Try again.');
+    }
+  };
+
   return (
     <div className="rounded-lg border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" data-testid="panel-admin-users">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -218,6 +242,9 @@ export function AdminUsers() {
           <RefreshCw className={`h-3.5 w-3.5 ${users.isFetching ? 'animate-spin' : ''}`} />Refresh
         </button>
       </div>
+
+      {assignmentMessage && <div role="status" className="mt-4 rounded-md border border-[#2b6840] bg-[#13281b] px-3 py-2 text-xs text-[#9de3ad]" data-testid="status-organizer-assigned">{assignmentMessage}</div>}
+      {assignmentError && <div role="alert" className="mt-4 rounded-md border border-[#61382f] bg-[#291c18] px-3 py-2 text-xs text-[#f1b4a8]" data-testid="status-organizer-assignment-error">{assignmentError}</div>}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <label className="relative block w-full max-w-md">
@@ -267,8 +294,8 @@ export function AdminUsers() {
                     </td>
                     <td className="px-3 py-3">
                       <div className="capitalize text-[#b9ccbf]">{user.role.replaceAll('_', ' ')}</div>
-                      <span className={`mt-1 inline-flex rounded border px-1.5 py-0.5 text-[10px] capitalize ${statusTone(user.organizerStatus)}`} title={`Organizer application: ${organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)}`}>
-                        {organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus)}
+                      <span className={`mt-1 inline-flex rounded border px-1.5 py-0.5 text-[10px] capitalize ${statusTone(user.organizerStatus)}`} title={`Organizer application: ${organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus, user.role)}`}>
+                        {organizerStatusLabel(user.organizerStatus, user.organizerFeeStatus, user.role)}
                       </span>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -290,6 +317,17 @@ export function AdminUsers() {
                     <td className="px-3 py-3 whitespace-nowrap text-xs text-[#829889]">{dateTime.format(new Date(user.createdAt))}</td>
                     <td className="px-3 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
+                        {user.role !== 'organizer' && (
+                          <button
+                            type="button"
+                            onClick={() => { setAssignmentError(''); setOrganizerUser(user); }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2b6840] px-2.5 text-xs text-[#91dba4] hover:bg-[#173322]"
+                            aria-label={`Assign organizer access to ${user.name}`}
+                            data-testid={`button-assign-organizer-${user.id}`}
+                          >
+                            <UserPlus className="h-3.5 w-3.5" />Make organizer
+                          </button>
+                        )}
                         {user.organizerStatus === 'pending_payment' && user.organizerFeeStatus === 'pending' && user.organizerFeeAmount !== null && !user.hasActiveFeePayment && (
                           <button type="button" onClick={() => openFeeEditor(user)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2b6840] px-2.5 text-xs text-[#91dba4] hover:bg-[#173322]" aria-label={`Reduce activation fee for ${user.name}`} data-testid={`button-adjust-organizer-fee-${user.id}`}>
                             <SlidersHorizontal className="h-3.5 w-3.5" />Adjust fee
@@ -324,6 +362,31 @@ export function AdminUsers() {
         </>
       )}
       <UserDetails user={selected} onClose={() => setSelected(null)} />
+      <Dialog open={!!organizerUser} onOpenChange={(open) => { if (!open && !assignOrganizer.isPending) setOrganizerUser(null); }}>
+        <DialogContent className="border-[#213528] bg-[#111D17] sm:rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Assign organizer access</DialogTitle>
+            <DialogDescription className="text-[#7E9A88]">
+              {organizerUser?.name} will be activated immediately. This skips the NIN and ID-photo review and waives the one-time activation fee. Their ticket sales use the standard 6% ViTicket fee unless an admin changes it later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border border-[#5b5130] bg-[#2a2718] p-3 text-xs leading-relaxed text-[#e4d58d]">
+            An activation-fee payment already in progress must finish before access can be assigned. Organizer access only applies to events this account owns.
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setOrganizerUser(null)} disabled={assignOrganizer.isPending} className="vt-btn vt-ghost">Cancel</button>
+            <button
+              type="button"
+              onClick={() => void confirmOrganizerAssignment()}
+              disabled={assignOrganizer.isPending}
+              className="vt-btn vt-primary disabled:opacity-50"
+              data-testid="button-confirm-organizer-assignment"
+            >
+              {assignOrganizer.isPending ? 'Activating…' : 'Activate organizer'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!feeUser} onOpenChange={(open) => { if (!open && !adjustActivationFee.isPending) setFeeUser(null); }}>
         <DialogContent className="border-[#213528] bg-[#111D17] sm:rounded-lg">
           <DialogHeader>

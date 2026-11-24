@@ -192,7 +192,7 @@ export default function Documentation() {
               'Live users separates active signed-in accounts from anonymous browser sessions. Counts refresh every 15 seconds, and inactive presence expires after 2 minutes.',
               'Performance provides ticket-sales line, bar, and category-share charts over 7, 30, or 90 days.',
               'Payments displays recent ticket-sale and organizer activation-fee records, with paid amount and successful, pending, and failed counts, plus status filters.',
-              'Users supports search and paginated account details. Admins can lower an organizer activation fee or waive it, and set each approved organizer’s ticket service fee from 0% to 6%.',
+              'Users supports search and paginated account details. Admins can directly assign organizer access to an existing user, bypassing identity review and waiving the one-time activation fee; active fee payments must finish first. Admins can also lower or waive application fees and set each organizer’s ticket service fee from 0% to 6%.',
               'Applications lets administrators review identity submissions and approve or decline organizer applications.',
                'Events lets administrators edit event details, hide or publish listings, and remove events from the public site. Deleted listings can be restored; ticket and payment history is kept.',
                'Homepage CMS edits public homepage text and announcements.',
