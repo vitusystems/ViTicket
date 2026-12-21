@@ -5,6 +5,7 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
+import type { AccountDeletionRequest } from './accountDeletionRequest';
 import type { AccountRole } from './accountRole';
 import type { EventTeamMember } from './eventTeamMember';
 import type { GateAssignment } from './gateAssignment';
@@ -15,6 +16,7 @@ export interface Account {
   role: AccountRole;
   isAdmin: boolean;
   organizerApplication: OrganizerApplicationState | null;
+  deletionRequest: AccountDeletionRequest | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }

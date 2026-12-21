@@ -7,6 +7,7 @@ import { fail } from "./ticketing";
 type DeleteIdentity = (userId: string) => Promise<unknown>;
 type OwnedEventRow = { id: string; data: { image?: unknown } };
 type OrganizerApplicationRow = { id: string; data: { encryptedKyc?: string } };
+type DeletionRequestCompletion = { requestId: string; completedBy: string };
 
 function addObjectPath(paths: Set<string>, value: unknown) {
   if (typeof value === "string" && /^\/objects\/(?:organizer-kyc|event-flyers)\/[0-9a-f-]{36}$/i.test(value)) {
@@ -14,7 +15,11 @@ function addObjectPath(paths: Set<string>, value: unknown) {
   }
 }
 
-export async function deleteAccountAndData(owner: string, deleteIdentity: DeleteIdentity): Promise<void> {
+export async function deleteAccountAndData(
+  owner: string,
+  deleteIdentity: DeleteIdentity,
+  completion?: DeletionRequestCompletion,
+): Promise<void> {
   const client = await pool.connect();
   const objects = new Set<string>();
   let transactionOpen = false;
@@ -25,6 +30,15 @@ export async function deleteAccountAndData(owner: string, deleteIdentity: Delete
 
     const account = await client.query("SELECT id FROM viticket_accounts WHERE id=$1 FOR UPDATE", [owner]);
     if (!account.rowCount) fail(404, "This account is no longer available.");
+    if (completion) {
+      const request = await client.query(
+        `SELECT id FROM viticket_account_deletion_requests
+         WHERE id=$1 AND user_id=$2 AND status='pending'
+         FOR UPDATE`,
+        [completion.requestId, owner],
+      );
+      if (!request.rowCount) fail(409, "This account deletion request is no longer pending.");
+    }
 
     const events = await client.query<OwnedEventRow>("SELECT id,data FROM viticket_events WHERE owner=$1 FOR UPDATE", [owner]);
     const applications = await client.query<OrganizerApplicationRow>("SELECT id,data FROM viticket_organizer_applications WHERE owner=$1 FOR UPDATE", [owner]);
@@ -103,6 +117,15 @@ export async function deleteAccountAndData(owner: string, deleteIdentity: Delete
     await client.query("DELETE FROM viticket_events WHERE owner=$1", [owner]);
     await client.query("UPDATE viticket_site_content SET updated_by='system' WHERE updated_by=$1", [owner]);
     await client.query("DELETE FROM viticket_accounts WHERE id=$1", [owner]);
+    if (completion) {
+      const completed = await client.query(
+        `UPDATE viticket_account_deletion_requests
+         SET status='completed',completed_by=$1,completed_at=NOW()
+         WHERE id=$2 AND user_id=$3 AND status='pending'`,
+        [completion.completedBy, completion.requestId, owner],
+      );
+      if (!completed.rowCount) fail(409, "This account deletion request is no longer pending.");
+    }
 
     try {
       await deleteIdentity(owner);

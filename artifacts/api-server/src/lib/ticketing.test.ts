@@ -4,6 +4,7 @@ import { pool } from "@workspace/db";
 import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders, checkIn, getOfflineManifest, mutateOrder, orderView, serviceFeePercentToBasisPoints, createTicketCode } from "./ticketing";
 import { decryptKyc, encryptKyc } from "./kyc";
 import { deleteAccountAndData } from "./account-deletion";
+import { createAccountDeletionRequest } from "./account-deletion-requests";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -175,10 +176,37 @@ try {
   await rejected(() => reserve(organizer, { eventId: legacyEventId, tier: "Regular", quantity: 1 }), 404);
   await rejected(() => checkIn(organizer, { eventId: legacyEventId, gate: "Main gate", code: "old-code" }), 404);
   await rejected(() => saveEvent(organizer, input, legacyEventId), 404);
+  const deletionSubmissions = await Promise.all([
+    createAccountDeletionRequest(organizer),
+    createAccountDeletionRequest(organizer),
+  ]);
+  assert.equal(deletionSubmissions.filter((entry) => entry.created).length, 1, "Concurrent Danger Zone submissions create only one pending request.");
+  const firstDeletionRequest = deletionSubmissions[0]!;
+  const repeatedDeletionRequest = deletionSubmissions[1]!;
+  assert.equal(firstDeletionRequest.request.status, "pending");
+  assert.equal(repeatedDeletionRequest.request.id, firstDeletionRequest.request.id);
+  await rejected(
+    () => deleteAccountAndData(organizer, async () => {}, { requestId: randomUUID(), completedBy: staff }),
+    409,
+  );
+  assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [organizer])).rowCount, 1, "A deletion without the matching pending request must not remove the account.");
   let deletedIdentity = "";
-  await deleteAccountAndData(organizer, async (id) => { deletedIdentity = id; });
+  await deleteAccountAndData(
+    organizer,
+    async (id) => { deletedIdentity = id; },
+    { requestId: firstDeletionRequest.request.id, completedBy: staff },
+  );
   assert.equal(deletedIdentity, organizer, "Account deletion must remove the matching sign-in identity.");
   assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [organizer])).rowCount, 0);
+  const deletionAudit = await pool.query<{ status: string; completed_by: string; completed_at: Date | null }>(
+    "SELECT status,completed_by,completed_at FROM viticket_account_deletion_requests WHERE id=$1",
+    [firstDeletionRequest.request.id],
+  );
+  assert.deepEqual(
+    [deletionAudit.rows[0]?.status, deletionAudit.rows[0]?.completed_by, Boolean(deletionAudit.rows[0]?.completed_at)],
+    ["completed", staff, true],
+    "The request retains its completion status and admin audit after the account is deleted.",
+  );
   assert.equal((await pool.query("SELECT id FROM viticket_events WHERE owner=$1", [organizer])).rowCount, 0);
   assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE owner=$1 OR event_id=ANY($2::text[])", [organizer, ids.filter((id) => id !== customFeeEvent.id)])).rowCount, 0);
   assert.equal((await pool.query("SELECT id FROM viticket_orders WHERE event_id=$1", [customFeeEvent.id])).rowCount, 2, "Deleting one organizer must not remove another organizer's ticket orders.");
@@ -191,12 +219,23 @@ try {
   await pool.query("INSERT INTO viticket_events(id,owner,data) VALUES($1,$2,$3)", [
     rollbackEvent, rollbackOwner, JSON.stringify({ ...input, id: rollbackEvent, image: "" }),
   ]);
-  await rejected(() => deleteAccountAndData(rollbackOwner, async () => { throw new Error("identity provider unavailable"); }), 503);
+  const rollbackRequest = await createAccountDeletionRequest(rollbackOwner);
+  await rejected(() => deleteAccountAndData(
+    rollbackOwner,
+    async () => { throw new Error("identity provider unavailable"); },
+    { requestId: rollbackRequest.request.id, completedBy: staff },
+  ), 503);
   assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [rollbackOwner])).rowCount, 1, "A sign-in deletion failure must roll back app data removal.");
   assert.equal((await pool.query("SELECT id FROM viticket_events WHERE id=$1", [rollbackEvent])).rowCount, 1);
+  const pendingRollbackRequest = await pool.query<{ status: string }>(
+    "SELECT status FROM viticket_account_deletion_requests WHERE id=$1",
+    [rollbackRequest.request.id],
+  );
+  assert.equal(pendingRollbackRequest.rows[0]?.status, "pending", "A failed identity deletion must leave the request pending for retry.");
   process.stdout.write("PASS: account/event isolation, transactional account deletion, travel checkout lockout, legacy inventory exclusion, payment-verified tickets, signed offline lists, duplicate scan protection, capacity/seat locks and expiry.\n");
 } finally {
   await pool.query("DELETE FROM viticket_gate_assignments WHERE event_id=ANY($1::text[])", [ids]);
+  await pool.query("DELETE FROM viticket_account_deletion_requests WHERE user_id=ANY($1::text[]) OR completed_by=ANY($1::text[])", [users]);
   await pool.query("DELETE FROM viticket_orders WHERE owner=ANY($1::text[])", [users]);
   await pool.query("DELETE FROM viticket_events WHERE id=$1", [legacyEventId]);
   await pool.query("DELETE FROM viticket_events WHERE owner=ANY($1::text[])", [users]);

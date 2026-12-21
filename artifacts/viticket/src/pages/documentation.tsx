@@ -187,7 +187,7 @@ export default function Documentation() {
               <Bell className="mt-0.5 h-5 w-5 shrink-0 text-[#22C35D]" />
               <p className="text-xs leading-relaxed text-[#B9CCBF]">Push notifications require a supported browser, browser permission, and an active subscription. Email and SMS notification delivery are not available. Push settings apply to the browser/device where you enable them.</p>
             </div>
-            <p>Account deletion is permanent and requires typing DELETE to confirm. It removes the account, its tickets, events it owns and tickets for those events, organizer application and payout records, and push subscriptions. Deletion cannot be undone. ViTicket blocks deletion while ticket proceeds or money transfers are still held; resolve those amounts first.</p>
+            <p>To request permanent account deletion, type DELETE in the Danger Zone. A ViTicket administrator reviews the request; your account and tickets remain available while it is pending. If completed, deletion removes the account, its tickets, events it owns and tickets for those events, organizer application and payout records, and push subscriptions. It cannot be undone. Administrators cannot complete deletion while ticket proceeds or money transfers are unresolved.</p>
           </DocSection>
 
           <DocSection id="admin" eyebrow="10 · Platform control" title="Administrator dashboard">
@@ -197,7 +197,7 @@ export default function Documentation() {
               'Live users separates active signed-in accounts from anonymous browser sessions. Counts refresh every 15 seconds, and inactive presence expires after 2 minutes.',
               'Performance provides ticket-sales line, bar, and category-share charts, plus website and app visit trends, unique visitor counts, and popular pages/screens over 7, 30, or 90 days.',
               'Payments displays recent ticket-sale and organizer activation-fee records, with paid amount and successful, pending, and failed counts, plus status filters.',
-              'Users supports search and paginated account details. Admins can directly assign organizer access to an existing user, bypassing identity review and waiving the one-time activation fee; active fee payments must finish first. Admins can also lower or waive application fees and set each organizer’s ticket service fee from 0% to 6%.',
+              'Users supports search and paginated account details. Admins can review account-deletion requests and permanently delete accounts after typing DELETE; requests stay pending while payments, payouts, or held ticket proceeds remain unresolved. Admins can directly assign organizer access to an existing user, bypassing identity review and waiving the one-time activation fee; active fee payments must finish first. Admins can also lower or waive application fees and set each organizer’s ticket service fee from 0% to 6%.',
               'Applications lets administrators review identity submissions and approve or decline organizer applications.',
                'Events lets administrators edit event details, hide or publish listings, and remove events from the public site. Deleted listings can be restored; ticket and payment history is kept.',
                'Homepage CMS edits public homepage text and announcements.',

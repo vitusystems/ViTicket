@@ -1,4 +1,5 @@
 import { pgTable, text, integer, timestamp, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const eventTeamTable = pgTable("viticket_event_team", {
   id: text("id").primaryKey(),
@@ -35,6 +36,19 @@ export const payoutRequestsTable = pgTable("viticket_payout_requests", {
   status: text("status").notNull().default("processing"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("viticket_payout_organizer_idx").on(t.organizerId, t.createdAt)]);
+
+// Keep these records after the requested account is deleted for an admin audit trail.
+export const accountDeletionRequestsTable = pgTable("viticket_account_deletion_requests", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  status: text("status").notNull().default("pending"),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  completedBy: text("completed_by"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, t => [
+  uniqueIndex("viticket_account_deletion_pending_user_idx").on(t.userId).where(sql`${t.status} = 'pending'`),
+  index("viticket_account_deletion_status_requested_idx").on(t.status, t.requestedAt),
+]);
 
 export const offlineCheckInsTable = pgTable("viticket_offline_checkins", {
   id: text("id").primaryKey(),

@@ -27,6 +27,9 @@ import type {
 import type {
   Account,
   AccountDeletionInput,
+  AccountDeletionRequest,
+  AdminAccountDeletionCompletionInput,
+  AdminAccountDeletionRequest,
   AdminEvent,
   AdminEventUpdate,
   AdminOrganizerActivationFeeAdjustment,
@@ -585,15 +588,15 @@ export function useGetAdminVisits<TData = Awaited<ReturnType<typeof getAdminVisi
 
 
 
-export const getDeleteAccountUrl = () => {
+export const getRequestAccountDeletionUrl = () => {
 
 
 
 
-  return `/api/account/delete`
+  return `/api/account/deletion-request`
 }
 
-export const deleteAccount = async (accountDeletionInput: AccountDeletionInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const requestAccountDeletion = async (accountDeletionInput: AccountDeletionInput, options?: Parameters<typeof customFetch>[1]): Promise<AccountDeletionRequest> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -609,7 +612,7 @@ export const deleteAccount = async (accountDeletionInput: AccountDeletionInput, 
     }
     return headers;
   };
-return customFetch<void>(getDeleteAccountUrl(),
+return customFetch<AccountDeletionRequest>(getRequestAccountDeletionUrl(),
   {
     ...options,
     method: 'POST',
@@ -622,13 +625,13 @@ return customFetch<void>(getDeleteAccountUrl(),
 
 
 
-export const getDeleteAccountMutationKey = () => ['deleteAccount'] as const;
+export const getRequestAccountDeletionMutationKey = () => ['requestAccountDeletion'] as const;
 
-export const getDeleteAccountMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext> => {
+export const getRequestAccountDeletionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountDeletion>>, TError,RequestAccountDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAccountDeletion>>, TError,RequestAccountDeletionMutationVariables, TContext> => {
 
-const mutationKey = getDeleteAccountMutationKey();
+const mutationKey = getRequestAccountDeletionMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -638,10 +641,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, DeleteAccountMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAccountDeletion>>, RequestAccountDeletionMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  deleteAccount(data,requestOptions)
+          return  requestAccountDeletion(data,requestOptions)
         }
 
 
@@ -651,20 +654,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type DeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccount>>>
-    export type DeleteAccountMutationBody = BodyType<AccountDeletionInput>
-    export type DeleteAccountMutationError = ErrorType<unknown>
-    export type DeleteAccountMutationVariables = {data: BodyType<AccountDeletionInput>}
+    export type RequestAccountDeletionMutationResult = NonNullable<Awaited<ReturnType<typeof requestAccountDeletion>>>
+    export type RequestAccountDeletionMutationBody = BodyType<AccountDeletionInput>
+    export type RequestAccountDeletionMutationError = ErrorType<unknown>
+    export type RequestAccountDeletionMutationVariables = {data: BodyType<AccountDeletionInput>}
 
-    export const useDeleteAccount = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,DeleteAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useRequestAccountDeletion = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountDeletion>>, TError,RequestAccountDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteAccount>>,
+        Awaited<ReturnType<typeof requestAccountDeletion>>,
         TError,
-        DeleteAccountMutationVariables,
+        RequestAccountDeletionMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteAccountMutationOptions(options), queryClient);
+      return useMutation(getRequestAccountDeletionMutationOptions(options), queryClient);
     }
 
 export const getCreateOrganizerApplicationUploadUrl = () => {
@@ -1530,6 +1533,184 @@ export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUse
 
 
 
+
+export const getListAdminAccountDeletionRequestsUrl = () => {
+
+
+
+
+  return `/api/admin/account-deletion-requests`
+}
+
+export const listAdminAccountDeletionRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAccountDeletionRequest[]> => {
+
+  return customFetch<AdminAccountDeletionRequest[]>(getListAdminAccountDeletionRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminAccountDeletionRequestsQueryKey = () => {
+    return [
+    `/api/admin/account-deletion-requests`
+    ] as const;
+    }
+
+
+export const getListAdminAccountDeletionRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminAccountDeletionRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>> = ({ signal }) => listAdminAccountDeletionRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminAccountDeletionRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>>
+export type ListAdminAccountDeletionRequestsQueryError = ErrorType<unknown>
+
+
+export function useListAdminAccountDeletionRequests<TData = Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminAccountDeletionRequests<TData = Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminAccountDeletionRequests<TData = Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListAdminAccountDeletionRequests<TData = Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminAccountDeletionRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminAccountDeletionRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCompleteAdminAccountDeletionRequestUrl = (requestId: string,) => {
+
+
+
+
+  return `/api/admin/account-deletion-requests/${requestId}/complete`
+}
+
+export const completeAdminAccountDeletionRequest = async (requestId: string,
+    adminAccountDeletionCompletionInput: AdminAccountDeletionCompletionInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminAccountDeletionRequest> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAccountDeletionRequest>(getCompleteAdminAccountDeletionRequestUrl(requestId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminAccountDeletionCompletionInput)
+  }
+);}
+
+
+
+
+
+export const getCompleteAdminAccountDeletionRequestMutationKey = () => ['completeAdminAccountDeletionRequest'] as const;
+
+export const getCompleteAdminAccountDeletionRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>, TError,CompleteAdminAccountDeletionRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>, TError,CompleteAdminAccountDeletionRequestMutationVariables, TContext> => {
+
+const mutationKey = getCompleteAdminAccountDeletionRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>, CompleteAdminAccountDeletionRequestMutationVariables> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  completeAdminAccountDeletionRequest(requestId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteAdminAccountDeletionRequestMutationResult = NonNullable<Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>>
+    export type CompleteAdminAccountDeletionRequestMutationBody = BodyType<AdminAccountDeletionCompletionInput>
+    export type CompleteAdminAccountDeletionRequestMutationError = ErrorType<void>
+    export type CompleteAdminAccountDeletionRequestMutationVariables = {requestId: string;data: BodyType<AdminAccountDeletionCompletionInput>}
+
+    export const useCompleteAdminAccountDeletionRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>, TError,CompleteAdminAccountDeletionRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeAdminAccountDeletionRequest>>,
+        TError,
+        CompleteAdminAccountDeletionRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteAdminAccountDeletionRequestMutationOptions(options), queryClient);
+    }
 
 export const getAssignAdminOrganizerUrl = (userId: string,) => {
 

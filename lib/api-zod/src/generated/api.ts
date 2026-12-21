@@ -110,6 +110,11 @@ export const GetAccountResponse = zod.object({
   "submittedAt": zod.coerce.date(),
   "adminNote": zod.string().nullable()
 }),zod.null()]),
+  "deletionRequest": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['pending', 'completed']),
+  "requestedAt": zod.coerce.date()
+}),zod.null()]),
   "assignments": zod.array(zod.object({
   "id": zod.string(),
   "eventId": zod.string(),
@@ -213,11 +218,15 @@ export const GetAdminVisitsResponse = zod.object({
 })
 
 
-export const DeleteAccountBody = zod.object({
+export const RequestAccountDeletionBody = zod.object({
   "confirmation": zod.enum(['DELETE'])
 })
 
-export const DeleteAccountResponse = zod.void()
+export const RequestAccountDeletionResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['pending', 'completed']),
+  "requestedAt": zod.coerce.date()
+})
 
 
 export const createOrganizerApplicationUploadBodyNameMax = 255;
@@ -439,6 +448,43 @@ export const ListAdminUsersResponse = zod.object({
 }))
 })),
   "total": zod.number().int()
+})
+
+
+export const ListAdminAccountDeletionRequestsResponseItem = zod.object({
+  "id": zod.string(),
+  "userId": zod.string(),
+  "name": zod.string().nullable(),
+  "email": zod.string().email().nullable(),
+  "status": zod.enum(['pending', 'completed']),
+  "requestedAt": zod.coerce.date(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})
+export const ListAdminAccountDeletionRequestsResponse = zod.array(ListAdminAccountDeletionRequestsResponseItem)
+
+
+export const completeAdminAccountDeletionRequestPathRequestIdMax = 255;
+
+
+
+export const CompleteAdminAccountDeletionRequestParams = zod.object({
+  "requestId": zod.coerce.string().min(1).max(completeAdminAccountDeletionRequestPathRequestIdMax)
+})
+
+export const CompleteAdminAccountDeletionRequestBody = zod.object({
+  "confirmation": zod.enum(['DELETE'])
+})
+
+export const CompleteAdminAccountDeletionRequestResponse = zod.object({
+  "id": zod.string(),
+  "userId": zod.string(),
+  "name": zod.string().nullable(),
+  "email": zod.string().email().nullable(),
+  "status": zod.enum(['pending', 'completed']),
+  "requestedAt": zod.coerce.date(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
 })
 
 

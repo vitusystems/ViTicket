@@ -25,7 +25,7 @@ paths:
       operationId: getAccount
       responses:
         "200":
-          description: Signed-in account and gate assignments
+          description: Signed-in account, gate assignments, and deletion request status
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
@@ -70,17 +70,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminVisits" }
-  /account/delete:
+  /account/deletion-request:
     post:
-      operationId: deleteAccount
+      operationId: requestAccountDeletion
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/AccountDeletionInput" }
       responses:
-        "204":
-          description: Account, events and ticket records permanently deleted
+        "200":
+          description: Existing pending account deletion request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDeletionRequest" }
+        "201":
+          description: Account deletion request submitted for admin review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDeletionRequest" }
   /account/organizer-application/upload-url:
     post:
       operationId: createOrganizerApplicationUpload
@@ -194,6 +202,35 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminUserPage" }
+  /admin/account-deletion-requests:
+    get:
+      operationId: listAdminAccountDeletionRequests
+      responses:
+        "200":
+          description: Recent account deletion requests and admin outcomes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminAccountDeletionRequest" }
+  /admin/account-deletion-requests/{requestId}/complete:
+    post:
+      operationId: completeAdminAccountDeletionRequest
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminAccountDeletionCompletionInput" }
+      responses:
+        "200":
+          description: Requested account and associated data permanently deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAccountDeletionRequest" }
+        "409":
+          description: Pending payments, payouts, or held ticket proceeds prevent deletion
   /admin/users/{userId}/organizer:
     post:
       operationId: assignAdminOrganizer
@@ -908,12 +945,13 @@ components:
         itinerary: { type: array, items: { type: string } }
     Account:
       type: object
-      required: [id, role, isAdmin, assignments, teamAssignments, organizerApplication]
+      required: [id, role, isAdmin, assignments, teamAssignments, organizerApplication, deletionRequest]
       properties:
         id: { type: string }
         role: { type: string, enum: [buyer, organizer] }
         isAdmin: { type: boolean }
         organizerApplication: { oneOf: [{ $ref: "#/components/schemas/OrganizerApplicationState" }, { type: "null" }] }
+        deletionRequest: { oneOf: [{ $ref: "#/components/schemas/AccountDeletionRequest" }, { type: "null" }] }
         assignments:
           type: array
           items: { $ref: "#/components/schemas/GateAssignment" }
@@ -925,6 +963,30 @@ components:
       required: [confirmation]
       properties:
         confirmation: { type: string, enum: [DELETE] }
+    AccountDeletionRequest:
+      type: object
+      required: [id, status, requestedAt]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [pending, completed] }
+        requestedAt: { type: string, format: date-time }
+    AdminAccountDeletionCompletionInput:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: { type: string, enum: [DELETE] }
+    AdminAccountDeletionRequest:
+      type: object
+      required: [id, userId, name, email, status, requestedAt, completedBy, completedAt]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        name: { type: ["string", "null"] }
+        email: { type: ["string", "null"], format: email }
+        status: { type: string, enum: [pending, completed] }
+        requestedAt: { type: string, format: date-time }
+        completedBy: { type: ["string", "null"] }
+        completedAt: { type: ["string", "null"], format: date-time }
     GateAssignment:
       type: object
       required: [id, eventId, eventTitle, userId, email, gate]

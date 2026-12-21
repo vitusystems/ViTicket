@@ -15,6 +15,8 @@ import {
   AdjustAdminOrganizerServiceFeeParams, AdjustAdminOrganizerServiceFeeBody, AdjustAdminOrganizerServiceFeeResponse,
   GetAdminOrganizerDocumentParams, ReviewAdminOrganizerApplicationParams,
   ReviewAdminOrganizerApplicationBody, ReviewAdminOrganizerApplicationResponse,
+  ListAdminAccountDeletionRequestsResponse, CompleteAdminAccountDeletionRequestParams,
+  CompleteAdminAccountDeletionRequestBody, CompleteAdminAccountDeletionRequestResponse,
 } from "@workspace/api-zod";
 import { accountContext } from "../middlewares/account";
 import { clearAdminSessionCookie, checkDashboardPassword, hasAdminSession, isPlatformAdmin, requireUnlockedAdmin, setAdminSessionCookie } from "../lib/admin-auth";
@@ -28,6 +30,8 @@ import type { EventData } from "../lib/ticketing";
 import { Readable } from "node:stream";
 import { getLivePresenceCounts, PRESENCE_TTL_SECONDS } from "../lib/presence";
 import { getAdminSiteVisits } from "../lib/site-visits";
+import { getAccountDeletionRequestById, listAccountDeletionRequests } from "../lib/account-deletion-requests";
+import { deleteAccountAndData } from "../lib/account-deletion";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -277,6 +281,64 @@ router.get("/admin/users", async (req, res): Promise<void> => {
     };
   });
   res.json(ListAdminUsersResponse.parse({ users, total: result.totalCount }));
+});
+
+router.get("/admin/account-deletion-requests", async (_req, res): Promise<void> => {
+  const rows = await listAccountDeletionRequests();
+  const requests = await Promise.all(rows.map(async (row) => {
+    let name: string | null = null;
+    let email: string | null = null;
+    if (row.status === "pending") {
+      try {
+        const user = await clerkClient.users.getUser(row.userId);
+        const primaryEmail = user.emailAddresses.find((entry) => entry.id === user.primaryEmailAddressId);
+        name = user.fullName?.trim() || user.username?.trim() || null;
+        email = primaryEmail?.emailAddress ?? null;
+      } catch {
+        // Keep the request visible by its account ID if the identity provider is unavailable.
+      }
+    }
+    return {
+      id: row.id,
+      userId: row.userId,
+      name,
+      email,
+      status: row.status,
+      requestedAt: new Date(row.requestedAt).toISOString(),
+      completedBy: row.completedBy,
+      completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null,
+    };
+  }));
+  res.json(ListAdminAccountDeletionRequestsResponse.parse(requests));
+});
+
+router.post("/admin/account-deletion-requests/:requestId/complete", async (req, res): Promise<void> => {
+  const { requestId } = CompleteAdminAccountDeletionRequestParams.parse(req.params);
+  const { confirmation } = CompleteAdminAccountDeletionRequestBody.parse(req.body);
+  if (confirmation !== "DELETE") fail(400, "Type DELETE to permanently delete this account.");
+  const request = await getAccountDeletionRequestById(requestId);
+  if (!request) fail(404, "Account deletion request not found.");
+  if (request.status !== "pending") fail(409, "This account deletion request is no longer pending.");
+
+  const adminId = res.locals.owner as string;
+  await deleteAccountAndData(
+    request.userId,
+    (userId) => clerkClient.users.deleteUser(userId),
+    { requestId, completedBy: adminId },
+  );
+  const completed = await getAccountDeletionRequestById(requestId);
+  if (!completed) fail(500, "The account was deleted, but its audit record could not be loaded.");
+  if (request.userId === adminId) clearAdminSessionCookie(res);
+  res.json(CompleteAdminAccountDeletionRequestResponse.parse({
+    id: completed.id,
+    userId: completed.userId,
+    name: null,
+    email: null,
+    status: completed.status,
+    requestedAt: new Date(completed.requestedAt).toISOString(),
+    completedBy: completed.completedBy,
+    completedAt: completed.completedAt ? new Date(completed.completedAt).toISOString() : null,
+  }));
 });
 
 router.post("/admin/users/:userId/organizer", async (req, res): Promise<void> => {

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Eye, RefreshCw, Search, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
 import {
   getGetAdminOverviewQueryKey,
   getListAdminOrganizerApplicationsQueryKey,
+  getListAdminAccountDeletionRequestsQueryKey,
   getListAdminUsersQueryKey,
   useAssignAdminOrganizer,
   useAdjustAdminOrganizerActivationFee,
   useAdjustAdminOrganizerServiceFee,
+  useCompleteAdminAccountDeletionRequest,
+  useListAdminAccountDeletionRequests,
   useListAdminUsers,
 } from '@workspace/api-client-react';
-import type { AdminUser } from '@workspace/api-client-react';
+import type { AdminAccountDeletionRequest, AdminUser } from '@workspace/api-client-react';
 import { ErrorState, Sk } from '@/components/layout';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -125,6 +128,10 @@ export function AdminUsers() {
   const assignOrganizer = useAssignAdminOrganizer();
   const adjustActivationFee = useAdjustAdminOrganizerActivationFee();
   const adjustServiceFee = useAdjustAdminOrganizerServiceFee();
+  const completeDeletionRequest = useCompleteAdminAccountDeletionRequest();
+  const deletionRequests = useListAdminAccountDeletionRequests({
+    query: { staleTime: 30_000, refetchOnWindowFocus: true },
+  });
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
@@ -138,6 +145,10 @@ export function AdminUsers() {
   const [serviceFeeUser, setServiceFeeUser] = useState<AdminUser | null>(null);
   const [serviceFeeInput, setServiceFeeInput] = useState('');
   const [serviceFeeError, setServiceFeeError] = useState('');
+  const [deletionTarget, setDeletionTarget] = useState<AdminAccountDeletionRequest | null>(null);
+  const [deletionConfirmation, setDeletionConfirmation] = useState('');
+  const [deletionError, setDeletionError] = useState('');
+  const [deletionMessage, setDeletionMessage] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setQuery(search.trim());
@@ -210,6 +221,27 @@ export function AdminUsers() {
     }
   };
 
+  const confirmAccountDeletion = async () => {
+    if (!deletionTarget || deletionConfirmation !== 'DELETE') return;
+    setDeletionError('');
+    try {
+      await completeDeletionRequest.mutateAsync({
+        requestId: deletionTarget.id,
+        data: { confirmation: 'DELETE' },
+      });
+      setDeletionMessage(`Account ${deletionTarget.name || deletionTarget.userId} and its Viticket data were permanently deleted.`);
+      setDeletionTarget(null);
+      setDeletionConfirmation('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListAdminAccountDeletionRequestsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListAdminUsersQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }),
+      ]);
+    } catch (error) {
+      setDeletionError(error instanceof Error ? error.message : 'The account could not be deleted. Resolve any pending money first.');
+    }
+  };
+
   const confirmOrganizerAssignment = async () => {
     if (!organizerUser) return;
     setAssignmentError('');
@@ -245,6 +277,68 @@ export function AdminUsers() {
 
       {assignmentMessage && <div role="status" className="mt-4 rounded-md border border-[#2b6840] bg-[#13281b] px-3 py-2 text-xs text-[#9de3ad]" data-testid="status-organizer-assigned">{assignmentMessage}</div>}
       {assignmentError && <div role="alert" className="mt-4 rounded-md border border-[#61382f] bg-[#291c18] px-3 py-2 text-xs text-[#f1b4a8]" data-testid="status-organizer-assignment-error">{assignmentError}</div>}
+      {deletionMessage && <div role="status" className="mt-4 rounded-md border border-[#2b6840] bg-[#13281b] px-3 py-2 text-xs text-[#9de3ad]" data-testid="status-account-deleted">{deletionMessage}</div>}
+
+      <section className="mt-5 rounded-md border border-[#392b25] bg-[#171b15] p-3 md:p-4" aria-labelledby="admin-deletion-requests-heading" data-testid="panel-account-deletion-requests">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h4 id="admin-deletion-requests-heading" className="text-sm font-bold">Account deletion requests</h4>
+            <p className="mt-1 text-xs text-[#829889]">Requests stay pending if payments, payouts, or held ticket proceeds still need resolution.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void deletionRequests.refetch()}
+            disabled={deletionRequests.isFetching}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#493932] px-2.5 text-xs text-[#c6aaa1] hover:text-[#f0d8d1] disabled:opacity-50"
+            data-testid="button-refresh-deletion-requests"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${deletionRequests.isFetching ? 'animate-spin' : ''}`} />Refresh
+          </button>
+        </div>
+        {deletionRequests.isError ? (
+          <div className="mt-3"><ErrorState message="Account deletion requests could not be loaded." onRetry={() => void deletionRequests.refetch()} /></div>
+        ) : deletionRequests.isLoading ? (
+          <div className="mt-3 space-y-2" aria-label="Loading account deletion requests">{Array.from({ length: 2 }, (_, index) => <Sk key={index} className="h-14" />)}</div>
+        ) : deletionRequests.data?.length ? (
+          <ul className="mt-3 divide-y divide-[#2a2b22]">
+            {deletionRequests.data.map((request) => (
+              <li key={request.id} className="flex flex-wrap items-center gap-3 py-3" data-testid={`row-account-deletion-request-${request.id}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-[#dce8df]">{request.name || 'Account'}</div>
+                  <div className="mt-0.5 break-all text-xs text-[#829889]">{request.email || request.userId}</div>
+                  <div className="mt-1 text-[10px] text-[#718679]">
+                    Requested {dateTime.format(new Date(request.requestedAt))}
+                    {request.completedBy && request.completedAt
+                      ? ` · completed ${dateTime.format(new Date(request.completedAt))} by ${request.completedBy}`
+                      : ''}
+                  </div>
+                </div>
+                <span className={`rounded border px-2 py-1 text-[10px] uppercase tracking-wide ${request.status === 'pending' ? 'border-[#5b5130] bg-[#2a2718] text-[#e4d58d]' : 'border-[#2b6840] bg-[#173322] text-[#8ee0a5]'}`}>
+                  {request.status}
+                </span>
+                {request.status === 'pending' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeletionError('');
+                      setDeletionConfirmation('');
+                      setDeletionTarget(request);
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#75423a] px-2.5 text-xs text-[#e8a99e] hover:bg-[#291c18]"
+                    data-testid={`button-review-deletion-request-${request.id}`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />Review
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-3 rounded-md border border-[#203126] bg-[#0e1812] px-4 py-6 text-center text-sm text-[#829889]" data-testid="state-no-deletion-requests">
+            No account deletion requests.
+          </div>
+        )}
+      </section>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <label className="relative block w-full max-w-md">
@@ -362,6 +456,55 @@ export function AdminUsers() {
         </>
       )}
       <UserDetails user={selected} onClose={() => setSelected(null)} />
+      <Dialog open={!!deletionTarget} onOpenChange={(open) => {
+        if (!open && !completeDeletionRequest.isPending) {
+          setDeletionTarget(null);
+          setDeletionConfirmation('');
+          setDeletionError('');
+        }
+      }}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto border-[#653b34] bg-[#171713] sm:rounded-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[#f0d8d1]">
+              <AlertTriangle className="h-5 w-5 text-[#f0857a]" />Permanently delete this account?
+            </DialogTitle>
+            <DialogDescription className="text-[#c8aaa2]">
+              {deletionTarget?.name || 'This account'} ({deletionTarget?.email || deletionTarget?.userId}) requested deletion.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border border-[#75423a] bg-[#241715] p-3 text-xs leading-relaxed text-[#e1c4bd]">
+            This permanently removes the sign-in account, its tickets, owned events and those events’ tickets, organizer application and payout records, and push subscriptions. It cannot be undone. The request will remain pending if payments, payouts, or held ticket proceeds are unresolved.
+          </div>
+          <label htmlFor="admin-delete-account-confirmation" className="vt-label mt-1 text-[#e8c2bc]">Type DELETE to confirm</label>
+          <input
+            id="admin-delete-account-confirmation"
+            className="vt-input border-[#75423a] focus:border-[#f0857a]"
+            value={deletionConfirmation}
+            onChange={(event) => setDeletionConfirmation(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            data-testid="input-admin-delete-account-confirmation"
+          />
+          {deletionError && <p className="text-sm text-[#f3a69c]" role="alert" data-testid="status-admin-delete-account-error">{deletionError}</p>}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => { setDeletionTarget(null); setDeletionConfirmation(''); setDeletionError(''); }}
+              disabled={completeDeletionRequest.isPending}
+              className="vt-btn vt-ghost"
+            >Cancel</button>
+            <button
+              type="button"
+              onClick={() => void confirmAccountDeletion()}
+              disabled={deletionConfirmation !== 'DELETE' || completeDeletionRequest.isPending}
+              className="vt-btn vt-danger disabled:opacity-50"
+              data-testid="button-confirm-admin-account-deletion"
+            >
+              <Trash2 className="h-4 w-4" />{completeDeletionRequest.isPending ? 'Deleting…' : 'Permanently delete'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!organizerUser} onOpenChange={(open) => { if (!open && !assignOrganizer.isPending) setOrganizerUser(null); }}>
         <DialogContent className="border-[#213528] bg-[#111D17] sm:rounded-lg">
           <DialogHeader>

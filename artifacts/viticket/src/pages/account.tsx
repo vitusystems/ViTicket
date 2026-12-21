@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
 import { AlertTriangle, CalendarPlus, CheckCircle2, Clock3, FileImage, LogOut, ScanLine, ShieldCheck, Ticket, Trash2, UploadCloud, WalletCards } from 'lucide-react';
-import { useCreateOrganizerApplicationUpload, useDeleteAccount, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, getGetAccountQueryKey } from '@workspace/api-client-react';
+import { useCreateOrganizerApplicationUpload, useRequestAccountDeletion, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, getGetAccountQueryKey } from '@workspace/api-client-react';
 import type { OrganizerApplicationInput } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { useAccountState } from '@/lib/auth';
@@ -22,7 +22,7 @@ export default function AccountPage() {
   const { signOut } = useClerk();
   const qc = useQueryClient();
   const { toast } = useToast();
-  const accountDeletion = useDeleteAccount();
+  const accountDeletionRequest = useRequestAccountDeletion();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -31,18 +31,16 @@ export default function AccountPage() {
 
   if (!a) return <div className="mx-auto max-w-4xl px-4 md:px-8 pt-12"><div className="vt-surface p-8 animate-pulse"><div className="h-7 w-48 rounded bg-[#1a2b21]" /><div className="h-24 mt-6 rounded bg-[#1a2b21]" /></div></div>;
 
-  const deleteCurrentAccount = async () => {
+  const requestAccountDeletion = async () => {
     setDeleteError('');
     try {
-      await accountDeletion.mutateAsync({ data: { confirmation: 'DELETE' } });
+      const request = await accountDeletionRequest.mutateAsync({ data: { confirmation: 'DELETE' } });
+      qc.setQueryData(getGetAccountQueryKey(), (old: typeof a | undefined) => old ? { ...old, deletionRequest: request } : old);
+      await qc.invalidateQueries({ queryKey: getGetAccountQueryKey() });
+      setShowDeleteConfirm(false);
+      setDeleteConfirmation('');
     } catch (error) {
-      setDeleteError(errMsg(error, 'Account deletion failed. Your account and tickets were not removed.'));
-      return;
-    }
-    try {
-      await signOut({ redirectUrl: basePath || '/' });
-    } catch {
-      window.location.replace(basePath || '/');
+      setDeleteError(errMsg(error, 'Your deletion request could not be submitted. Your account and tickets were not removed.'));
     }
   };
 
@@ -111,17 +109,24 @@ export default function AccountPage() {
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#f0857a]" />
           <div className="min-w-0">
             <div className="text-xs font-bold uppercase tracking-[.16em] text-[#f0857a]">Danger zone</div>
-            <h2 className="mt-1 text-lg font-bold text-[#f3d4cf]">Delete account and tickets</h2>
+            <h2 className="mt-1 text-lg font-bold text-[#f3d4cf]">Request account deletion</h2>
             <p className="mt-2 text-sm leading-relaxed text-[#d5b6b0]">
-              This permanently removes your account, your tickets, events you own and all tickets for those events, organizer application and payout records, and push subscriptions. It cannot be undone. No refund or payout is issued automatically; resolve pending payments first.
+              An administrator must review your request before deletion. If completed, this permanently removes your account, tickets, events you own and tickets for those events, organizer application and payout records, and push subscriptions. It cannot be undone. No refund or payout is issued automatically; unresolved payments or held ticket proceeds must be resolved first.
             </p>
-            {!showDeleteConfirm ? (
+            {a.deletionRequest ? (
+              <div className="mt-4 rounded-lg border border-[#5b5130] bg-[#2a2718] p-4 text-sm text-[#e4d58d]" role="status" data-testid="status-account-deletion-request">
+                <div className="font-semibold">Deletion request awaiting admin review</div>
+                <p className="mt-1 text-xs text-[#c7b978]">
+                  Submitted {new Date(a.deletionRequest.requestedAt).toLocaleString('en-UG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Kampala' })}. Your account and tickets remain available until an administrator completes the request.
+                </p>
+              </div>
+            ) : !showDeleteConfirm ? (
               <button type="button" className="vt-btn vt-danger mt-4" onClick={() => setShowDeleteConfirm(true)} data-testid="button-start-delete-account">
-                <Trash2 className="h-4 w-4" />Delete account
+                <Trash2 className="h-4 w-4" />Request deletion
               </button>
             ) : (
               <div className="mt-4 rounded-lg border border-[#7a3d37] bg-[#170f0e] p-4">
-                <label htmlFor="delete-account-confirmation" className="vt-label text-[#e8c2bc]">Type DELETE to confirm</label>
+                <label htmlFor="delete-account-confirmation" className="vt-label text-[#e8c2bc]">Type DELETE to submit your request</label>
                 <input
                   id="delete-account-confirmation"
                   className="vt-input mt-2 border-[#7a3d37] focus:border-[#f0857a]"
@@ -136,16 +141,16 @@ export default function AccountPage() {
                   <button
                     type="button"
                     className="vt-btn vt-danger"
-                    disabled={deleteConfirmation !== 'DELETE' || accountDeletion.isPending}
-                    onClick={() => void deleteCurrentAccount()}
+                    disabled={deleteConfirmation !== 'DELETE' || accountDeletionRequest.isPending}
+                    onClick={() => void requestAccountDeletion()}
                     data-testid="button-confirm-delete-account"
                   >
-                    <Trash2 className="h-4 w-4" />{accountDeletion.isPending ? 'Deleting account…' : 'Permanently delete account and tickets'}
+                    <Trash2 className="h-4 w-4" />{accountDeletionRequest.isPending ? 'Submitting request…' : 'Submit deletion request'}
                   </button>
                   <button
                     type="button"
                     className="vt-btn vt-ghost"
-                    disabled={accountDeletion.isPending}
+                    disabled={accountDeletionRequest.isPending}
                     onClick={() => { setShowDeleteConfirm(false); setDeleteConfirmation(''); setDeleteError(''); }}
                     data-testid="button-cancel-delete-account"
                   >Cancel</button>

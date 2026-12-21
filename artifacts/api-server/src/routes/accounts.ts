@@ -7,11 +7,12 @@ import {
   RevokeGateParams, ListEventTeamResponse, AssignEventTeamBody, AssignEventTeamResponse,
   RemoveEventTeamParams, CreateOrganizerApplicationUploadBody,
   CreateOrganizerApplicationUploadResponse, SubmitOrganizerApplicationBody,
-  SubmitOrganizerApplicationResponse, DeleteAccountBody,
+  SubmitOrganizerApplicationResponse, RequestAccountDeletionBody, RequestAccountDeletionResponse,
 } from "@workspace/api-zod";
 import { fail } from "../lib/ticketing";
-import { clearAdminSessionCookie, isPlatformAdmin } from "../lib/admin-auth";
+import { isPlatformAdmin } from "../lib/admin-auth";
 import { deleteAccountAndData } from "../lib/account-deletion";
+import { createAccountDeletionRequest, getAccountDeletionRequest } from "../lib/account-deletion-requests";
 import { decryptKyc, encryptKyc } from "../lib/kyc";
 import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
 import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection, updateFromNylonTransaction } from "../lib/nylonpay";
@@ -70,15 +71,28 @@ async function account(id: string) {
     teamAssignments: team.rows,
   };
 }
-router.get("/account", async (_req, res) => { res.json(GetAccountResponse.parse(await account(res.locals.owner))); });
-router.post("/account/delete", async (req, res): Promise<void> => {
-  const input = DeleteAccountBody.parse(req.body);
-  if (input.confirmation !== "DELETE") fail(400, "Type DELETE to confirm account removal.");
+router.get("/account", async (_req, res): Promise<void> => {
   const owner = res.locals.owner as string | undefined;
-  if (!owner) fail(401, "Sign in to delete your account.");
-  await deleteAccountAndData(owner, (userId) => clerkClient.users.deleteUser(userId));
-  clearAdminSessionCookie(res);
-  res.sendStatus(204);
+  if (!owner) fail(401, "Sign in to view your account.");
+  const [details, deletionRequest] = await Promise.all([account(owner), getAccountDeletionRequest(owner)]);
+  res.json(GetAccountResponse.parse({
+    ...details,
+    deletionRequest: deletionRequest
+      ? { id: deletionRequest.id, status: deletionRequest.status, requestedAt: new Date(deletionRequest.requestedAt).toISOString() }
+      : null,
+  }));
+});
+router.post("/account/deletion-request", async (req, res): Promise<void> => {
+  const input = RequestAccountDeletionBody.parse(req.body);
+  if (input.confirmation !== "DELETE") fail(400, "Type DELETE to request account deletion.");
+  const owner = res.locals.owner as string | undefined;
+  if (!owner) fail(401, "Sign in to request account deletion.");
+  const { request, created } = await createAccountDeletionRequest(owner);
+  res.status(created ? 201 : 200).json(RequestAccountDeletionResponse.parse({
+    id: request.id,
+    status: request.status,
+    requestedAt: new Date(request.requestedAt).toISOString(),
+  }));
 });
 router.post("/account/organizer-application/upload-url", async (req, res): Promise<void> => {
   const input = CreateOrganizerApplicationUploadBody.parse(req.body);

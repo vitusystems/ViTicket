@@ -200,6 +200,20 @@ export interface OrganizerApplicationState {
   adminNote: string | null;
 }
 
+export type AccountDeletionRequestStatus = typeof AccountDeletionRequestStatus[keyof typeof AccountDeletionRequestStatus];
+
+
+export const AccountDeletionRequestStatus = {
+  pending: 'pending',
+  completed: 'completed',
+} as const;
+
+export interface AccountDeletionRequest {
+  id: string;
+  status: AccountDeletionRequestStatus;
+  requestedAt: string;
+}
+
 export interface GateAssignment {
   id: string;
   eventId: string;
@@ -214,6 +228,7 @@ export interface Account {
   role: AccountRole;
   isAdmin: boolean;
   organizerApplication: OrganizerApplicationState | null;
+  deletionRequest: AccountDeletionRequest | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }
@@ -227,6 +242,40 @@ export const AccountDeletionInputConfirmation = {
 
 export interface AccountDeletionInput {
   confirmation: AccountDeletionInputConfirmation;
+}
+
+export type AdminAccountDeletionCompletionInputConfirmation = typeof AdminAccountDeletionCompletionInputConfirmation[keyof typeof AdminAccountDeletionCompletionInputConfirmation];
+
+
+export const AdminAccountDeletionCompletionInputConfirmation = {
+  DELETE: 'DELETE',
+} as const;
+
+export interface AdminAccountDeletionCompletionInput {
+  confirmation: AdminAccountDeletionCompletionInputConfirmation;
+}
+
+export type AdminAccountDeletionRequestStatus = typeof AdminAccountDeletionRequestStatus[keyof typeof AdminAccountDeletionRequestStatus];
+
+
+export const AdminAccountDeletionRequestStatus = {
+  pending: 'pending',
+  completed: 'completed',
+} as const;
+
+export interface AdminAccountDeletionRequest {
+  id: string;
+  userId: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  status: AdminAccountDeletionRequestStatus;
+  requestedAt: string;
+  /** @nullable */
+  completedBy: string | null;
+  /** @nullable */
+  completedAt: string | null;
 }
 
 export interface GateInput {

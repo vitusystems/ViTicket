@@ -7,3 +7,9 @@ Paid ticket proceeds remain held when a ticket is not checked in. After the even
 **Why:** The user set this buyer-protection policy to prevent organizers withdrawing money owed back to ticket holders.
 
 **How to apply:** Keep attendee settlement, organizer payout, refund callbacks, and account deletion aligned with this rule. Preserve the existing fee snapshot for the organizer share, and use the checkout destination for full no-show returns.
+
+Account deletion starts with a user request in the Danger Zone and requires an administrator to complete it. Keep the request audit record after deletion, and leave requests pending while payments, payouts, or held ticket proceeds remain unresolved.
+
+**Why:** The user requires admin review before account and ticket data are permanently removed.
+
+**How to apply:** Do not restore immediate self-service deletion. Complete deletion and mark its audit record in the same database transaction after all existing safeguards pass.
