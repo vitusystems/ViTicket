@@ -64,7 +64,6 @@ function RootLayoutNav() {
   const colors = useColors();
   return (
     <>
-      <MobileVisitTracker />
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -109,6 +108,7 @@ export default function RootLayout() {
                   <AuthTokenBridge />
                   <SavedEventsProvider>
                     <RootLayoutNav />
+                    <MobileVisitTracker />
                   </SavedEventsProvider>
                 </KeyboardProvider>
               </GestureHandlerRootView>
