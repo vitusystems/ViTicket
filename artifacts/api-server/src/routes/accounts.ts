@@ -8,11 +8,13 @@ import {
   RemoveEventTeamParams, CreateOrganizerApplicationUploadBody,
   CreateOrganizerApplicationUploadResponse, SubmitOrganizerApplicationBody,
   SubmitOrganizerApplicationResponse, RequestAccountDeletionBody, RequestAccountDeletionResponse,
+  UpdateOrganizerProfileBody, UpdateOrganizerProfileResponse,
 } from "@workspace/api-zod";
 import { fail } from "../lib/ticketing";
 import { isPlatformAdmin } from "../lib/admin-auth";
 import { deleteAccountAndData } from "../lib/account-deletion";
 import { createAccountDeletionRequest, getAccountDeletionRequest } from "../lib/account-deletion-requests";
+import { getOrganizerProfile, saveOrganizerProfile } from "../lib/organizer-profiles";
 import { decryptKyc, encryptKyc } from "../lib/kyc";
 import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
 import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection, updateFromNylonTransaction } from "../lib/nylonpay";
@@ -69,6 +71,7 @@ async function account(id: string) {
     } : null,
     assignments: gates.rows,
     teamAssignments: team.rows,
+    organizerProfile: role.rows[0]?.role === "organizer" ? await getOrganizerProfile(id) : null,
   };
 }
 router.get("/account", async (_req, res): Promise<void> => {
@@ -93,6 +96,25 @@ router.post("/account/deletion-request", async (req, res): Promise<void> => {
     status: request.status,
     requestedAt: new Date(request.requestedAt).toISOString(),
   }));
+});
+router.put("/account/organizer-profile", async (req, res): Promise<void> => {
+  if (res.locals.role !== "organizer") fail(403, "Only organizers can edit an organizer profile.");
+  const input = UpdateOrganizerProfileBody.parse(req.body);
+  const displayName = input.displayName.trim();
+  const description = input.description.trim();
+  const website = input.website?.trim() || null;
+  if (displayName.length < 2) fail(400, "Enter an organizer name with at least two characters.");
+  if (website) {
+    let parsed: URL;
+    try {
+      parsed = new URL(website);
+    } catch {
+      fail(400, "Enter a valid website URL.");
+    }
+    if (!["https:", "http:"].includes(parsed.protocol)) fail(400, "Organizer websites must use http or https.");
+  }
+  const profile = await saveOrganizerProfile(res.locals.owner as string, { displayName, description, website });
+  res.json(UpdateOrganizerProfileResponse.parse(profile));
 });
 router.post("/account/organizer-application/upload-url", async (req, res): Promise<void> => {
   const input = CreateOrganizerApplicationUploadBody.parse(req.body);

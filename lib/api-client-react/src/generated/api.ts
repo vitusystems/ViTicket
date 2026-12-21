@@ -72,6 +72,8 @@ import type {
   OrganizerApplicationReview,
   OrganizerApplicationState,
   OrganizerPayment,
+  OrganizerProfile,
+  OrganizerProfileInput,
   OrganizerSummary,
   OrganizerUpload,
   OrganizerUploadInput,
@@ -321,6 +323,88 @@ export function useGetAccount<TData = Awaited<ReturnType<typeof getAccount>>, TE
 
 
 
+
+export const getUpdateOrganizerProfileUrl = () => {
+
+
+
+
+  return `/api/account/organizer-profile`
+}
+
+export const updateOrganizerProfile = async (organizerProfileInput: OrganizerProfileInput, options?: Parameters<typeof customFetch>[1]): Promise<OrganizerProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OrganizerProfile>(getUpdateOrganizerProfileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(organizerProfileInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateOrganizerProfileMutationKey = () => ['updateOrganizerProfile'] as const;
+
+export const getUpdateOrganizerProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganizerProfile>>, TError,UpdateOrganizerProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOrganizerProfile>>, TError,UpdateOrganizerProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateOrganizerProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOrganizerProfile>>, UpdateOrganizerProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateOrganizerProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOrganizerProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateOrganizerProfile>>>
+    export type UpdateOrganizerProfileMutationBody = BodyType<OrganizerProfileInput>
+    export type UpdateOrganizerProfileMutationError = ErrorType<void>
+    export type UpdateOrganizerProfileMutationVariables = {data: BodyType<OrganizerProfileInput>}
+
+    export const useUpdateOrganizerProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganizerProfile>>, TError,UpdateOrganizerProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateOrganizerProfile>>,
+        TError,
+        UpdateOrganizerProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateOrganizerProfileMutationOptions(options), queryClient);
+    }
 
 export const getRecordPresenceHeartbeatUrl = () => {
 
@@ -3554,7 +3638,7 @@ return customFetch<PayoutRequest>(getRequestOrganizerPayoutUrl(),
 
 export const getRequestOrganizerPayoutMutationKey = () => ['requestOrganizerPayout'] as const;
 
-export const getRequestOrganizerPayoutMutationOptions = <TError = ErrorType<unknown>,
+export const getRequestOrganizerPayoutMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestOrganizerPayout>>, TError,RequestOrganizerPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof requestOrganizerPayout>>, TError,RequestOrganizerPayoutMutationVariables, TContext> => {
 
@@ -3583,10 +3667,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RequestOrganizerPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof requestOrganizerPayout>>>
     export type RequestOrganizerPayoutMutationBody = BodyType<PayoutRequestInput>
-    export type RequestOrganizerPayoutMutationError = ErrorType<unknown>
+    export type RequestOrganizerPayoutMutationError = ErrorType<void>
     export type RequestOrganizerPayoutMutationVariables = {data: BodyType<PayoutRequestInput>}
 
-    export const useRequestOrganizerPayout = <TError = ErrorType<unknown>,
+    export const useRequestOrganizerPayout = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestOrganizerPayout>>, TError,RequestOrganizerPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof requestOrganizerPayout>>,

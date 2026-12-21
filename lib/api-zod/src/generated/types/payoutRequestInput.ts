@@ -5,11 +5,8 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
+import type { PayoutRequestInputConfirmation } from './payoutRequestInputConfirmation';
 
 export interface PayoutRequestInput {
-  /**
-     * @minLength 7
-     * @maxLength 24
-     */
-  phone: string;
+  confirmation: PayoutRequestInputConfirmation;
 }

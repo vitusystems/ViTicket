@@ -42,6 +42,14 @@ export const PayoutRequestStatus = {
   failed: 'failed',
 } as const;
 
+export type PayoutRequestMode = typeof PayoutRequestMode[keyof typeof PayoutRequestMode];
+
+
+export const PayoutRequestMode = {
+  manual: 'manual',
+  automatic: 'automatic',
+} as const;
+
 export interface PayoutRequest {
   id: string;
   amount: number;
@@ -50,6 +58,7 @@ export interface PayoutRequest {
   /** @nullable */
   reference?: string | null;
   createdAt: string;
+  mode: PayoutRequestMode;
 }
 
 export interface PayoutSummary {
@@ -59,18 +68,24 @@ export interface PayoutSummary {
   heldAmount: number;
   currency: string;
   requests: PayoutRequest[];
-  /** Whether Nylon Pay can currently process automated organizer transfers */
+  /** Whether mobile-money payouts are configured */
   enabled: boolean;
   /** Wallet-verification and payout-minimum requirements */
   message: string;
+  /** @nullable */
+  destinationPhone: string | null;
+  manualWithdrawalEnabled: boolean;
 }
 
+export type PayoutRequestInputConfirmation = typeof PayoutRequestInputConfirmation[keyof typeof PayoutRequestInputConfirmation];
+
+
+export const PayoutRequestInputConfirmation = {
+  WITHDRAW: 'WITHDRAW',
+} as const;
+
 export interface PayoutRequestInput {
-  /**
-     * @minLength 7
-     * @maxLength 24
-     */
-  phone: string;
+  confirmation: PayoutRequestInputConfirmation;
 }
 
 export interface OfflineTicket {
@@ -214,6 +229,22 @@ export interface AccountDeletionRequest {
   requestedAt: string;
 }
 
+export interface OrganizerProfile {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  displayName: string;
+  /** @maxLength 500 */
+  description: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  website: string | null;
+  updatedAt: string;
+}
+
 export interface GateAssignment {
   id: string;
   eventId: string;
@@ -229,6 +260,7 @@ export interface Account {
   isAdmin: boolean;
   organizerApplication: OrganizerApplicationState | null;
   deletionRequest: AccountDeletionRequest | null;
+  organizerProfile: OrganizerProfile | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }
@@ -633,6 +665,21 @@ export interface OrganizerApplicationInput {
      * @maxLength 300
      */
   organizerPhotoPath: string;
+}
+
+export interface OrganizerProfileInput {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  displayName: string;
+  /** @maxLength 500 */
+  description: string;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  website: string | null;
 }
 
 export type OrganizerUploadInputContentType = typeof OrganizerUploadInputContentType[keyof typeof OrganizerUploadInputContentType];

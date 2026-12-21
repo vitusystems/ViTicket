@@ -5,6 +5,7 @@
  * Viticket event ticketing API.
  * OpenAPI spec version: 0.1.0
  */
+import type { PayoutRequestMode } from './payoutRequestMode';
 import type { PayoutRequestStatus } from './payoutRequestStatus';
 
 export interface PayoutRequest {
@@ -15,4 +16,5 @@ export interface PayoutRequest {
   /** @nullable */
   reference?: string | null;
   createdAt: string;
+  mode: PayoutRequestMode;
 }

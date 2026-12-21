@@ -96,6 +96,13 @@ export const ListTravelResponse = zod.array(ListTravelResponseItem)
 export const getAccountResponseOrganizerApplicationOneFeeAmountMin = 0;
 export const getAccountResponseOrganizerApplicationOneFeeAmountMax = 50000;
 
+export const getAccountResponseOrganizerProfileOneDisplayNameMin = 2;
+export const getAccountResponseOrganizerProfileOneDisplayNameMax = 80;
+
+export const getAccountResponseOrganizerProfileOneDescriptionMax = 500;
+
+export const getAccountResponseOrganizerProfileOneWebsiteMax = 300;
+
 
 
 export const GetAccountResponse = zod.object({
@@ -115,6 +122,12 @@ export const GetAccountResponse = zod.object({
   "status": zod.enum(['pending', 'completed']),
   "requestedAt": zod.coerce.date()
 }),zod.null()]),
+  "organizerProfile": zod.union([zod.object({
+  "displayName": zod.string().min(getAccountResponseOrganizerProfileOneDisplayNameMin).max(getAccountResponseOrganizerProfileOneDisplayNameMax),
+  "description": zod.string().max(getAccountResponseOrganizerProfileOneDescriptionMax),
+  "website": zod.string().max(getAccountResponseOrganizerProfileOneWebsiteMax).nullable(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()]),
   "assignments": zod.array(zod.object({
   "id": zod.string(),
   "eventId": zod.string(),
@@ -132,6 +145,38 @@ export const GetAccountResponse = zod.object({
   "role": zod.enum(['event_manager', 'box_office', 'finance']),
   "gate": zod.string().nullable()
 }))
+})
+
+
+export const updateOrganizerProfileBodyDisplayNameMin = 2;
+export const updateOrganizerProfileBodyDisplayNameMax = 80;
+
+export const updateOrganizerProfileBodyDescriptionMax = 500;
+
+export const updateOrganizerProfileBodyWebsiteMax = 300;
+
+
+
+export const UpdateOrganizerProfileBody = zod.object({
+  "displayName": zod.string().min(updateOrganizerProfileBodyDisplayNameMin).max(updateOrganizerProfileBodyDisplayNameMax),
+  "description": zod.string().max(updateOrganizerProfileBodyDescriptionMax),
+  "website": zod.string().max(updateOrganizerProfileBodyWebsiteMax).nullable()
+})
+
+export const updateOrganizerProfileResponseDisplayNameMin = 2;
+export const updateOrganizerProfileResponseDisplayNameMax = 80;
+
+export const updateOrganizerProfileResponseDescriptionMax = 500;
+
+export const updateOrganizerProfileResponseWebsiteMax = 300;
+
+
+
+export const UpdateOrganizerProfileResponse = zod.object({
+  "displayName": zod.string().min(updateOrganizerProfileResponseDisplayNameMin).max(updateOrganizerProfileResponseDisplayNameMax),
+  "description": zod.string().max(updateOrganizerProfileResponseDescriptionMax),
+  "website": zod.string().max(updateOrganizerProfileResponseWebsiteMax).nullable(),
+  "updatedAt": zod.coerce.date()
 })
 
 
@@ -1121,20 +1166,18 @@ export const GetOrganizerPayoutsResponse = zod.object({
   "currency": zod.string(),
   "status": zod.enum(['processing', 'paid', 'failed']),
   "reference": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "mode": zod.enum(['manual', 'automatic'])
 })),
-  "enabled": zod.boolean().describe('Whether Nylon Pay can currently process automated organizer transfers'),
-  "message": zod.string().describe('Wallet-verification and payout-minimum requirements')
+  "enabled": zod.boolean().describe('Whether mobile-money payouts are configured'),
+  "message": zod.string().describe('Wallet-verification and payout-minimum requirements'),
+  "destinationPhone": zod.string().nullable(),
+  "manualWithdrawalEnabled": zod.boolean()
 })
 
 
-export const requestOrganizerPayoutBodyPhoneMin = 7;
-export const requestOrganizerPayoutBodyPhoneMax = 24;
-
-
-
 export const RequestOrganizerPayoutBody = zod.object({
-  "phone": zod.string().min(requestOrganizerPayoutBodyPhoneMin).max(requestOrganizerPayoutBodyPhoneMax)
+  "confirmation": zod.enum(['WITHDRAW'])
 })
 
 export const RequestOrganizerPayoutResponse = zod.object({
@@ -1143,7 +1186,8 @@ export const RequestOrganizerPayoutResponse = zod.object({
   "currency": zod.string(),
   "status": zod.enum(['processing', 'paid', 'failed']),
   "reference": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "mode": zod.enum(['manual', 'automatic'])
 })
 
 

@@ -10,6 +10,7 @@ import type { AccountRole } from './accountRole';
 import type { EventTeamMember } from './eventTeamMember';
 import type { GateAssignment } from './gateAssignment';
 import type { OrganizerApplicationState } from './organizerApplicationState';
+import type { OrganizerProfile } from './organizerProfile';
 
 export interface Account {
   id: string;
@@ -17,6 +18,7 @@ export interface Account {
   isAdmin: boolean;
   organizerApplication: OrganizerApplicationState | null;
   deletionRequest: AccountDeletionRequest | null;
+  organizerProfile: OrganizerProfile | null;
   assignments: GateAssignment[];
   teamAssignments: EventTeamMember[];
 }

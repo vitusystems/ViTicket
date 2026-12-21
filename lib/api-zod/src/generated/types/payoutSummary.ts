@@ -14,8 +14,11 @@ export interface PayoutSummary {
   heldAmount: number;
   currency: string;
   requests: PayoutRequest[];
-  /** Whether Nylon Pay can currently process automated organizer transfers */
+  /** Whether mobile-money payouts are configured */
   enabled: boolean;
   /** Wallet-verification and payout-minimum requirements */
   message: string;
+  /** @nullable */
+  destinationPhone: string | null;
+  manualWithdrawalEnabled: boolean;
 }

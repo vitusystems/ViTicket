@@ -29,6 +29,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Account" }
+  /account/organizer-profile:
+    put:
+      operationId: updateOrganizerProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerProfileInput" }
+      responses:
+        "200":
+          description: The signed-in organizer's account profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizerProfile" }
+        "403":
+          description: Only organizers can edit an organizer profile
   /presence/heartbeat:
     post:
       operationId: recordPresenceHeartbeat
@@ -490,10 +506,14 @@ paths:
             schema: { $ref: "#/components/schemas/PayoutRequestInput" }
       responses:
         "201":
-          description: Manual payout requests are rejected because organizer transfers run automatically
+          description: Eligible proceeds reserved for a manual mobile-money withdrawal
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PayoutRequest" }
+        "409":
+          description: No eligible balance is available or the payout destination is not verified
+        "503":
+          description: Mobile-money payouts are temporarily unavailable
   /offline/manifest:
     get:
       operationId: getOfflineManifest
@@ -837,7 +857,7 @@ components:
         gate: { type: string, maxLength: 80 }
     PayoutRequest:
       type: object
-      required: [id, amount, currency, status, createdAt]
+      required: [id, amount, currency, status, createdAt, mode]
       properties:
         id: { type: string }
         amount: { type: integer }
@@ -845,22 +865,25 @@ components:
         status: { type: string, enum: [processing, paid, failed] }
         reference: { type: ["string", "null"] }
         createdAt: { type: string }
+        mode: { type: string, enum: [manual, automatic] }
     PayoutSummary:
       type: object
-      required: [paidSales, available, heldAmount, currency, requests, enabled, message]
+      required: [paidSales, available, heldAmount, currency, requests, enabled, message, destinationPhone, manualWithdrawalEnabled]
       properties:
         paidSales: { type: integer }
         available: { type: integer }
         heldAmount: { type: integer, description: Ticket proceeds reserved for attendance or a buyer return }
         currency: { type: string }
         requests: { type: array, items: { $ref: "#/components/schemas/PayoutRequest" } }
-        enabled: { type: boolean, description: Whether Nylon Pay can currently process automated organizer transfers }
+        enabled: { type: boolean, description: Whether mobile-money payouts are configured }
         message: { type: string, description: Wallet-verification and payout-minimum requirements }
+        destinationPhone: { type: ["string", "null"] }
+        manualWithdrawalEnabled: { type: boolean }
     PayoutRequestInput:
       type: object
-      required: [phone]
+      required: [confirmation]
       properties:
-        phone: { type: string, minLength: 7, maxLength: 24 }
+        confirmation: { type: string, enum: [WITHDRAW] }
     OfflineTicket:
       type: object
       required: [id, code, name, seat, tier, identityVerified]
@@ -945,13 +968,14 @@ components:
         itinerary: { type: array, items: { type: string } }
     Account:
       type: object
-      required: [id, role, isAdmin, assignments, teamAssignments, organizerApplication, deletionRequest]
+      required: [id, role, isAdmin, assignments, teamAssignments, organizerApplication, deletionRequest, organizerProfile]
       properties:
         id: { type: string }
         role: { type: string, enum: [buyer, organizer] }
         isAdmin: { type: boolean }
         organizerApplication: { oneOf: [{ $ref: "#/components/schemas/OrganizerApplicationState" }, { type: "null" }] }
         deletionRequest: { oneOf: [{ $ref: "#/components/schemas/AccountDeletionRequest" }, { type: "null" }] }
+        organizerProfile: { oneOf: [{ $ref: "#/components/schemas/OrganizerProfile" }, { type: "null" }] }
         assignments:
           type: array
           items: { $ref: "#/components/schemas/GateAssignment" }
@@ -1205,6 +1229,21 @@ components:
         idFrontPath: { type: string, minLength: 10, maxLength: 300 }
         idBackPath: { type: string, minLength: 10, maxLength: 300 }
         organizerPhotoPath: { type: string, minLength: 10, maxLength: 300 }
+    OrganizerProfile:
+      type: object
+      required: [displayName, description, website, updatedAt]
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        website: { type: ["string", "null"], maxLength: 300 }
+        updatedAt: { type: string, format: date-time }
+    OrganizerProfileInput:
+      type: object
+      required: [displayName, description, website]
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        website: { type: ["string", "null"], maxLength: 300 }
     OrganizerUploadInput:
       type: object
       required: [name, size, contentType]

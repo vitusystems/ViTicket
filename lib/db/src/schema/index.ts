@@ -22,6 +22,7 @@ export * from "./orders";
 export * from "./accounts";
 export * from "./operations";
 export * from "./organizer-applications";
+export * from "./organizer-profiles";
 export * from "./event-flyer-uploads";
 export * from "./ticket-payments";
 export * from "./ticket-settlements";

@@ -107,6 +107,7 @@ export async function deleteAccountAndData(
       await client.query("DELETE FROM viticket_organizer_fee_payments WHERE application_id=ANY($1::text[])", [applicationIds]);
     }
     await client.query("DELETE FROM viticket_organizer_applications WHERE owner=$1", [owner]);
+    await client.query("DELETE FROM viticket_organizer_profiles WHERE owner=$1", [owner]);
     await client.query("DELETE FROM viticket_organizer_uploads WHERE owner=$1", [owner]);
     await client.query("DELETE FROM viticket_event_flyer_uploads WHERE owner=$1", [owner]);
     await client.query("DELETE FROM viticket_event_team WHERE user_id=$1 OR event_id=ANY($2::text[])", [owner, eventIds]);

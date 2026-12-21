@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
-import { AlertTriangle, CalendarPlus, CheckCircle2, Clock3, FileImage, LogOut, ScanLine, ShieldCheck, Ticket, Trash2, UploadCloud, WalletCards } from 'lucide-react';
-import { useCreateOrganizerApplicationUpload, useRequestAccountDeletion, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, getGetAccountQueryKey } from '@workspace/api-client-react';
-import type { OrganizerApplicationInput } from '@workspace/api-client-react';
+import { AlertTriangle, Building2, CalendarPlus, CheckCircle2, Clock3, FileImage, LogOut, Save, ScanLine, ShieldCheck, Ticket, Trash2, UploadCloud, UserRound, WalletCards } from 'lucide-react';
+import { useCreateOrganizerApplicationUpload, useRequestAccountDeletion, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, useUpdateOrganizerProfile, getGetAccountQueryKey } from '@workspace/api-client-react';
+import type { OrganizerApplicationInput, OrganizerProfileInput } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { useAccountState } from '@/lib/auth';
 import { errMsg, usePageMeta } from '@/lib/viticket';
@@ -90,6 +90,8 @@ export default function AccountPage() {
         </section>
       </div>
 
+      {a.role === 'organizer' && <OrganizerAccountSettings user={user} profile={a.organizerProfile} />}
+
       {a.teamAssignments.length > 0 && <section className="vt-surface p-6 mt-5">
         <div className="vt-label">Event team access</div>
         <ul className="mt-2 divide-y divide-[#1a2b21]">
@@ -171,6 +173,137 @@ export default function AccountPage() {
         </button>
       </section>
     </div>
+  );
+}
+
+function OrganizerAccountSettings({
+  user,
+  profile,
+}: {
+  user: ReturnType<typeof useUser>['user'];
+  profile: NonNullable<ReturnType<typeof useAccountState>['account']['data']>['organizerProfile'];
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const updateOrganizerProfile = useUpdateOrganizerProfile();
+  const [accountError, setAccountError] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const profileDisplayName = profile?.displayName ?? [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  const accountForm = useForm({ defaultValues: { firstName: user?.firstName ?? '', lastName: user?.lastName ?? '' } });
+  const organizerForm = useForm<OrganizerProfileInput>({
+    defaultValues: {
+      displayName: profileDisplayName,
+      description: profile?.description ?? '',
+      website: profile?.website ?? null,
+    },
+  });
+
+  useEffect(() => {
+    accountForm.reset({ firstName: user?.firstName ?? '', lastName: user?.lastName ?? '' });
+  }, [accountForm.reset, user?.id, user?.firstName, user?.lastName]);
+
+  useEffect(() => {
+    organizerForm.reset({
+      displayName: profileDisplayName,
+      description: profile?.description ?? '',
+      website: profile?.website ?? null,
+    });
+  }, [organizerForm.reset, profileDisplayName, profile?.description, profile?.website, profile?.updatedAt]);
+
+  const saveAccount = accountForm.handleSubmit(async values => {
+    if (!user) return;
+    setAccountError('');
+    try {
+      await user.update({ firstName: values.firstName.trim(), lastName: values.lastName.trim() });
+      await user.reload();
+      toast({ title: 'Account profile saved' });
+    } catch (error) {
+      setAccountError(errMsg(error, 'Your account name could not be updated. Your verified sign-in details were not changed.'));
+    }
+  });
+
+  const saveOrganizerProfile = organizerForm.handleSubmit(async values => {
+    setProfileError('');
+    try {
+      const saved = await updateOrganizerProfile.mutateAsync({
+        data: {
+          displayName: values.displayName.trim(),
+          description: values.description.trim(),
+          website: values.website?.trim() || null,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getGetAccountQueryKey() });
+      organizerForm.reset(saved);
+      toast({ title: 'Organizer profile saved' });
+    } catch (error) {
+      setProfileError(errMsg(error, 'Your organizer profile could not be saved.'));
+    }
+  });
+
+  return (
+    <section className="vt-surface mt-5 p-5 md:p-6" data-testid="panel-organizer-account-settings">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#1e3a24] text-[#22C35D]"><UserRound className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="vt-label">Your account</div>
+          <h2 className="mt-1 text-lg font-bold">Profile details</h2>
+          <p className="mt-1 text-sm text-[#7E9A88]">Update your account name. Your sign-in email remains verified and unchanged here.</p>
+          <Form {...accountForm}>
+            <form onSubmit={saveAccount} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="organizer-account-first-name" className="vt-label">First name</label>
+                <input id="organizer-account-first-name" className="vt-input mt-1" required maxLength={100} {...accountForm.register('firstName', { required: true, maxLength: 100 })} data-testid="input-organizer-first-name" />
+              </div>
+              <div>
+                <label htmlFor="organizer-account-last-name" className="vt-label">Last name</label>
+                <input id="organizer-account-last-name" className="vt-input mt-1" required maxLength={100} {...accountForm.register('lastName', { required: true, maxLength: 100 })} data-testid="input-organizer-last-name" />
+              </div>
+              {accountError && <p className="text-sm text-[#f0a89c] sm:col-span-2" role="alert">{accountError}</p>}
+              <div className="sm:col-span-2">
+                <button type="submit" className="vt-btn vt-ghost" disabled={accountForm.formState.isSubmitting} data-testid="button-save-account-name">
+                  <Save className="h-4 w-4" />{accountForm.formState.isSubmitting ? 'Saving…' : 'Save account name'}
+                </button>
+              </div>
+            </form>
+          </Form>
+        </div>
+      </div>
+
+      <div className="my-6 border-t border-[#1a2b21]" />
+
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#1e3a24] text-[#22C35D]"><Building2 className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="vt-label">Organizer account</div>
+          <h2 className="mt-1 text-lg font-bold">Organizer profile</h2>
+          <p className="mt-1 text-sm text-[#7E9A88]">These details describe your organizer account. Identity documents and the verified activation-fee phone are protected from edits here.</p>
+          <Form {...organizerForm}>
+            <form onSubmit={saveOrganizerProfile} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="organizer-profile-name" className="vt-label">Organizer name</label>
+                <input id="organizer-profile-name" className="vt-input mt-1" required minLength={2} maxLength={80} {...organizerForm.register('displayName', { required: true, minLength: 2, maxLength: 80 })} data-testid="input-organizer-profile-name" />
+              </div>
+              <div>
+                <label htmlFor="organizer-profile-description" className="vt-label">About your organization</label>
+                <textarea id="organizer-profile-description" className="vt-input mt-1 min-h-24 resize-y" maxLength={500} {...organizerForm.register('description', { maxLength: 500 })} data-testid="input-organizer-profile-description" />
+              </div>
+              <div>
+                <label htmlFor="organizer-profile-website" className="vt-label">Website</label>
+                <input id="organizer-profile-website" className="vt-input mt-1" type="url" maxLength={300} placeholder="https://example.com" {...organizerForm.register('website')} data-testid="input-organizer-profile-website" />
+              </div>
+              {profileError && <p className="text-sm text-[#f0a89c]" role="alert">{profileError}</p>}
+              <button type="submit" className="vt-btn vt-primary" disabled={updateOrganizerProfile.isPending} data-testid="button-save-organizer-profile">
+                <Save className="h-4 w-4" />{updateOrganizerProfile.isPending ? 'Saving…' : 'Save organizer profile'}
+              </button>
+            </form>
+          </Form>
+        </div>
+      </div>
+
+      <p className="mt-5 border-t border-[#1a2b21] pt-4 text-xs leading-relaxed text-[#7E9A88]">
+        Your NIN, identity documents, and verified activation-fee number stay unchanged. The same approved number is used for both manual and automatic withdrawals. <Link href="/organizer/payouts" className="text-[#22C35D] underline underline-offset-2">View payouts</Link>
+      </p>
+    </section>
   );
 }
 

@@ -33,6 +33,7 @@ export const payoutRequestsTable = pgTable("viticket_payout_requests", {
   phone: text("phone").notNull(),
   reference: text("reference").notNull().unique(),
   providerId: text("provider_id"),
+  payoutMode: text("payout_mode").notNull().default("automatic"),
   status: text("status").notNull().default("processing"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("viticket_payout_organizer_idx").on(t.organizerId, t.createdAt)]);

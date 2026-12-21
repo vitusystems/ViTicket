@@ -5,6 +5,7 @@ import { reserve, complete, saveEvent, getEvents, getOrders, getOrganizerOrders,
 import { decryptKyc, encryptKyc } from "./kyc";
 import { deleteAccountAndData } from "./account-deletion";
 import { createAccountDeletionRequest } from "./account-deletion-requests";
+import { getOrganizerProfile, saveOrganizerProfile } from "./organizer-profiles";
 
 // Real PostgreSQL concurrency/authorization regression. All fixtures are removed.
 const prefix = `test_${randomUUID()}`;
@@ -39,6 +40,14 @@ try {
   if (originalSessionSecret === undefined) delete process.env.SESSION_SECRET;
   else process.env.SESSION_SECRET = originalSessionSecret;
   for (const id of users) await pool.query("INSERT INTO viticket_accounts(id,role) VALUES($1,$2)", [id, [organizer, otherOrganizer].includes(id) ? "organizer" : "buyer"]);
+  const savedProfile = await saveOrganizerProfile(organizer, {
+    displayName: "Test Organizer",
+    description: "Own account profile",
+    website: "https://events.example",
+  });
+  assert.equal(savedProfile.displayName, "Test Organizer");
+  assert.equal((await getOrganizerProfile(organizer))?.website, "https://events.example");
+  assert.equal(await getOrganizerProfile(otherOrganizer), null, "An organizer profile lookup is scoped to its owner.");
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
   assert.equal(event.serviceFeePercent, 6, "Organizers default to the six-percent ViTicket service fee.");
@@ -198,6 +207,7 @@ try {
   );
   assert.equal(deletedIdentity, organizer, "Account deletion must remove the matching sign-in identity.");
   assert.equal((await pool.query("SELECT id FROM viticket_accounts WHERE id=$1", [organizer])).rowCount, 0);
+  assert.equal(await getOrganizerProfile(organizer), null, "Account deletion removes the organizer profile.");
   const deletionAudit = await pool.query<{ status: string; completed_by: string; completed_at: Date | null }>(
     "SELECT status,completed_by,completed_at FROM viticket_account_deletion_requests WHERE id=$1",
     [firstDeletionRequest.request.id],

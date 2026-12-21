@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { reserve, saveEvent } from "./ticketing";
 import { recordTicketPaymentWebhook } from "./ticket-payments";
-import { recordOrganizerPayoutUpdate } from "./organizer-payouts";
+import { recordOrganizerPayoutUpdate, reserveEligibleOrganizerPayout } from "./organizer-payouts";
 import { recordTicketRefundPayoutUpdate } from "./ticket-refund-payouts";
 import { promoteMatureNoShows, releaseUnusedTicketToOrganizer, saveTicketRefundNumber } from "./ticket-settlements";
 import { deleteAccountAndData } from "./account-deletion";
@@ -18,6 +18,7 @@ const orderIds: string[] = [];
 const paymentIds: string[] = [];
 const refundPayoutIds: string[] = [];
 const organizerPayoutIds: string[] = [];
+const reservationSettlementIds: string[] = [];
 const previousSessionSecret = process.env.SESSION_SECRET;
 process.env.SESSION_SECRET ??= randomUUID();
 
@@ -147,6 +148,53 @@ try {
     assert.equal(state.rows[0]?.status, expected);
     assert.equal(state.rows[0]?.payout_request_id, null);
   }
+
+  const reservationSettlements = [
+    { id: randomUUID(), ticketId: `${prefix}_available_a`, amount: 3_000, status: "organizer_eligible" },
+    { id: randomUUID(), ticketId: `${prefix}_available_b`, amount: 3_000, status: "organizer_eligible" },
+    { id: randomUUID(), ticketId: `${prefix}_held`, amount: 9_000, status: "held" },
+  ];
+  reservationSettlementIds.push(...reservationSettlements.map(item => item.id));
+  for (const item of reservationSettlements) {
+    await pool.query(
+      `INSERT INTO viticket_ticket_settlements
+       (id,ticket_id,order_id,event_id,organizer_id,buyer_id,amount,service_fee,organizer_amount,event_date,refund_deadline,status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,0,$7,$8,$9,$10)`,
+      [item.id, `${prefix}_${item.ticketId}`, order.id, event.id, organizer, buyer, item.amount, future, future, item.status],
+    );
+  }
+  const [manualReservation, automaticReservation] = await Promise.all([
+    reserveEligibleOrganizerPayout(organizer, "manual", "+256700000001"),
+    reserveEligibleOrganizerPayout(organizer, "automatic", "+256700000001"),
+  ]);
+  assert.equal(Number(Boolean(manualReservation)) + Number(Boolean(automaticReservation)), 1, "Concurrent manual and automatic payouts can reserve eligible proceeds only once.");
+  const reservedPayout = manualReservation ?? automaticReservation!;
+  organizerPayoutIds.push(reservedPayout.id);
+  assert.equal(Number(reservedPayout.amount), 6_000, "Only the two eligible ticket shares are included.");
+  assert.ok(["manual", "automatic"].includes(reservedPayout.mode));
+  const reservedState = await pool.query<{ status: string; payout_request_id: string | null }>(
+    "SELECT status,payout_request_id FROM viticket_ticket_settlements WHERE id=ANY($1::text[]) ORDER BY id",
+    [reservationSettlementIds],
+  );
+  const eligibleStates = reservedState.rows.filter(row => row.status === "organizer_processing" && row.payout_request_id === reservedPayout.id);
+  assert.equal(eligibleStates.length, 2);
+  const heldState = await pool.query<{ status: string }>(
+    "SELECT status FROM viticket_ticket_settlements WHERE id=$1",
+    [reservationSettlements[2].id],
+  );
+  assert.equal(heldState.rows[0]?.status, "held", "Held no-show proceeds cannot be reserved by either payout mode.");
+  assert.equal(
+    await reserveEligibleOrganizerPayout(organizer, reservedPayout.mode === "manual" ? "automatic" : "manual", "+256700000001"),
+    null,
+    "A second payout path cannot reuse funds while the first transfer is processing.",
+  );
+  const paidReservation = await recordOrganizerPayoutUpdate(payoutUpdate(reservedPayout.reference, Number(reservedPayout.amount), "successful"));
+  assert.equal(paidReservation, true);
+  const settledState = await pool.query<{ status: string }>(
+    "SELECT status FROM viticket_ticket_settlements WHERE id=ANY($1::text[])",
+    [reservationSettlementIds.slice(0, 2)],
+  );
+  assert.ok(settledState.rows.every(row => row.status === "organizer_paid"), "Provider reconciliation releases reserved shares only after confirmed payment.");
 
   await pool.query(
     `UPDATE viticket_ticket_settlements
