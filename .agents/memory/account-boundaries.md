@@ -9,6 +9,12 @@ Organizer enrollment is self-service, not a platform administrator grant. Buyers
 
 **How to apply:** Enforce both organizer role and event ownership server-side. Door access requires a current event/gate assignment to an existing verified Clerk account.
 
+Organizers may view and edit only their own user and organizer profiles, never buyer accounts or another organizer's account.
+
+**Why:** The user limited organizer account editing to the organizer's own accounts.
+
+**How to apply:** Enforce ownership server-side on every organizer profile read or update.
+
 Never claim anonymous browser demo data on sign-up or sign-in.
 
 **Why:** A browser cookie is not evidence that a verified identity owns historical tickets or events. Guessing a migration would leak data.
