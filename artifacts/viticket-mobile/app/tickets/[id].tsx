@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { Image, View } from "react-native";
+import React, { useRef, useState } from "react";
+import { Image, Platform, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
+import type Svg from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
@@ -11,6 +12,7 @@ import { AppButton, BodyText, EmptyState, ErrorState, Heading, LoadingState, Not
 import { useColors } from "@/hooks/useColors";
 import { formatDate } from "@/lib/format";
 import { shareTicketPdf } from "@/lib/ticket-pdf";
+import { shareTicketImage, TicketImageArtwork } from "@/lib/ticket-image";
 
 export default function TicketDetailScreen() {
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
@@ -22,7 +24,9 @@ export default function TicketDetailScreen() {
   const ticketOrder = orders.data?.find((order) => order.tickets?.some((item) => item.id === id));
   const ticket = ticketOrder?.tickets.find((item) => item.id === id);
   const [sharing, setSharing] = useState(false);
+  const [sharingImage, setSharingImage] = useState(false);
   const [shareError, setShareError] = useState("");
+  const imageSvg = useRef<Svg>(null);
 
   const shareTicket = async (value: Ticket) => {
     setSharing(true);
@@ -33,6 +37,17 @@ export default function TicketDetailScreen() {
       setShareError("The PDF could not be created or shared on this device. Try again or use the print option.");
     } finally {
       setSharing(false);
+    }
+  };
+  const saveTicketImage = async (value: Ticket) => {
+    setSharingImage(true);
+    setShareError("");
+    try {
+      await shareTicketImage(imageSvg.current, value);
+    } catch {
+      setShareError("The ticket image could not be saved or shared. Please try again.");
+    } finally {
+      setSharingImage(false);
     }
   };
 
@@ -73,8 +88,22 @@ export default function TicketDetailScreen() {
               </View>
             </View>
           </Panel>
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={{ position: "absolute", left: 0, top: 0, zIndex: -1, opacity: 0, width: 1600, height: 800 }}
+          >
+            <TicketImageArtwork ref={imageSvg} ticket={ticket} />
+          </View>
           <Notice>Show the QR code at the entrance. A ticket can only be scanned once. Do not share your ticket code publicly.</Notice>
           {shareError ? <Notice tone="warning">{shareError}</Notice> : null}
+          <AppButton
+            label={sharingImage ? "Preparing image…" : Platform.OS === "web" ? "Download ticket image" : "Save or share ticket image"}
+            onPress={() => void saveTicketImage(ticket)}
+            loading={sharingImage}
+            icon={<Feather name="image" size={16} color={colors.primaryForeground} />}
+            testID={`button-download-ticket-image-${ticket.id}`}
+          />
           <AppButton
             label={sharing ? "Preparing PDF…" : "Download or share PDF"}
             onPress={() => void shareTicket(ticket)}

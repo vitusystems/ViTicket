@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2, Download, WalletCards, Phone } from 'lucide-react';
+import { Ticket as TicketIcon, Printer, UserRoundPen, Undo2, Timer, CheckCircle2, Download, Image as ImageIcon, WalletCards, Phone } from 'lucide-react';
 import { useListOrders, getListOrdersQueryKey, useTransferTicket, useRequestRefund, useReleaseTicketFundsToOrganizer, useSetTicketRefundNumber } from '@workspace/api-client-react';
 import type { Order, Ticket } from '@workspace/api-client-react';
 import { EmptyState, ErrorState, PageHeader, Sk } from '@/components/layout';
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { errMsg, eventDate, eventTime, refreshAll, ugx, useNow, usePageMeta } from '@/lib/viticket';
 import { useToast } from '@/hooks/use-toast';
 import { downloadTicketPdf } from '@/lib/ticket-pdf';
+import { downloadTicketImage } from '@/lib/ticket-image';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   held: { label: 'On hold', cls: 'text-amber-300 border-amber-300/30' },
@@ -28,8 +29,19 @@ export default function Tickets() {
   const [refund, setRefund] = useState<Order | null>(null);
   const [release, setRelease] = useState<{ ticket: Ticket; order: Order } | null>(null);
   const [refundNumber, setRefundNumber] = useState<Order | null>(null);
+  const [downloadingImage, setDownloadingImage] = useState<string | null>(null);
   const now = useNow();
   const { toast } = useToast();
+  const downloadImage = async (ticket: Ticket, order: Order) => {
+    setDownloadingImage(ticket.id);
+    try {
+      await downloadTicketImage(ticket, order);
+    } catch {
+      toast({ title: 'Could not download ticket image', description: 'Please try again.', variant: 'destructive' });
+    } finally {
+      setDownloadingImage(null);
+    }
+  };
 
   const list = [...(orders.data ?? [])].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const held = list.filter((o) => o.status === 'held' && new Date(o.expiresAt).getTime() > now);
@@ -127,6 +139,7 @@ export default function Tickets() {
                             </div>
                             <div className="vt-ticket-actions no-print">
                               {o.status === 'confirmed' && !t.checkedIn && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => setTransfer(t)} data-testid={`button-transfer-${t.id}`}><UserRoundPen className="w-4 h-4" />Transfer</button>}
+                              {o.status === 'confirmed' && <button className="vt-btn vt-ghost h-9 text-xs" disabled={downloadingImage === t.id} onClick={() => void downloadImage(t, o)} data-testid={`button-download-image-${t.id}`}><ImageIcon className="w-4 h-4" />{downloadingImage === t.id ? 'Preparing image…' : 'Download image'}</button>}
                               {o.status === 'confirmed' && <button className="vt-btn vt-ghost h-9 text-xs" onClick={() => void downloadTicketPdf(t, o).catch(() => toast({ title: 'Could not download ticket', description: 'Please try again.', variant: 'destructive' }))} data-testid={`button-download-ticket-${t.id}`}><Download className="w-4 h-4" />Download ticket</button>}
                               {o.status === 'confirmed' && t.settlementStatus && (
                                 <TicketSettlementActions

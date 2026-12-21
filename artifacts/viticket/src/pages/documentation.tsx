@@ -126,7 +126,7 @@ export default function Documentation() {
           </DocSection>
 
           <DocSection id="your-tickets" eyebrow="04 · After checkout" title="Find, download, transfer, or check ticket returns">
-            <p>Open Tickets from the site navigation after signing in. A confirmed order displays the ticket holder, ticket type or seat, unique ticket code, QR code, event details, and check-in status. You can download a PDF for each confirmed ticket or print the ticket page.</p>
+            <p>Open Tickets from the site navigation after signing in. A confirmed order displays the ticket holder, ticket type or seat, unique ticket code, QR code, event details, and check-in status. You can download a PNG image or PDF for each confirmed ticket, or print the ticket page.</p>
             <DocList items={[
               'A held booking appears as a reminder with a countdown; resume checkout before it expires.',
               'A ticket transfer changes the attendee name and requires the recipient to have an account with a verified email. Checked-in tickets cannot be transferred.',
@@ -219,7 +219,7 @@ export default function Documentation() {
             <DocList items={[
               'Bus, shared-taxi, and guided-tour booking are coming soon. Travel listings cannot currently be reserved or paid for.',
               'Email and SMS notification delivery are not available; browser push notifications can be enabled on supported devices.',
-              'Apple Wallet and Google Wallet passes are not available. Download a ticket PDF or print the ticket page instead.',
+              'Apple Wallet and Google Wallet passes are not available. Download a ticket image or PDF, or print the ticket page instead.',
               'Venue seating currently uses an A1–H10 grid, with a maximum of 80 seats.',
               'Pre-event refund requests are recorded for the organizer and are not automatically paid. The 30-day automatic return applies only to paid tickets that were not checked in.',
               'Offline check-in requires an online-prepared signed list and later server synchronization.',
