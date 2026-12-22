@@ -50,6 +50,12 @@ try {
   assert.equal(await getOrganizerProfile(otherOrganizer), null, "An organizer profile lookup is scoped to its owner.");
   await rejected(() => saveEvent(buyers[0], input), 403);
   const event = await saveEvent(organizer, input); ids.push(event.id);
+  assert.equal((await getEvents(null)).find((listedEvent) => listedEvent.id === event.id)?.organizer, "Test Organizer",
+    "Public event details use the organizer's profile name.");
+  await saveOrganizerProfile(organizer, { displayName: "Updated Organizer", description: "Updated description", website: null });
+  assert.equal((await getEvents(null)).find((listedEvent) => listedEvent.id === event.id)?.organizer, "Updated Organizer",
+    "Changing the organizer profile name updates existing events without editing them.");
+  await saveOrganizerProfile(organizer, savedProfile);
   assert.equal(event.serviceFeePercent, 6, "Organizers default to the six-percent ViTicket service fee.");
   await rejected(() => saveEvent(otherOrganizer, input, event.id), 404);
   const customFeeEvent = await saveEvent(otherOrganizer, { ...input, capacity: 10 }); ids.push(customFeeEvent.id);

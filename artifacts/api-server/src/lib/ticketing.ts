@@ -48,7 +48,13 @@ export function calculateServiceFee(subtotal: number, discount: number, serviceF
 }
 export type EventData = Omit<StoredEventInput, "ticketTypes"> & { ticketTypes: EventTicketType[]; id: string; image: string; featured: boolean; organizer: string; serviceFeePercent: number; visibility?: "published" | "hidden"; archived: boolean; travel?: TravelDetails };
 type StoredEventData = Omit<EventData, "ticketTypes" | "serviceFeePercent"> & { ticketTypes?: EventTicketType[]; serviceFeePercent?: number };
-type EventRow = { id: string; owner: string | null; data: StoredEventData; service_fee_basis_points?: number };
+type EventRow = {
+  id: string;
+  owner: string | null;
+  data: StoredEventData;
+  service_fee_basis_points?: number;
+  organizer_display_name?: string | null;
+};
 type OrderRow = { id: string; data: Order; status: Order["status"]; expires_at: Date; owner?: string };
 export type TicketPaymentSettlement = { paymentId?: string; reference: string; transactionId: string; method?: "nylonpay" | "marzpay" | "free" };
 type EffectClient = { query: (query: string, values?: unknown[]) => Promise<{ rowCount: number | null; rows: Record<string, unknown>[] }> };
@@ -128,7 +134,12 @@ export async function getOrders(owner: string) {
 }
 export async function getEvents(owner: string | null) {
   const events = await pool.query<EventRow>(
-    "SELECT e.id,e.owner,e.data,a.service_fee_basis_points FROM viticket_events e JOIN viticket_accounts a ON a.id=e.owner WHERE e.owner IS NOT NULL ORDER BY e.data->>'startsAt'",
+    `SELECT e.id,e.owner,e.data,a.service_fee_basis_points,p.display_name AS organizer_display_name
+     FROM viticket_events e
+     JOIN viticket_accounts a ON a.id=e.owner
+     LEFT JOIN viticket_organizer_profiles p ON p.owner=e.owner
+     WHERE e.owner IS NOT NULL
+     ORDER BY e.data->>'startsAt'`,
   );
   const held = await pool.query<OrderRow>("SELECT o.* FROM viticket_orders o JOIN viticket_accounts a ON a.id=o.owner WHERE (o.status IN ('confirmed','refund_requested') AND COALESCE(NULLIF(o.data->'nylonpay'->>'transactionId',''),NULLIF(o.data->'marzpay'->>'transactionId','')) IS NOT NULL AND COALESCE(o.data->'nylonpay'->>'state',o.data->'marzpay'->>'state')='paid') OR (o.status='held' AND o.expires_at>NOW())");
   const orders = held.rows.map(orderView);
@@ -137,6 +148,7 @@ export async function getEvents(owner: string | null) {
     const active = orders.filter(o => o.eventId === row.id && ["held", "confirmed", "refund_requested"].includes(o.status));
     return {
       ...event, id: row.id, isOwned: Boolean(owner && row.owner === owner),
+      organizer: row.organizer_display_name?.trim() || (event.organizer === "Your events" ? "Event organizer" : event.organizer),
       image: publicEventImage(row.id, event.image),
       remaining: Math.max(0, event.capacity - active.reduce((sum, o) => sum + o.quantity, 0)),
       reservedSeats: active.flatMap(o => o.seats),

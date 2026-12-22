@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { useClerk, useUser } from '@clerk/react';
 import { AlertTriangle, Building2, CalendarPlus, CheckCircle2, Clock3, FileImage, LogOut, Save, ScanLine, ShieldCheck, Ticket, Trash2, UploadCloud, UserRound, WalletCards } from 'lucide-react';
-import { useCreateOrganizerApplicationUpload, useRequestAccountDeletion, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, useUpdateOrganizerProfile, getGetAccountQueryKey } from '@workspace/api-client-react';
+import { useCreateOrganizerApplicationUpload, useRequestAccountDeletion, useStartOrganizerApplicationPayment, useSubmitOrganizerApplication, useUpdateOrganizerProfile, getGetAccountQueryKey, getListEventsQueryKey } from '@workspace/api-client-react';
 import type { OrganizerApplicationInput, OrganizerProfileInput } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout';
 import { useAccountState } from '@/lib/auth';
@@ -233,6 +233,7 @@ function OrganizerAccountSettings({
         },
       });
       await qc.invalidateQueries({ queryKey: getGetAccountQueryKey() });
+      await qc.invalidateQueries({ queryKey: getListEventsQueryKey() });
       organizerForm.reset(saved);
       toast({ title: 'Organizer profile saved' });
     } catch (error) {
@@ -276,7 +277,7 @@ function OrganizerAccountSettings({
         <div className="min-w-0 flex-1">
           <div className="vt-label">Organizer account</div>
           <h2 className="mt-1 text-lg font-bold">Organizer profile</h2>
-          <p className="mt-1 text-sm text-[#7E9A88]">These details describe your organizer account. Identity documents and the verified activation-fee phone are protected from edits here.</p>
+          <p className="mt-1 text-sm text-[#7E9A88]">Your organizer name appears in the “Presented by” line on your public event pages. Identity documents and the verified activation-fee phone are protected from edits here.</p>
           <Form {...organizerForm}>
             <form onSubmit={saveOrganizerProfile} className="mt-4 space-y-3">
               <div>
