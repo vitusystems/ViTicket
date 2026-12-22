@@ -570,6 +570,15 @@ paths:
       responses:
         "204":
           description: Push destination deleted
+  /:
+    get:
+      operationId: rootHealthCheck
+      responses:
+        "200":
+          description: API root health status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
   /healthz:
     get:
       operationId: healthCheck

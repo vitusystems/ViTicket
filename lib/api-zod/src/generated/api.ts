@@ -1273,6 +1273,11 @@ export const RemovePushSubscriptionBody = zod.object({
 export const RemovePushSubscriptionResponse = zod.void()
 
 
+export const RootHealthCheckResponse = zod.object({
+  "status": zod.string()
+})
+
+
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })

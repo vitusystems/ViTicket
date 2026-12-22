@@ -17,7 +17,7 @@ run = "pnpm --filter @workspace/viticket-mobile run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/viticket-mobile", "run", "build" ]
-run = [ "pnpm", "--filter", "@workspace/viticket-mobile", "run", "serve" ]
+run = [ "node", "artifacts/viticket-mobile/server/serve.js" ]
 
 [services.env]
 PORT = "18875"
