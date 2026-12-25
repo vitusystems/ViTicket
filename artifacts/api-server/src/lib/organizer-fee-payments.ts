@@ -4,7 +4,7 @@ import type { NylonPaymentUpdate } from "./nylonpay";
 
 const terminalStates = new Set(["paid", "failed", "cancelled"]);
 
-export async function failOrganizerFeePayment(reference: string): Promise<void> {
+export async function failOrganizerFeePayment(reference: string, failureReason = "The mobile-money payment request failed to start."): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -21,8 +21,8 @@ export async function failOrganizerFeePayment(reference: string): Promise<void> 
       return;
     }
     await client.query(
-      "UPDATE viticket_organizer_fee_payments SET status='failed' WHERE id=$1 AND status IN ('pending','processing')",
-      [payment.id],
+      "UPDATE viticket_organizer_fee_payments SET status='failed',failure_reason=$2 WHERE id=$1 AND status IN ('pending','processing')",
+      [payment.id, failureReason],
     );
     await client.query(
       `UPDATE viticket_organizer_applications
@@ -115,9 +115,9 @@ export async function recordOrganizerFeePaymentUpdate(update: NylonPaymentUpdate
       const paymentStatus = isSuccess ? "paid" : isCancelled ? "cancelled" : "failed";
       await client.query(
         `UPDATE viticket_organizer_fee_payments
-         SET status=$1,provider_transaction_id=$2
-         WHERE id=$3 AND status IN ('pending','processing')`,
-        [paymentStatus, update.transactionId, payment.id],
+         SET status=$1,provider_transaction_id=$2,failure_reason=$3
+         WHERE id=$4 AND status IN ('pending','processing')`,
+        [paymentStatus, update.transactionId, isSuccess ? null : update.failureReason || (isCancelled ? "The mobile-money payment was cancelled." : "The mobile-money payment failed."), payment.id],
       );
       if (isSuccess) {
         await client.query(

@@ -32,6 +32,7 @@ import { getLivePresenceCounts, PRESENCE_TTL_SECONDS } from "../lib/presence";
 import { getAdminSiteVisits } from "../lib/site-visits";
 import { getAccountDeletionRequestById, listAccountDeletionRequests } from "../lib/account-deletion-requests";
 import { deleteAccountAndData } from "../lib/account-deletion";
+import { decryptSecureData } from "../lib/secure-data";
 
 const router: IRouter = Router();
 router.use(accountContext);
@@ -98,7 +99,9 @@ router.get("/admin/payments", async (_req, res): Promise<void> => {
     SELECT p.id,p.reference,p.provider_transaction_id AS "transactionId",
       'ticket'::text AS source,
       COALESCE(NULLIF(o.data->>'eventTitle',''),NULLIF(e.data->>'title',''),'Ticket purchase') AS title,
-      o.owner AS "accountId",p.amount,p.currency,
+      o.owner AS "accountId",p.refund_phone_ciphertext AS "phoneCiphertext",
+      COALESCE(p.failure_reason,CASE WHEN p.status IN ('failed','cancelled') THEN p.message END) AS "failureReason",
+      p.amount,p.currency,
       CASE WHEN p.status='paid' THEN 'paid'
         WHEN p.status IN ('initiating','processing','pending') THEN 'pending'
         ELSE 'failed' END AS status,
@@ -109,7 +112,11 @@ router.get("/admin/payments", async (_req, res): Promise<void> => {
     UNION ALL
     SELECT p.id,p.reference,p.provider_transaction_id AS "transactionId",
       'organizer_activation'::text AS source,'Organizer activation fee'::text AS title,
-      a.owner AS "accountId",p.amount,'UGX'::text AS currency,
+      a.owner AS "accountId",p.phone_ciphertext AS "phoneCiphertext",
+      COALESCE(p.failure_reason,
+        CASE WHEN p.status='cancelled' THEN 'The mobile-money payment was cancelled.'
+             WHEN p.status='failed' THEN 'The payment failed; no further reason was recorded.' END
+      ) AS "failureReason",p.amount,'UGX'::text AS currency,
       CASE WHEN p.status='paid' THEN 'paid'
         WHEN p.status IN ('initiating','processing','pending') THEN 'pending'
         ELSE 'failed' END AS status,
@@ -129,7 +136,8 @@ router.get("/admin/payments", async (_req, res): Promise<void> => {
     ),
     pool.query<{
       id: string; reference: string; transactionId: string | null; source: string;
-      title: string; accountId: string; amount: number; currency: string;
+      title: string; accountId: string; phoneCiphertext: string | null; failureReason: string | null;
+      amount: number; currency: string;
       status: string; createdAt: Date; updatedAt: Date;
     }>(
       `WITH payments AS (${paymentRows})
@@ -137,13 +145,41 @@ router.get("/admin/payments", async (_req, res): Promise<void> => {
     ),
   ]);
   const metrics = summary.rows[0]!;
+  const accountIds = [...new Set(latest.rows.map((payment) => payment.accountId))];
+  const clerkUsers = accountIds.length
+    ? await clerkClient.users.getUserList({ userId: accountIds, limit: accountIds.length })
+    : { data: [] };
+  const namesById = new Map(clerkUsers.data.map((user) => [
+    user.id,
+    user.fullName?.trim() || user.username?.trim() ||
+      user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId)?.emailAddress?.split("@")[0] ||
+      "Unnamed user",
+  ]));
   res.json(GetAdminPaymentsResponse.parse({
     paidAmount: Number(metrics.paidAmount),
     successfulCount: metrics.successfulCount,
     pendingCount: metrics.pendingCount,
     failedCount: metrics.failedCount,
     payments: latest.rows.map((payment) => ({
-      ...payment,
+      id: payment.id,
+      reference: payment.reference,
+      transactionId: payment.transactionId,
+      source: payment.source,
+      title: payment.title,
+      accountId: payment.accountId,
+      userName: namesById.get(payment.accountId) ?? "Name unavailable",
+      phoneNumber: (() => {
+        if (!payment.phoneCiphertext) return null;
+        try {
+          return decryptSecureData<{ phone: string }>(payment.phoneCiphertext).phone ?? null;
+        } catch {
+          return null;
+        }
+      })(),
+      failureReason: payment.failureReason,
+      amount: Number(payment.amount),
+      currency: payment.currency,
+      status: payment.status,
       createdAt: new Date(payment.createdAt).toISOString(),
       updatedAt: new Date(payment.updatedAt).toISOString(),
     })),

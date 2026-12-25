@@ -56,6 +56,8 @@ export const organizerFeePaymentsTable = pgTable("viticket_organizer_fee_payment
   providerTransactionId: text("provider_transaction_id"),
   status: text("status").notNull().default("pending"),
   amount: integer("amount").notNull().default(50000),
+  phoneCiphertext: text("phone_ciphertext"),
+  failureReason: text("failure_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("viticket_organizer_fee_reference_unique").on(table.reference),

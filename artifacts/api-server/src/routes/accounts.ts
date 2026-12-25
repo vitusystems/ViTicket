@@ -19,6 +19,7 @@ import { decryptKyc, encryptKyc } from "../lib/kyc";
 import { createPrivateUploadUrl, privateFile } from "../lib/objectStorage";
 import { assertOrganizerFeeCollectionReady, createOrganizerFeeCollection, updateFromNylonTransaction } from "../lib/nylonpay";
 import { recordOrganizerFeePaymentUpdate, failOrganizerFeePayment } from "../lib/organizer-fee-payments";
+import { encryptSecureData } from "../lib/secure-data";
 import { verifiedClerkIdentity } from "../lib/ticketing";
 
 const router = Router();
@@ -232,8 +233,8 @@ router.post("/account/organizer-application/payment", async (_req, res): Promise
       fail(409, "This organizer activation fee is not available for payment.");
     }
     await client.query(
-      "INSERT INTO viticket_organizer_fee_payments(id,application_id,reference,status,amount) VALUES($1,$2,$3,'pending',$4)",
-      [randomUUID(), application.id, reference, chargeAmount],
+      "INSERT INTO viticket_organizer_fee_payments(id,application_id,reference,status,amount,phone_ciphertext) VALUES($1,$2,$3,'pending',$4,$5)",
+      [randomUUID(), application.id, reference, chargeAmount, encryptSecureData({ phone: kyc.phonePrimary })],
     );
     await client.query(
       "UPDATE viticket_organizer_applications SET payment_reference=$1,updated_at=NOW() WHERE id=$2",
@@ -271,7 +272,7 @@ router.post("/account/organizer-application/payment", async (_req, res): Promise
     });
     payment.on("error", ({ reason }) => {
       if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
-        void failOrganizerFeePayment(reference);
+        void failOrganizerFeePayment(reference, `Mobile-money request could not start (${reason ?? "unknown provider error"}).`);
       }
     });
   } catch {

@@ -1306,7 +1306,7 @@ components:
         serviceFees: { type: integer }
     AdminPayment:
       type: object
-      required: [id, reference, transactionId, source, title, accountId, amount, currency, status, createdAt, updatedAt]
+      required: [id, reference, transactionId, source, title, accountId, userName, phoneNumber, failureReason, amount, currency, status, createdAt, updatedAt]
       properties:
         id: { type: string }
         reference: { type: string }
@@ -1314,6 +1314,9 @@ components:
         source: { type: string, enum: [ticket, organizer_activation] }
         title: { type: string }
         accountId: { type: string }
+        userName: { type: string }
+        phoneNumber: { type: ["string", "null"] }
+        failureReason: { type: ["string", "null"] }
         amount: { type: integer, minimum: 0 }
         currency: { type: string, enum: [UGX] }
         status: { type: string, enum: [paid, pending, failed] }

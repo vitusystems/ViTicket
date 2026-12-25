@@ -39,11 +39,26 @@ function PaymentRow({ payment }: { payment: AdminPayment }) {
         <span aria-hidden="true">·</span>
         <code className="max-w-[210px] truncate" title={payment.reference}>{payment.reference}</code>
       </div>
+      <div className="mt-1 max-w-[320px] truncate text-[9px] text-[#647b6c]" title={`Record ${payment.id} · Transaction ${payment.transactionId || 'not assigned yet'}`}>
+        Record: <code>{payment.id}</code> · Transaction: <code>{payment.transactionId || 'not assigned yet'}</code>
+      </div>
     </td>
-    <td className="max-w-[150px] truncate px-4 py-3.5 font-mono text-[10px] text-[#91a398]" title={payment.accountId}>{payment.accountId}</td>
+    <td className="px-4 py-3.5">
+      <div className="text-[11px] font-semibold text-[#dce8df]">{payment.userName}</div>
+      <div className="mt-1 max-w-[190px] truncate font-mono text-[9px] text-[#718679]" title={payment.accountId}>{payment.accountId}</div>
+    </td>
+    <td className="whitespace-nowrap px-4 py-3.5 text-[11px] text-[#b8c8bd]">{payment.phoneNumber || 'Not recorded'}</td>
     <td className="whitespace-nowrap px-4 py-3.5 text-right text-[12px] font-bold tabular-nums">{money(payment.amount)}</td>
     <td className="px-4 py-3.5"><PaymentStatus status={payment.status} /></td>
-    <td className="whitespace-nowrap px-4 py-3.5 text-[10px] text-[#91a398]">{dateTime(payment.createdAt)}</td>
+    <td className="max-w-[260px] px-4 py-3.5 text-[10px] text-[#e5a79d]">
+      {payment.failureReason
+        ? <span className="block max-w-[260px] truncate" title={payment.failureReason}>{payment.failureReason}</span>
+        : <span className="text-[#647b6c]">—</span>}
+    </td>
+    <td className="whitespace-nowrap px-4 py-3.5 text-[10px] text-[#91a398]">
+      <div>{dateTime(payment.createdAt)}</div>
+      <div className="mt-1 text-[9px] text-[#647b6c]">Updated {dateTime(payment.updatedAt)}</div>
+    </td>
   </tr>;
 }
 
@@ -82,7 +97,7 @@ export function AdminPayments() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1b2b21] px-4 py-4 md:px-5">
         <div>
           <h3 id="admin-payment-records-heading" className="text-[13px] font-bold">Payment records</h3>
-          <p className="mt-1 text-[10px] text-[#73897a]">Latest 100 ticket sales and organizer activation-fee collections</p>
+          <p className="mt-1 text-[10px] text-[#73897a]">Latest 100 records, with account, payment number, reference, status and failure details</p>
         </div>
         <button type="button" onClick={() => void payments.refetch()} disabled={payments.isFetching} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#294332] px-2.5 text-[10px] font-semibold text-[#a9bdb0] hover:text-[#e7efe9] disabled:opacity-50" data-testid="button-refresh-admin-payments">
           <RefreshCw className={`h-3.5 w-3.5 ${payments.isFetching ? 'animate-spin' : ''}`} />Refresh
@@ -95,9 +110,9 @@ export function AdminPayments() {
 
       {payments.isLoading ? <div className="space-y-3 p-4">{Array.from({ length: 4 }, (_, index) => <Sk key={index} className="h-12" />)}</div>
         : rows.length ? <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left">
+            <table className="w-full min-w-[1120px] text-left">
             <thead className="bg-[#0d1711] text-[9px] font-bold uppercase tracking-[.13em] text-[#718679]">
-              <tr><th className="px-4 py-3">Payment</th><th className="px-4 py-3">Account ID</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Date</th></tr>
+              <tr><th className="px-4 py-3">Payment and reference</th><th className="px-4 py-3">User account</th><th className="px-4 py-3">Phone used</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Failure reason</th><th className="px-4 py-3">Date</th></tr>
             </thead>
             <tbody>{rows.map((payment) => <PaymentRow key={`${payment.source}-${payment.id}`} payment={payment} />)}</tbody>
           </table>

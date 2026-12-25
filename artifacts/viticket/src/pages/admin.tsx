@@ -84,15 +84,15 @@ function AdminSidebar({ active, unlocked, pendingCount, onLock, lockPending, onS
         <div className="grid h-7 w-7 place-items-center rounded-md border border-[#1d5631] bg-[#123b25] text-[#39d675]"><ShieldCheck className="h-4 w-4" /></div>
         <span className="text-[12px] font-extrabold tracking-[.02em] text-[#40d774]">VITICKET ADMIN</span>
       </div>
-      <nav aria-label="Admin sections" className="flex-1 space-y-1 overflow-y-auto p-3 pt-4">
+      <nav aria-label="Admin sections" role="tablist" aria-orientation="vertical" className="flex-1 space-y-1 overflow-y-auto p-3 pt-4">
         {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => {
           const disabled = !unlocked && id !== 'overview';
-          return <a key={id} href={disabled ? undefined : `#${id}`} aria-disabled={disabled} onClick={() => !disabled && onSelect(id)}
-            className={`flex h-10 items-center gap-3 rounded px-3 text-[12px] font-medium transition-colors ${active === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398] hover:bg-[#14221a] hover:text-[#dce8df]'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          return <button key={id} id={`admin-tab-${id}`} type="button" role="tab" aria-selected={active === id} aria-controls={`admin-panel-${id}`} disabled={disabled} onClick={() => onSelect(id)}
+            className={`flex h-10 w-full items-center gap-3 rounded px-3 text-left text-[12px] font-medium transition-colors ${active === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398] hover:bg-[#14221a] hover:text-[#dce8df]'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             data-testid={`admin-nav-${id}`}>
             <Icon className="h-4 w-4 shrink-0" /><span className="flex-1">{label}</span>
             {id === 'applications' && pendingCount > 0 && <span className="rounded-full bg-[#1e3527] px-2 py-0.5 text-[10px] text-[#bbd2c2]">{pendingCount}</span>}
-          </a>;
+          </button>;
         })}
         <div className="px-3 pb-1 pt-5 text-[9px] font-bold uppercase tracking-[.17em] text-[#5d7567]">Public experience</div>
         <a href={import.meta.env.BASE_URL || '/'} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center gap-3 rounded-md px-3 text-[12px] font-medium text-[#91a398] transition-colors hover:bg-[#14221a] hover:text-[#dce8df]" data-testid="admin-view-site"><Eye className="h-4 w-4" />View site<ArrowUpRight className="ml-auto h-3 w-3" /></a>
@@ -197,22 +197,23 @@ export default function AdminPage() {
   ];
   const maxActivity = Math.max(1, ...activity.map((item) => item.value));
   const pendingCount = overviewData?.pendingApplicationCount ?? applications.data?.filter((app) => app.status === 'pending_review').length ?? 0;
+  const activeLabel = ADMIN_SECTIONS.find((section) => section.id === activeSection)?.label ?? 'Dashboard';
 
   return <div className="min-h-[100dvh] bg-[#09130e] md:flex">
     <AdminSidebar active={activeSection} unlocked={unlocked} pendingCount={pendingCount} onLock={() => void handleLock()} lockPending={lock.isPending} onSelect={setActiveSection} />
     <main className="min-w-0 flex-1">
       <div className="border-b border-[#17251d] bg-[#0b1710] px-4 py-3 md:hidden">
         <div className="flex items-center gap-2 text-[12px] font-extrabold tracking-[.03em] text-[#40d774]"><ShieldCheck className="h-4 w-4" />VITICKET ADMIN</div>
-        <nav aria-label="Admin sections" className="no-scrollbar mt-3 flex gap-1 overflow-x-auto">
-          {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => <a key={id} href={unlocked || id === 'overview' ? `#${id}` : undefined} onClick={() => unlocked && setActiveSection(id)} aria-disabled={!unlocked && id !== 'overview'} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-[10px] ${activeSection === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398]'} ${!unlocked && id !== 'overview' ? 'opacity-50' : ''}`}><Icon className="h-3.5 w-3.5" />{label}</a>)}
+        <nav aria-label="Admin sections" role="tablist" aria-orientation="vertical" className="mt-3 flex max-h-[34vh] flex-col gap-1 overflow-y-auto pr-1">
+          {ADMIN_SECTIONS.map(({ id, label, icon: Icon }) => <button key={id} id={`mobile-admin-tab-${id}`} type="button" role="tab" aria-selected={activeSection === id} aria-controls={`admin-panel-${id}`} disabled={!unlocked && id !== 'overview'} onClick={() => setActiveSection(id)} className={`inline-flex min-h-9 w-full shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-[11px] ${activeSection === id ? 'bg-[#123b25] text-[#43d976]' : 'text-[#91a398]'} ${!unlocked && id !== 'overview' ? 'opacity-50' : ''}`}><Icon className="h-3.5 w-3.5" />{label}</button>)}
         </nav>
       </div>
       <div className="mx-auto max-w-[1500px] px-4 py-5 md:px-7 md:py-7 xl:px-8">
-        <header id="overview" className="mb-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-4 md:mb-7">
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-4 md:mb-7">
           <div>
             <div className="text-[9px] font-bold uppercase tracking-[.2em] text-[#39cc6b]">Platform control</div>
-            <h1 className="mt-1 text-[25px] font-extrabold tracking-[-.035em] md:text-[29px]">Dashboard overview</h1>
-            <p className="mt-1 text-[12px] text-[#7e9787]">A clear view of your marketplace and public experience.</p>
+            <h1 className="mt-1 text-[25px] font-extrabold tracking-[-.035em] md:text-[29px]">{activeLabel}</h1>
+            <p className="mt-1 text-[12px] text-[#7e9787]">{activeSection === 'overview' ? 'A clear view of your marketplace and public experience.' : `Manage ${activeLabel.toLowerCase()} for your marketplace.`}</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="mr-1 hidden items-center gap-1.5 text-[10px] text-[#789080] sm:flex"><span className="status-dot !h-1.5 !w-1.5" />Live overview</span>
@@ -227,15 +228,16 @@ export default function AdminPage() {
           <div className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#39cc6b]">Protected workspace</div><h2 className="mt-2 text-2xl font-bold">Unlock the dashboard</h2><p className="mt-2 text-sm text-[#7e9a88]">Enter the admin dashboard password to load platform data and review sensitive applications.</p>
           <form onSubmit={handleUnlock} className="mt-6 space-y-3"><label className="vt-label" htmlFor="admin-password">Dashboard password</label><input id="admin-password" data-testid="input-admin-password" className="vt-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /><button className="vt-btn vt-primary w-full" disabled={unlock.isPending} data-testid="button-unlock-admin"><UnlockKeyhole className="w-4 h-4" />{unlock.isPending ? 'Checking access…' : 'Unlock workspace'}</button></form>
         </section> : <>
+          {activeSection === 'overview' && <section id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" className="space-y-5">
           {overview.isError && <div className="mb-5"><ErrorState message="Overview metrics are unavailable." onRetry={() => void overview.refetch()} /></div>}
-          <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Platform metrics">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Platform metrics">
             {overview.isLoading || !overview.data ? Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-[118px] rounded-xl" />) : <>
               <Metric label="Events" value={String(overview.data.eventCount)} icon={Globe2} note={`${overview.data.publishedEventCount} published`} />
               <Metric label="Organizers" value={String(overview.data.organizerCount)} icon={Users} note={`${overview.data.pendingApplicationCount} to review`} />
               <Metric label="Paid tickets" value={new Intl.NumberFormat('en-UG').format(overview.data.paidTicketCount)} icon={FileCheck2} note="Verified purchases" />
               <Metric label="Ticket sales" value={money(overview.data.ticketRevenue)} icon={Wallet} note={`${money(overview.data.serviceFees)} Viticket system fees`} />
             </>}
-          </section>
+          </div>
 
           <section className="mt-5 rounded-xl border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" aria-labelledby="admin-activity-heading" data-testid="panel-platform-activity">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -253,16 +255,17 @@ export default function AdminPage() {
               {activity.map((item) => <div key={item.label} className="rounded-md bg-[#0b1710] px-3 py-2.5"><div className="truncate text-[9px] text-[#779080]">{item.label}</div><div className="mt-1 text-lg font-bold tabular-nums" style={{ color: item.color }}>{new Intl.NumberFormat('en-UG').format(item.value)}</div></div>)}
             </div>
           </section>
+          </section>}
 
-          <section id="live-users" className="mt-6 scroll-mt-5" aria-labelledby="admin-live-users-heading">
+          {activeSection === 'live-users' && <section id="admin-panel-live-users" role="tabpanel" aria-labelledby="admin-tab-live-users" className="scroll-mt-5">
             <div className="mb-3">
               <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Realtime</div>
               <h2 id="admin-live-users-heading" className="mt-1 text-[18px] font-bold">Users online</h2>
             </div>
             <AdminLiveUsers />
-          </section>
+          </section>}
 
-          <section id="performance" className="mt-6 scroll-mt-5" aria-labelledby="admin-performance-heading">
+          {activeSection === 'performance' && <section id="admin-panel-performance" role="tabpanel" aria-labelledby="admin-tab-performance" className="scroll-mt-5">
             <div className="mb-3">
               <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Performance</div>
               <h2 id="admin-performance-heading" className="mt-1 text-[18px] font-bold">Ticket sales analytics</h2>
@@ -272,32 +275,32 @@ export default function AdminPage() {
               <h3 className="mb-4 text-[16px] font-bold">Website and app visits</h3>
               <AdminVisitAnalytics />
             </div>
-          </section>
+          </section>}
 
-          <section id="payments" className="mt-6 scroll-mt-5" aria-labelledby="admin-payments-heading">
+          {activeSection === 'payments' && <section id="admin-panel-payments" role="tabpanel" aria-labelledby="admin-tab-payments" className="scroll-mt-5">
             <div className="mb-3">
               <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Transactions</div>
               <h2 id="admin-payments-heading" className="mt-1 text-[18px] font-bold">Payments</h2>
             </div>
             <AdminPayments />
-          </section>
+          </section>}
 
-          <section id="users" className="mt-6 scroll-mt-5" aria-labelledby="admin-users-heading">
+          {activeSection === 'users' && <section id="admin-panel-users" role="tabpanel" aria-labelledby="admin-tab-users" className="scroll-mt-5">
             <div className="mb-3">
               <div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Accounts</div>
               <h2 id="admin-users-heading" className="mt-1 text-[18px] font-bold">Users</h2>
             </div>
             <AdminUsers />
-          </section>
+          </section>}
 
-          <section id="applications" className="mt-6 scroll-mt-5" aria-labelledby="admin-applications-heading">
+          {activeSection === 'applications' && <section id="admin-panel-applications" role="tabpanel" aria-labelledby="admin-tab-applications" className="scroll-mt-5">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Trust & safety</div><h2 id="admin-applications-heading" className="mt-1 text-[18px] font-bold">Organizer applications</h2></div><span className="text-[10px] text-[#7e9787]">ID images remain protected while the dashboard is unlocked.</span></div>
             {applications.isError ? <ErrorState message="Applications could not be loaded." onRetry={() => void applications.refetch()} /> : applications.isLoading ? <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-5 space-y-3">{Array.from({ length: 3 }, (_, i) => <Sk key={i} className="h-16" />)}</div> : applications.data?.length ? <div className="space-y-3">
               {applications.data.map((app) => <ApplicationReview key={app.id} app={app} onReview={async (status, adminNote) => { await review.mutateAsync({ id: app.id, data: { status, adminNote } }); invalidateAdmin(); }} busy={review.isPending} />)}
             </div> : <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] px-6 py-9 text-center" data-testid="state-empty-applications"><FileCheck2 className="mx-auto h-7 w-7 text-[#52735e]" /><h3 className="mt-3 text-sm font-semibold">No applications in the queue</h3><p className="mt-1 text-xs text-[#7e9a88]">New organizer submissions will appear here.</p></div>}
-          </section>
+          </section>}
 
-          <section id="events" className="mt-6 scroll-mt-5" aria-labelledby="admin-events-heading">
+          {activeSection === 'events' && <section id="admin-panel-events" role="tabpanel" aria-labelledby="admin-tab-events" className="scroll-mt-5">
             <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Marketplace</div><h2 id="admin-events-heading" className="mt-1 text-[18px] font-bold">Event management</h2></div>
             {events.isError ? <ErrorState message="The event list could not be loaded." onRetry={() => void events.refetch()} /> : events.isLoading ? <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-5 space-y-3">{Array.from({ length: 4 }, (_, i) => <Sk key={i} className="h-14" />)}</div> : events.data?.length ? <div className="overflow-hidden rounded-xl border border-[#1b2b21] bg-[#101c15]">
               <div className="hidden md:grid grid-cols-[minmax(0,1.6fr)_1fr_130px_170px] gap-4 border-b border-[#1b2b21] px-5 py-3 text-[9px] font-bold uppercase tracking-[.14em] text-[#7e9a88]"><span>Event</span><span>Organizer</span><span>Status</span><span>Controls</span></div>
@@ -313,9 +316,9 @@ export default function AdminPage() {
                 </div>
               </div>)}
             </div> : <div className="rounded-xl border border-[#1b2b21] bg-[#101c15] px-6 py-9 text-center text-xs text-[#7e9a88]">No events are available to manage.</div>}
-          </section>
+          </section>}
 
-          <section id="homepage" className="mt-6 scroll-mt-5" aria-labelledby="admin-homepage-heading">
+          {activeSection === 'homepage' && <section id="admin-panel-homepage" role="tabpanel" aria-labelledby="admin-tab-homepage" className="scroll-mt-5">
             <div className="mb-3"><div className="text-[9px] font-bold uppercase tracking-[.18em] text-[#36c969]">Site management</div><h2 id="admin-homepage-heading" className="mt-1 text-[18px] font-bold">Homepage content</h2></div>
             {content.isError ? <ErrorState message="Homepage content could not be loaded." onRetry={() => void content.refetch()} /> : <form onSubmit={saveContent} className="rounded-xl border border-[#1b2b21] bg-[#101c15] p-4 md:p-5" data-testid="form-homepage-content">
               {content.isLoading ? <div className="space-y-4"><Sk className="h-10" /><Sk className="h-10" /><Sk className="h-24" /></div> : <>
@@ -328,7 +331,7 @@ export default function AdminPage() {
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b2b21] pt-4"><p className="text-[10px] text-[#7e9a88]">Updates are published to the public homepage.</p><button className="vt-btn vt-primary h-9 text-xs" disabled={updateContent.isPending || !form.formState.isDirty} data-testid="button-save-homepage"><Save className="h-4 w-4" />{updateContent.isPending ? 'Publishing…' : 'Save homepage'}</button></div>
               </>}
             </form>}
-          </section>
+          </section>}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#17251d] pt-4 text-[10px] text-[#62786a]"><span>ViTicket platform administration</span>{unlocked && <button type="button" onClick={() => void handleLock()} className="inline-flex items-center gap-1.5 hover:text-[#c8d8cd]" data-testid="button-lock-admin-footer"><LockKeyhole className="h-3 w-3" />Lock workspace</button>}</div>
         </>}
       </div>

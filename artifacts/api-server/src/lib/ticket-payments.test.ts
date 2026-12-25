@@ -106,13 +106,15 @@ try {
     status: "failed",
     type: "collection",
     mode: "live",
+    failureReason: "Insufficient mobile-money balance.",
   };
   await recordTicketPaymentWebhook(secondPayment.reference, failed, identityResolver);
-  const rejectedPayment = await pool.query<{ status: string; tickets: unknown[] }>(
-    "SELECT p.status,o.data->'tickets' AS tickets FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id WHERE p.id=$1",
+  const rejectedPayment = await pool.query<{ status: string; tickets: unknown[]; failure_reason: string | null }>(
+    "SELECT p.status,p.failure_reason,o.data->'tickets' AS tickets FROM viticket_ticket_payments p JOIN viticket_orders o ON o.id=p.order_id WHERE p.id=$1",
     [secondPayment.id],
   );
   assert.equal(rejectedPayment.rows[0].status, "failed");
+  assert.equal(rejectedPayment.rows[0].failure_reason, "Insufficient mobile-money balance.");
   assert.deepEqual(rejectedPayment.rows[0].tickets, []);
   process.stdout.write("PASS: signed-provider result handling rejects amount mismatches, issues once on duplicate success, and leaves failed payments without tickets.\n");
 } finally {

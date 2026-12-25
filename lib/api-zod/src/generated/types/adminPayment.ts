@@ -17,6 +17,11 @@ export interface AdminPayment {
   source: AdminPaymentSource;
   title: string;
   accountId: string;
+  userName: string;
+  /** @nullable */
+  phoneNumber: string | null;
+  /** @nullable */
+  failureReason: string | null;
   /** @minimum 0 */
   amount: number;
   currency: AdminPaymentCurrency;

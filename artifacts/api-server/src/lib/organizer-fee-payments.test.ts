@@ -26,6 +26,7 @@ function event(
     status: outcome,
     type: "collection",
     mode: "test",
+    failureReason: outcome === "cancelled" ? "Buyer cancelled the mobile-money prompt." : null,
   };
 }
 
@@ -68,14 +69,18 @@ try {
 
   const cancelled = cases[1];
   await recordOrganizerFeePaymentUpdate(event(cancelled, "cancelled"));
-  const cancelledState = await pool.query<{ payment_reference: string | null; payment_status: string }>(
-    `SELECT a.payment_reference,p.status AS payment_status
+  const cancelledState = await pool.query<{ payment_reference: string | null; payment_status: string; failure_reason: string | null }>(
+    `SELECT a.payment_reference,p.status AS payment_status,p.failure_reason
      FROM viticket_organizer_applications a
      JOIN viticket_organizer_fee_payments p ON p.application_id=a.id
      WHERE a.id=$1`,
     [cancelled.applicationId],
   );
-  assert.deepEqual(cancelledState.rows[0], { payment_reference: null, payment_status: "cancelled" });
+  assert.deepEqual(cancelledState.rows[0], {
+    payment_reference: null,
+    payment_status: "cancelled",
+    failure_reason: "Buyer cancelled the mobile-money prompt.",
+  });
   process.stdout.write("PASS: organizer fee payments reject mismatches, activate only after verified success, and handle duplicates/cancellation.\n");
 } finally {
   await pool.query("DELETE FROM viticket_organizer_fee_payments WHERE application_id=ANY($1::text[])", [cases.map(item => item.applicationId)]);

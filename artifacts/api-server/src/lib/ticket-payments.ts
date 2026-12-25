@@ -113,7 +113,13 @@ async function updateOrderPaymentMeta(owner: string, orderId: string, payment: P
   });
 }
 
-async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", message: string, provider: "nylonpay" | "marzpay" = "nylonpay") {
+async function markFailed(
+  payment: PaymentRow,
+  status: "failed" | "cancelled",
+  message: string,
+  provider: "nylonpay" | "marzpay" = "nylonpay",
+  failureReason: string | null = message,
+) {
   await mutateOrder(payment.owner, payment.order_id, order => {
     const current = (order as unknown as Record<string, { state?: string } | undefined>)[provider];
     if (order.status === "confirmed" || current?.state === "paid") return;
@@ -128,8 +134,8 @@ async function markFailed(payment: PaymentRow, status: "failed" | "cancelled", m
     });
   }, async client => {
     await client.query(
-      "UPDATE viticket_ticket_payments SET status=$1,message=$2,updated_at=NOW() WHERE id=$3 AND status IN ('initiating','processing')",
-      [status, message, payment.id],
+      "UPDATE viticket_ticket_payments SET status=$1,message=$2,failure_reason=$3,updated_at=NOW() WHERE id=$4 AND status IN ('initiating','processing')",
+      [status, message, failureReason, payment.id],
     );
   });
 }
@@ -287,7 +293,13 @@ export async function startTicketPayment(owner: string, orderId: string, rawPhon
     });
     started.on("error", ({ reason }) => {
       if (["AUTH", "VALIDATION", "LIMIT", "ACCOUNT"].includes(reason ?? "")) {
-        void markFailed(payment, "failed", "The mobile-money request could not start. Check your number and try again.");
+        void markFailed(
+          payment,
+          "failed",
+          "The mobile-money request could not start. Check your number and try again.",
+          "nylonpay",
+          `The payment provider rejected the request (${reason ?? "unknown reason"}).`,
+        );
       }
     });
     const changed = await pool.query<PaymentRow>(
@@ -388,7 +400,7 @@ async function applyPaymentUpdate(
   await markFailed(payment, status, status === "cancelled"
     ? "The mobile money request was cancelled. You can retry while the ticket hold is active."
      : "The payment did not complete. You can retry while the ticket hold is active.",
-  provider);
+  provider, update.failureReason || undefined);
 }
 
 export async function recordTicketPaymentWebhook(
