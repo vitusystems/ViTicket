@@ -55,4 +55,11 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
+import path from "node:path";
+const webDir = path.resolve(process.cwd(), "../viticket/dist/public");
+app.use(express.static(webDir));
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+  res.sendFile(path.join(webDir, "index.html"));
+});
 export default app;
