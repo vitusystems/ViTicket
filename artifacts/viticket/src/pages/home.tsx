@@ -40,7 +40,7 @@ export default function Home() {
     return [
       ...available.filter((event) => featuredIds.has(event.id)),
       ...available.filter((event) => !featuredIds.has(event.id)),
-    ];
+    ].slice(0, 5);
   }, [upcoming, discovery.data?.featured]);
   useEffect(() => {
     if (heroEvents.length < 2) return;
@@ -60,52 +60,47 @@ export default function Home() {
   return (
     <div>
       {/* HERO */}
-      <section className="relative min-h-[50dvh] md:min-h-[86vh] flex items-end overflow-hidden">
-        {events.isLoading && !hero ? (
-          <div className="absolute inset-0 bg-[#0f1a14] vt-pulse" />
-        ) : (
-          <div key={hero?.id ?? 'empty-hero'} className="absolute inset-0">
-            <EventImage src={hero?.image} alt={hero?.title ?? 'Live event'} className="vt-kenburns" />
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B1410] via-[#0B1410]/55 to-[#0B1410]/20" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1410]/85 via-transparent to-transparent" />
-        <div className="relative mx-auto max-w-7xl w-full px-4 md:px-8 pb-12 md:pb-20">
-          <div className="vt-rise flex items-center gap-2.5 mb-5">
-            <span className="status-dot" />
-            <span className="vt-eyebrow">{events.data ? `${heroEvents.length} available event${heroEvents.length === 1 ? '' : 's'} across Uganda` : 'Discover events across Uganda'}</span>
-          </div>
-          <div key={hero?.id ?? 'empty-copy'} className="vt-rise">
-            <h1 className="vt-h1 max-w-4xl" style={{ animationDelay: '80ms' }}>
-              {hero ? hero.title : siteContent.data?.title ? siteContent.data.title : <>Somewhere out there,<br /><span className="text-[#22C35D]">your night</span> is waiting.</>}
-            </h1>
-            {subtitle && <p className="mt-5 max-w-2xl text-base md:text-lg text-[#d2dfd6] leading-relaxed" style={{ animationDelay: '130ms' }}>{subtitle}</p>}
-          </div>
-          {hero ? (
-            <div className="mt-8 vt-rise flex flex-col gap-4" style={{ animationDelay: '180ms' }}>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-tickets">
-                  Get tickets <ArrowRight className="w-4 h-4" />
-                </Link>
-                <div className="text-sm text-[#B9CCBF]">
-                  <span className="font-semibold text-[#E7EFE9]">{eventDate(hero.startsAt, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-                  <span className="mx-2 text-[#5b7465]">/</span>
-                  {hero.venue}, {hero.city}
-                  <span className="mx-2 text-[#5b7465]">/</span>
-                  from {ugx(hero.price)}
-                </div>
-              </div>
-              {heroEvents.length > 1 && <div className="flex items-center gap-2" aria-label={`Event ${heroIndex % heroEvents.length + 1} of ${heroEvents.length}`}>
-                <button type="button" onClick={() => moveHero(-1)} className="grid h-8 w-8 place-items-center rounded-md border border-white/20 bg-black/30 text-white" aria-label="Previous featured event" data-testid="button-hero-previous"><ChevronLeft className="h-4 w-4" /></button>
-                {heroEvents.map((event, index) => <button key={event.id} type="button" onClick={() => setHeroIndex(index)} className={`h-2.5 rounded-sm transition-colors ${index === heroIndex % heroEvents.length ? 'w-6 bg-[#22C35D]' : 'w-2.5 bg-white/45 hover:bg-white/75'}`} aria-label={`Show ${event.title}`} aria-current={index === heroIndex % heroEvents.length ? 'true' : undefined} data-testid={`button-hero-event-${index}`} />)}
-                <button type="button" onClick={() => moveHero(1)} className="grid h-8 w-8 place-items-center rounded-md border border-white/20 bg-black/30 text-white" aria-label="Next featured event" data-testid="button-hero-next"><ChevronRight className="h-4 w-4" /></button>
-              </div>}
-            </div>
+      <section className="mx-auto w-full max-w-7xl md:px-8 md:pt-6">
+        <div className="relative aspect-[3/2] md:aspect-[21/9] overflow-hidden md:rounded-xl bg-[#0f1a14]">
+          {events.isLoading && !hero ? (
+            <div className="absolute inset-0 vt-pulse" />
           ) : (
-            <div className="mt-8 flex gap-4">
-              <Link href="/events" className="vt-btn vt-primary h-12 px-6" data-testid="button-hero-browse">Browse all events <ArrowRight className="w-4 h-4" /></Link>
+            <div key={hero?.id ?? 'empty-hero'} className="absolute inset-0">
+              <EventImage src={hero?.image} alt={hero?.title ?? 'Live event'} className="vt-kenburns" />
             </div>
           )}
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0B1410] to-transparent" />
+          {heroEvents.length > 1 && <>
+            <button type="button" onClick={() => moveHero(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm" aria-label="Previous featured event" data-testid="button-hero-previous"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={() => moveHero(1)} className="absolute right-3 top-1/2 -translate-y-1/2 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm" aria-label="Next featured event" data-testid="button-hero-next"><ChevronRight className="h-5 w-5" /></button>
+          </>}
+          {hero && <div className="absolute inset-x-0 bottom-2 flex flex-wrap gap-2 px-4 text-xs font-medium">
+            {[eventDate(hero.startsAt, { weekday: 'short', day: 'numeric', month: 'short' }), hero.category, hero.city, `from ${ugx(hero.price)}`].map((label, index) => (
+              <span key={index} className="rounded-md border border-white/10 bg-[#0B1410]/80 px-2 py-1 text-[#6ee39a]">{label}</span>
+            ))}
+          </div>}
+        </div>
+        <div className="px-4 md:px-0 pt-3 pb-8">
+          <div key={hero?.id ?? 'empty-copy'} className="vt-rise">
+            <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight leading-tight line-clamp-2">
+              {hero ? hero.title : siteContent.data?.title ? siteContent.data.title : <>Somewhere out there, <span className="text-[#22C35D]">your night</span> is waiting.</>}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm md:text-base text-[#d2dfd6] leading-relaxed line-clamp-2">
+              {hero ? hero.description || `${hero.venue}, ${hero.city}` : subtitle}
+            </p>
+          </div>
+          <div className="mt-4">
+            {hero ? (
+              <Link href={`/events/${hero.id}`} className="vt-btn vt-primary h-12 w-full sm:w-auto px-8" data-testid="button-hero-tickets">
+                <Ticket className="w-4 h-4" /> Get tickets
+              </Link>
+            ) : (
+              <Link href="/events" className="vt-btn vt-primary h-12 w-full sm:w-auto px-8" data-testid="button-hero-browse">Browse all events <ArrowRight className="w-4 h-4" /></Link>
+            )}
+          </div>
+          {heroEvents.length > 1 && <div className="mt-5 flex justify-center items-center gap-2.5" aria-label={`Event ${heroIndex % heroEvents.length + 1} of ${heroEvents.length}`}>
+            {heroEvents.map((event, index) => <button key={event.id} type="button" onClick={() => setHeroIndex(index)} className={`h-2 rounded-full transition-all ${index === heroIndex % heroEvents.length ? 'w-6 bg-[#22C35D]' : 'w-2 bg-white/45 hover:bg-white/75'}`} aria-label={`Show ${event.title}`} aria-current={index === heroIndex % heroEvents.length ? 'true' : undefined} data-testid={`button-hero-event-${index}`} />)}
+          </div>}
         </div>
       </section>
 
@@ -118,7 +113,7 @@ export default function Home() {
 
       <div className="mx-auto max-w-7xl px-4 md:px-8">
         {/* CATEGORIES */}
-        <section className="-mt-4 relative z-10">
+        <section>
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0">
             {discovery.isLoading
               ? Array.from({ length: 5 }).map((_, i) => <Sk key={i} className="h-12 w-36 shrink-0 rounded-full" />)
